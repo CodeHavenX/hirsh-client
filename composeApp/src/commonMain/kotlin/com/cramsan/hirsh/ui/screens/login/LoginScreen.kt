@@ -1,14 +1,17 @@
 package com.cramsan.hirsh.ui.screens.login
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
@@ -25,13 +28,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.expand_more
 import hirsh_client.composeapp.generated.resources.visibility
 import hirsh_client.composeapp.generated.resources.visibility_off
 import org.jetbrains.compose.resources.painterResource
@@ -75,6 +81,7 @@ internal fun LoginScreenContent(
     onSubmit: () -> Unit,
     server: String = "",
     onChangeServer: (() -> Unit)? = null,
+    showAdvancedOptions: Boolean = false,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -131,10 +138,36 @@ internal fun LoginScreenContent(
             }
             // Only where the user can change it: elsewhere the address is an administrator's concern.
             if (onChangeServer != null) {
-                Text("Servidor: $server", style = MaterialTheme.typography.bodySmall)
+                AdvancedOptions(server, onChangeServer, enabled = !uiState.isLoading, initiallyExpanded = showAdvancedOptions)
+            }
+        }
+    }
+}
+
+/** Rarely needed once the app is set up, so it stays folded away under the form. */
+@Composable
+private fun AdvancedOptions(server: String, onChangeServer: () -> Unit, enabled: Boolean, initiallyExpanded: Boolean) {
+    var expanded by remember { mutableStateOf(initiallyExpanded) }
+
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        TextButton(
+            onClick = { expanded = !expanded },
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.testTag("login_advanced_options_button"),
+        ) {
+            Text("Opciones avanzadas", style = MaterialTheme.typography.bodySmall)
+            Icon(
+                painter = painterResource(Res.drawable.expand_more),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp).rotate(if (expanded) 180f else 0f),
+            )
+        }
+        AnimatedVisibility(visible = expanded) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Servidor: $server", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                 TextButton(
                     onClick = onChangeServer,
-                    enabled = !uiState.isLoading,
+                    enabled = enabled,
                     modifier = Modifier.testTag("login_change_server_button"),
                 ) {
                     Text("Cambiar servidor")

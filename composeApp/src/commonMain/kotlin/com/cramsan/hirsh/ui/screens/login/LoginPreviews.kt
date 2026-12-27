@@ -19,7 +19,7 @@ private fun LoginScreenPreview() {
     }
 }
 
-/** Where the user chose the server, it's shown and can be changed. */
+/** Where the user chose the server, it can be changed from a section that starts folded. */
 @PreviewResponsive
 @Composable
 private fun LoginScreenWithServerPreview() {
@@ -33,6 +33,24 @@ private fun LoginScreenWithServerPreview() {
             onSubmit = {},
             server = "https://hiss.hospital.local",
             onChangeServer = {},
+        )
+    }
+}
+
+@PreviewResponsive
+@Composable
+private fun LoginScreenAdvancedOptionsPreview() {
+    HirshTheme {
+        LoginScreenContent(
+            uiState = LoginUiState(),
+            username = "",
+            onUsernameChange = {},
+            password = "",
+            onPasswordChange = {},
+            onSubmit = {},
+            server = "https://hiss.hospital.local",
+            onChangeServer = {},
+            showAdvancedOptions = true,
         )
     }
 }

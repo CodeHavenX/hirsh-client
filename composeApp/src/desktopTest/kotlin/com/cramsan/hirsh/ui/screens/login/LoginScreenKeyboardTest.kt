@@ -12,6 +12,7 @@ import kotlin.test.assertEquals
 class LoginScreenKeyboardTest {
 
     private var submits = 0
+    private var serverChanges = 0
 
     private fun withLogin(uiState: LoginUiState = LoginUiState(), block: ImageComposeScene.() -> Unit) {
         ImageComposeScene(width = 800, height = 600) {
@@ -23,6 +24,7 @@ class LoginScreenKeyboardTest {
                     password = "secret",
                     onPasswordChange = {},
                     onSubmit = { submits++ },
+                    onChangeServer = { serverChanges++ },
                 )
             }
         }.use {
@@ -46,6 +48,25 @@ class LoginScreenKeyboardTest {
         press(Key.Tab)
         press(Key.Enter)
         press(Key.Enter)
+        assertEquals(0, submits)
+    }
+
+    @Test
+    fun `changing the server is only reachable after opening the advanced options`() {
+        // Password, its show button, sign in, advanced options; the next stop is what differs.
+        withLogin {
+            repeat(6) { press(Key.Tab) }
+            press(Key.Enter)
+            assertEquals(0, serverChanges)
+        }
+        withLogin {
+            repeat(5) { press(Key.Tab) }
+            press(Key.Enter)
+            repeat(60) { render(it * 16_000_000L) }
+            press(Key.Tab)
+            press(Key.Enter)
+            assertEquals(1, serverChanges)
+        }
         assertEquals(0, submits)
     }
 }

@@ -187,8 +187,8 @@ served from, and nginx forwards `/api` to the backend.
 
 With 1 or 2 the user can't change it, and the app never asks. Restart the app after
 changing either. With none of them, the app asks for the address on first launch and
-saves it only once a HISS server answers there; "Cambiar servidor" on the sign-in
-screen changes it later.
+saves it only once a HISS server answers there; "Cambiar servidor", under
+"Opciones avanzadas" on the sign-in screen, changes it later.
 
 To set it on managed Windows PCs, from an elevated PowerShell (or the equivalent
 Group Policy / Intune setting):
