@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -105,7 +104,7 @@ fun AppNavHost(
         return
     }
 
-    NavHost(navController = navController, startDestination = if (session != null) Routes.PATIENTS else Routes.LOGIN) {
+    PageNavHost(navController = navController, startDestination = if (session != null) Routes.PATIENTS else Routes.LOGIN) {
         composable(Routes.LOGIN) {
             LoginScreen(
                 onLoggedIn = {

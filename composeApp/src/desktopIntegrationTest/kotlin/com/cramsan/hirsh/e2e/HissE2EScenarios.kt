@@ -166,7 +166,7 @@ abstract class HissE2EScenarios {
         driver.type("edit_phone_field", "555-7777")
         driver.clickTag("edit_save_button")
         driver.waitForTag("record_edit_button")
-        // Same exit-transition gap as test12: wait for the edit form to leave before clicking on.
+        // Same late tree as test11.
         driver.waitUntil { !it.containsTag("edit_phone_field") }
 
         driver.clickTag("record_history_link")
@@ -198,14 +198,6 @@ abstract class HissE2EScenarios {
         assertTrue(driver.getHierarchy().containsTag("register_submit_button"), "blank submit must not navigate away from the register form")
     }
 
-    @Ignore(
-        "registering a second patient in the same process re-lands on the register screen still " +
-            "showing the FIRST registration's own field values -- confirmed via a live run that " +
-            "this is stale/duplicated composition (the prior register screen's nodes are still " +
-            "present and interactable, not merely a rendering artifact), not a test-authoring " +
-            "issue. Root cause is in Navigation-Compose/composition disposal, not PatientRepository " +
-            "-- out of scope for HISS-622; needs its own investigation before re-enabling.",
-    )
     @Test
     fun test10_registerPatient_duplicateName_showsWarningAndNavigatesToExisting() {
         driver.loginAsAdmin()
@@ -254,7 +246,7 @@ abstract class HissE2EScenarios {
         driver.selectOption("register_sex_field", 0)
         driver.clickTag("register_submit_button")
         driver.waitForTag("record_edit_button")
-        // The outgoing register form stays in the tree during its exit transition, still holding
+        // A browser's tree lags behind the screen, so the register form can still be in it, holding
         // the typed MRN/phone -- asserting before it's gone would pass even if the backend never
         // stored them (confirmed: the phone check below passed with HISS-626's fix reverted).
         driver.waitUntil { !it.containsTag("register_phone_field") }
@@ -304,7 +296,7 @@ abstract class HissE2EScenarios {
         driver.selectOption("register_sex_field", 0)
         driver.clickTag("register_submit_button")
         driver.waitForTag("record_edit_button")
-        // Same exit-transition gap as test11: the departing form still renders both local entries.
+        // Same late tree as test11: the form just left holds both entries too.
         driver.waitUntil { !it.containsTag("register_phone_field") }
         driver.waitUntil { it.containsText(medication) && it.containsText(food) }
         val hierarchy = driver.getHierarchy()
@@ -326,7 +318,7 @@ abstract class HissE2EScenarios {
         driver.type("edit_phone_field", "555-9999")
         driver.clickTag("edit_save_button")
         driver.waitForTag("record_edit_button")
-        // Same exit-transition gap as test12b: until the edit form leaves the tree, its field still
+        // Same late tree as test11: until the edit form leaves it, its field still
         // holds the typed phone, and the check below passed with the phone dropped from the PATCH.
         driver.waitUntil { !it.containsTag("edit_phone_field") }
         assertTrue(driver.getHierarchy().containsText("555-9999"), "the edited phone number must show back on the record screen")
@@ -360,9 +352,7 @@ abstract class HissE2EScenarios {
         driver.waitForTag("record_edit_button")
         driver.waitUntil { it.containsText(agent) }
         assertTrue(driver.getHierarchy().containsText("Severa"), "the allergy's severity must round-trip through the real backend")
-        // The outgoing edit screen stays in the tree for its exit transition: until it's gone, a
-        // "record_edit_button" click can be dropped, and a wait for "edit_phone_field" below would
-        // match the OLD, departing screen instead of the new one (confirmed via a live run).
+        // Same late tree as test11: the wait for "edit_phone_field" below could match the form just left.
         driver.waitUntil { !it.containsTag("edit_phone_field") }
 
         // Edit: the only PATCH-able fields are severity and observations (see Allergy's doc
@@ -437,8 +427,6 @@ abstract class HissE2EScenarios {
         driver.waitForTag("hosp_discharge_button")
         assertTrue(driver.getHierarchy().containsText("Pendiente de firma"), "the stay must show the Historia Clinica as a draft")
 
-        // Same settle-delay stopgap as test14 (CodeHavenX/hirsh-client#31).
-        Thread.sleep(4_000)
         driver.clickTag("hosp_discharge_button")
         driver.waitForTag("discharge_unsigned_notes")
         assertTrue(driver.getHierarchy().containsText("Historia clinica"), "the unsigned Historia Clinica must be listed")
@@ -547,7 +535,7 @@ abstract class HissE2EScenarios {
 
         driver.clickTag("encounter_close_button")
         driver.waitForTag("hosp_new_evolucion_button")
-        // The closing evolucion stays on screen through its exit transition, status line and all.
+        // Same late tree as test11: the evolucion just closed has a status line of its own.
         driver.waitUntil { !it.containsTag("pdf_download_saved") }
         driver.clickTag("pdf_download_button")
         driver.waitUntil(timeoutMs = 60_000) { tree ->
@@ -589,8 +577,6 @@ abstract class HissE2EScenarios {
         // Signing extracted the prescription: the stay's panel lists it.
         driver.clickTag("encounter_close_button")
         driver.waitForTag("hosp_new_evolucion_button")
-        // Until the evolucion has faded out, it is on top and takes the clicks meant for the stay.
-        driver.waitUntil { !it.containsTag("evo_view_print_button") }
         driver.scrollUntilVisible("active_treatments_section", "screen_scroll_container")
         driver.waitUntil(timeoutMs = 15_000) { it.containsText("cada 24 h") }
         val suspendTag = driver.getHierarchy().tagsWithPrefix("treatment_suspend_").single()
@@ -608,7 +594,6 @@ abstract class HissE2EScenarios {
 
     // --- Full clinical documentation lifecycle: admision -> HC -> evolucion -> discharge -----
 
-    @Ignore("see the settle-delay stopgap noted inline below -- CodeHavenX/hirsh-client#31")
     @Test
     fun test14_admisionToDischarge_fullHospitalizationLifecycle() {
         driver.loginAsAdmin()
@@ -629,33 +614,30 @@ abstract class HissE2EScenarios {
         assertTrue(hierarchy.containsText(patient.fullName))
         assertTrue(hierarchy.containsTag("hosp_discharge_button"), "a freshly-admitted hospitalization must be Activa")
 
-        // Historia Clinica: fill the default (Filiacion) section, then Motivo de Ingreso's checkboxes.
+        // Historia Clinica: a stay can't be discharged with it unsigned, and it can't be signed until
+        // each of its 6 sections has been saved.
         driver.clickTag("hosp_open_hc_button")
         driver.waitForTag("hc_field_edad")
         driver.type("hc_field_edad", "34")
-        // Filiacion's own field list is long enough to push hc_save_section_button below the
-        // fold too -- see scrollDown's own doc.
-        driver.scrollDown("screen_scroll_container")
-        driver.clickTag("hc_save_section_button")
+        driver.saveHistoriaClinicaSection(completed = 1)
         driver.clickTag("hc_nav_MOTIVO_INGRESO")
-        driver.waitForTag("hc_motivo_option_riesgoSuicida")
         driver.clickTag("hc_motivo_option_riesgoSuicida")
-        // Motivo de Ingreso's checkbox list is long enough to push hc_save_section_button below
-        // the fold -- see scrollDown's own doc.
-        driver.scrollDown("screen_scroll_container")
-        driver.clickTag("hc_save_section_button")
+        driver.saveHistoriaClinicaSection(completed = 2)
+        val firstFields = mapOf(
+            "ENFERMEDAD_ACTUAL" to "hc_field_tiempoEnfermedad",
+            "EXAMEN_FISICO" to "hc_field_pa",
+            "DIAGNOSTICO" to "hc_field_ejeI",
+            "PLAN" to "hc_field_lugarHospitalizacion",
+        )
+        firstFields.entries.forEachIndexed { index, (section, field) ->
+            driver.clickTag("hc_nav_$section")
+            driver.type(field, "E2E")
+            driver.saveHistoriaClinicaSection(completed = index + 3)
+        }
+        driver.clickTag("hc_sign_button")
+        driver.waitUntil { !it.containsTag("hc_sign_button") }
         driver.clickTag("encounter_close_button")
         driver.waitForTag("hosp_discharge_button")
-
-        // A click here right after the encounter_close_button pop can silently fail to navigate:
-        // Navigation-Compose appears to drop a navigate() issued before the popped-back
-        // NavBackStackEntry's lifecycle reaches RESUMED, even though the screen has already
-        // rendered (waitForTag above already saw valid bounds). Confirmed via a sibling button
-        // in the same header (hosp_discharge_button, a pure local state change -- no navigate())
-        // working fine in the same spot, and this exact click succeeding once a settle delay is
-        // added. Tracked at https://github.com/CodeHavenX/hirsh-client/issues/31 -- this sleep
-        // is a stopgap, not a real fix.
-        Thread.sleep(4_000)
 
         // Nueva evolucion: required fields are Subjetivo, Objetivo, >=1 diagnosis, Pronostico, Evolucion.
         driver.clickTag("hosp_new_evolucion_button")
@@ -664,7 +646,7 @@ abstract class HissE2EScenarios {
         // fold -- see scrollDown's own doc.
         driver.scrollDown("screen_scroll_container")
         driver.clickTag("evo_new_save_button")
-        assertTrue(driver.getHierarchy().containsTag("form_error_summary"))
+        driver.waitForTag("form_error_summary")
 
         driver.type("evo_new_subjective_field", "E2E paciente refiere mejoria.")
         driver.type("evo_new_objective_field", "E2E signos vitales estables.")
@@ -701,6 +683,13 @@ abstract class HissE2EScenarios {
         driver.waitForTag("hosp_open_hc_button")
         driver.waitUntil { !it.containsTag("hosp_discharge_button") }
         assertFalse(driver.getHierarchy().containsTag("hosp_discharge_button"), "a discharged hospitalization must be Alta and hide the discharge action")
+    }
+
+    /** Saves the open section, whose button is below the fold, and waits for it to count as [completed]. */
+    private fun BridgeDriver.saveHistoriaClinicaSection(completed: Int) {
+        scrollDown("screen_scroll_container")
+        clickTag("hc_save_section_button")
+        waitUntil { it.containsText("$completed/10 secciones") }
     }
 
     @Test
