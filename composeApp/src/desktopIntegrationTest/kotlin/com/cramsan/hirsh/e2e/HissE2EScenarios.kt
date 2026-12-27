@@ -56,15 +56,18 @@ import kotlin.test.assertTrue
  * registered. Since HISS-634 that admission is real too ([ensureAdmissionCatalog] provides the
  * service, bed and physician it picks).
  *
- * It is fine for a test here to fail -- some flows (documented per-test below) are known
- * gaps in the app itself (e.g. no backend yet) or in cmp-bridge's own web-driver coverage
- * (some fields/scroll report zero bounds in the web accessibility DOM as of
- * cmp-bridge-driver 0.2.0.0) rather than bugs in this suite.
+ * Some flows (documented per-test below) are known gaps in the app itself, e.g. no backend yet.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 abstract class HissE2EScenarios {
 
     protected abstract val driver: BridgeDriver
+
+    /** How many wheel units one notch of the mouse wheel is on this target. */
+    protected open val wheelNotch: Int = 1
+
+    private fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String) =
+        scrollUntilVisible(tag, containerTag, step = 2 * wheelNotch)
 
     /** The text on the clipboard the app writes to, or null where this JVM can't read it (a browser's). */
     protected open fun systemClipboardText(): String? = null
@@ -189,11 +192,10 @@ abstract class HissE2EScenarios {
         driver.clickTag("patient_register_button")
         driver.waitForTag("register_mrn_field")
         // register_submit_button sits below the fold at this window size -- see scrollDown's own doc.
-        driver.scrollDown("screen_scroll_container")
+        driver.scrollUntilVisible("register_submit_button", "screen_scroll_container")
         driver.clickTag("register_submit_button")
-        val hierarchy = driver.getHierarchy()
-        assertTrue(hierarchy.containsTag("register_submit_button"), "blank submit must not navigate away from the register form")
-        assertTrue(hierarchy.containsText("Revisa los 7 campos marcados"))
+        driver.waitUntil { it.containsText("Revisa los 7 campos marcados") }
+        assertTrue(driver.getHierarchy().containsTag("register_submit_button"), "blank submit must not navigate away from the register form")
     }
 
     @Ignore(
@@ -245,10 +247,10 @@ abstract class HissE2EScenarios {
         driver.type("register_second_last_name_field", "Test Patient")
         driver.type("register_dni_field", suffix.takeLast(8))
         driver.type("register_dob_field", "01/01/1990")
-        driver.type("register_phone_field", "555-0100")
-        // register_sex_field/register_submit_button sit below (or right at) the fold at this
+        // register_phone_field and everything after it sit below (or right at) the fold at this
         // window size -- see scrollDown's own doc.
         driver.scrollDown("screen_scroll_container")
+        driver.type("register_phone_field", "555-0100")
         driver.selectOption("register_sex_field", 0)
         driver.clickTag("register_submit_button")
         driver.waitForTag("record_edit_button")
@@ -279,13 +281,13 @@ abstract class HissE2EScenarios {
         driver.type("register_second_last_name_field", "Allergies")
         driver.type("register_dni_field", suffix.takeLast(8))
         driver.type("register_dob_field", "01/01/1990")
-        driver.type("register_phone_field", "555-0100")
 
         driver.clickTag("allergy_add_button")
         driver.waitForTag("allergy_description_field")
         driver.selectOption("allergy_type_field", 0) // Medicamento
         driver.type("allergy_description_field", medication)
         driver.selectOption("allergy_severity_field", 3) // Sin graduar, Leve, Moderada, Severa
+        driver.scrollUntilVisible("allergy_save_button", "screen_scroll_container")
         driver.clickTag("allergy_save_button")
         driver.waitUntil { it.containsText(medication) && !it.containsTag("allergy_form") }
 
@@ -293,10 +295,12 @@ abstract class HissE2EScenarios {
         driver.waitForTag("allergy_description_field")
         driver.selectOption("allergy_type_field", 1) // Alimento
         driver.type("allergy_description_field", food)
+        driver.scrollUntilVisible("allergy_save_button", "screen_scroll_container")
         driver.clickTag("allergy_save_button")
         driver.waitUntil { it.containsText(food) && !it.containsTag("allergy_form") }
 
         driver.scrollDown("screen_scroll_container")
+        driver.type("register_phone_field", "555-0100")
         driver.selectOption("register_sex_field", 0)
         driver.clickTag("register_submit_button")
         driver.waitForTag("record_edit_button")
@@ -571,7 +575,9 @@ abstract class HissE2EScenarios {
         driver.scrollUntilVisible("evo_new_rx_add_button", "screen_scroll_container")
         driver.clickTag("evo_new_rx_add_button")
         driver.type("evo_new_rx_drug_field_0", "Sertralina")
-        driver.clickTag("evo_new_rx_drug_option_0_0", timeoutMs = 15_000)
+        // The suggestions open under the field, which can be past the bottom of the window.
+        driver.scrollUntilVisible("evo_new_rx_drug_option_0_0", "screen_scroll_container")
+        driver.clickTag("evo_new_rx_drug_option_0_0")
         driver.waitForTag("evo_new_rx_drug_selected_0")
         driver.type("evo_new_rx_dose_0", "50 mg")
         driver.type("evo_new_rx_frequency_0", "cada 24 h")
@@ -583,6 +589,8 @@ abstract class HissE2EScenarios {
         // Signing extracted the prescription: the stay's panel lists it.
         driver.clickTag("encounter_close_button")
         driver.waitForTag("hosp_new_evolucion_button")
+        // Until the evolucion has faded out, it is on top and takes the clicks meant for the stay.
+        driver.waitUntil { !it.containsTag("evo_view_print_button") }
         driver.scrollUntilVisible("active_treatments_section", "screen_scroll_container")
         driver.waitUntil(timeoutMs = 15_000) { it.containsText("cada 24 h") }
         val suspendTag = driver.getHierarchy().tagsWithPrefix("treatment_suspend_").single()
@@ -590,7 +598,8 @@ abstract class HissE2EScenarios {
         driver.clickTag(suspendTag)
 
         driver.clickTag("treatment_suspend_confirm_button")
-        assertTrue(driver.getHierarchy().containsText("Indica el motivo de la suspension"), "a reason is required")
+        // The message under the field is not in the hierarchy, so what shows is that nothing was sent.
+        assertTrue(driver.getHierarchy().containsTag("treatment_suspend_reason_field"), "a reason is required")
         driver.type("treatment_suspend_reason_field", "E2E sedacion excesiva")
         driver.clickTag("treatment_suspend_confirm_button")
         driver.waitUntil(timeoutMs = 15_000) { it.containsText("Sin tratamiento activo") }

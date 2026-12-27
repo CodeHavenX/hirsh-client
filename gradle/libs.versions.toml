@@ -5,9 +5,9 @@
 # each for a newer stable release before starting real feature work.
 
 [versions]
-agp = "8.13.2"
-kotlin = "2.3.20"
-compose-multiplatform = "1.11.1"
+agp = "9.5.3"
+kotlin = "2.4.20"
+compose-multiplatform = "1.13.0"
 kotlinx-coroutines = "1.9.0"
 kotlinx-datetime = "0.7.1"
 kotlinx-serialization = "1.7.3"
@@ -18,14 +18,15 @@ androidx-activityCompose = "1.9.3"
 androidx-lifecycle = "2.8.4"
 navigation-compose = "2.9.2"
 detekt = "1.23.8"
-android-compileSdk = "36"
+android-compileSdk = "37"
+android-compileSdkMinor = "1"
 android-targetSdk = "35"
 android-minSdk = "24"
 turbine = "1.2.1"
 roborazzi = "1.70.0"
 composable-preview-scanner = "0.9.1"
 junit = "4.13.2"
-cmp-bridge = "0.2.0.0"
+cmp-bridge = "0.2.2"
 # Same version cmp-bridge-driver brings, so both share one downloaded browser.
 playwright = "1.61.0"
 

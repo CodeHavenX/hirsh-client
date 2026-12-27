@@ -89,6 +89,7 @@ fun BridgeDriver.type(tag: String, text: String, timeoutMs: Long = 10_000) {
  * scrolling past a container's actual content end is a no-op, not an error.
  */
 fun BridgeDriver.scrollDown(containerTag: String, deltaY: Int = 1_000, times: Int = 3) {
+    waitForTag(containerTag)
     repeat(times) {
         scroll(containerTag, deltaY)
         Thread.sleep(300)
@@ -96,11 +97,11 @@ fun BridgeDriver.scrollDown(containerTag: String, deltaY: Int = 1_000, times: In
 }
 
 /**
- * Scrolls [containerTag] down a few wheel notches ([step]) at a time until [tag] is in view -- for a
+ * Scrolls [containerTag] down [step] wheel units (which differ by platform) at a time until [tag] is in view -- for a
  * long form whose next field sits somewhere below the fold, where [scrollDown]'s jump to the bottom
  * would overshoot it.
  */
-fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int = 2, maxSteps: Int = 40) {
+fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int, maxSteps: Int = 40) {
     repeat(maxSteps) {
         val visible = try {
             runBlocking { waitForTagVisibility(tag, TagVisibility.VISIBLE, 300.milliseconds) } != null
@@ -115,28 +116,9 @@ fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int
 }
 
 /**
- * Signs out first if the current page is already authenticated, otherwise does nothing.
- * [DesktopE2ETest] relaunches the whole app process per test (see its doc comment), so this is
- * always a no-op there -- every test already starts at a fresh login screen. [WebE2ETest] shares
- * one browser page across its entire class instead (a per-test browser relaunch proved far too
- * slow for this app's wasmJs payload size -- see its own doc comment), so a later test can land
- * here still signed in from an earlier one and needs this to reach the login screen at all.
- */
-private fun BridgeDriver.ensureSignedOut() {
-    if (!getHierarchy().containsTag("nav_profile")) return
-    clickTag("nav_profile")
-    // profile_sign_out_button sits below the fold -- see scrollDown's own doc.
-    scrollDown("profile_scroll_container")
-    waitForTag("profile_sign_out_button")
-    clickTag("profile_sign_out_button")
-    waitForTag("login_submit_button")
-}
-
-/**
  * Logs in as the real backend's seeded admin account and waits for `nav_accounts`, confirming
  * the ADMIN-only nav item rendered. Every scenario below calls this itself as its first step
- * rather than relying on an earlier test's login -- see [ensureSignedOut]'s doc comment for why
- * that's a no-op on desktop but not on web.
+ * rather than relying on an earlier test's login: each test starts signed out.
  *
  * Credentials come from the `HIRSH_ADMIN_USERNAME`/`HIRSH_ADMIN_PASSWORD` env vars (the same
  * ones the backend itself reads to bootstrap that account -- see its README), not a literal
@@ -144,7 +126,6 @@ private fun BridgeDriver.ensureSignedOut() {
  * no fixed password to hardcode.
  */
 fun BridgeDriver.loginAsAdmin() {
-    ensureSignedOut()
     type("login_username_field", System.getenv("HIRSH_ADMIN_USERNAME") ?: error(
         "HIRSH_ADMIN_USERNAME is not set -- required to log in against the real backend (HISS-611)",
     ))
@@ -212,13 +193,13 @@ fun BridgeDriver.registerE2eTestPatient(
     type("register_second_last_name_field", secondLastName)
     type("register_dni_field", suffix.takeLast(8))
     type("register_dob_field", "01/01/1990")
-    type("register_phone_field", "555-0100")
     // register_sex_field/register_submit_button sit below (or right at) the fold once the mrn/
     // firstName/lastName/secondLastName fields HISS-622 added push the form past the window's
     // visible height -- see scrollDown's own doc (confirmed via a live run: register_submit_button
     // exists in the tree with x=0,y=0,w=0,h=0 until scrolled into view; register_sex_field's own
     // margin is close enough to the fold to be flaky the same way).
     scrollDown("screen_scroll_container")
+    type("register_phone_field", "555-0100")
     selectOption("register_sex_field", 0)
     clickTag("register_submit_button")
     waitForTag("record_edit_button")

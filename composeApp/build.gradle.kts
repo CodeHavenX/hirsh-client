@@ -25,7 +25,7 @@ tasks.withType<KotlinCompile>().configureEach {
     }
 }
 
-// Used by the expect/actual Preview alias in ui/preview/Preview.kt (still Beta in Kotlin 2.3.20),
+// Used by the expect/actual Preview alias in ui/preview/Preview.kt (still Beta in Kotlin 2.4.20),
 // across every platform's compile task (JVM, JS/Wasm, Native, metadata).
 tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
     compilerOptions {
@@ -90,18 +90,18 @@ kotlin {
         val desktopMain by getting
 
         androidMain.dependencies {
-            implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.11.1")
+            implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.13.0")
             implementation(libs.androidx.activityCompose)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.koin.android)
         }
         commonMain.dependencies {
-            implementation("org.jetbrains.compose.runtime:runtime:1.11.1")
-            implementation("org.jetbrains.compose.foundation:foundation:1.11.1")
+            implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+            implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
             implementation("org.jetbrains.compose.material3:material3:1.9.0")
-            implementation("org.jetbrains.compose.ui:ui:1.11.1")
-            implementation("org.jetbrains.compose.components:components-resources:1.11.1")
-            implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.11.1")
+            implementation("org.jetbrains.compose.ui:ui:1.13.0")
+            implementation("org.jetbrains.compose.components:components-resources:1.13.0")
+            implementation("org.jetbrains.compose.ui:ui-tooling-preview:1.13.0")
 
             implementation(libs.androidx.lifecycle.viewmodel)
             implementation(libs.androidx.lifecycle.runtimeCompose)
@@ -188,14 +188,10 @@ tasks.register<Test>("desktopIntegrationTest") {
     testClassesDirs = desktopIntegrationTestCompilation.output.classesDirs
     classpath = desktopIntegrationTestCompilation.runtimeDependencyFiles!! +
         desktopIntegrationTestCompilation.output.allOutputs
-    // cmp-bridge-driver's WasmDevServerProcess shells out to
-    // `./gradlew <module>:wasmJsBrowserDevelopmentRun` from a plain JVM test (ui/e2e/WebE2ETest.kt)
-    // -- it needs the repo root to find `gradlew` from, which isn't derivable from the test JVM's
-    // own working directory once Gradle forks it.
-    systemProperty("e2e.repoRoot", rootProject.projectDir.absolutePath)
-    // The web app itself, which e2e/WebSmokeTest.kt loads into a browser.
+    // The web app itself, which e2e/WebE2ETest.kt and e2e/WebSmokeTest.kt load into a browser.
     dependsOn("wasmJsBrowserDevelopmentExecutableDistribution")
     systemProperty("e2e.webApp", layout.buildDirectory.dir("dist/wasmJs/developmentExecutable").get().asFile.absolutePath)
+    System.getProperty("e2e.webPort")?.let { systemProperty("e2e.webPort", it) }
     systemProperty("e2e.webReports", layout.buildDirectory.dir("reports/webSmokeTest").get().asFile.absolutePath)
 }
 
@@ -220,6 +216,7 @@ tasks.register("printDesktopIntegrationTestRuntimeClasspath") {
 android {
     namespace = "com.cramsan.hirsh"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdkMinor = libs.versions.android.compileSdkMinor.get().toInt()
 
     defaultConfig {
         applicationId = "com.cramsan.hirsh"
@@ -303,5 +300,5 @@ dependencies {
     // composables -- ui-tooling-preview only supplies the @Preview annotation, not the renderer.
     // debug-only per AGP convention (never shipped in release); see
     // https://kotlinlang.org/docs/multiplatform/compose-previews.html#preview-setup.
-    debugImplementation("org.jetbrains.compose.ui:ui-tooling:1.11.1")
+    debugImplementation("org.jetbrains.compose.ui:ui-tooling:1.13.0")
 }

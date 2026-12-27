@@ -12,6 +12,7 @@ import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
@@ -34,6 +35,7 @@ import kotlinx.serialization.json.putJsonArray
  * Makes sure the Admision form has something to pick (HISS-634): the first active service the
  * service picker lists has an AVAILABLE bed, and there is an active attending physician. A fresh
  * backend has neither, and every admission occupies a bed, so this runs before each admission.
+ * Also gives the admin a medical license number, so these tests can sign the notes they write.
  * Goes straight to the API as the admin, since the client has no screens for services or beds.
  */
 fun ensureAdmissionCatalog() = runBlocking {
@@ -48,6 +50,12 @@ fun ensureAdmissionCatalog() = runBlocking {
         it.post("/api/v1/auth/login") {
             contentType(ContentType.Application.Json)
             setBody(LoginRequest(System.getenv("HIRSH_ADMIN_USERNAME")!!, System.getenv("HIRSH_ADMIN_PASSWORD")!!))
+        }
+        // Signing a note takes a medical license, which the bootstrapped admin starts without.
+        val adminId = it.get("/api/v1/auth/me").body<JsonObject>().string("id")
+        it.patch("/api/v1/users/$adminId") {
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject { put("medicalLicense", "CMP-E2E") })
         }
         val suffix = System.nanoTime().toString().takeLast(9)
 
