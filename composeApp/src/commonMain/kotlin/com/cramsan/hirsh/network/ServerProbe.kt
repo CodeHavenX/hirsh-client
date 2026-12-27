@@ -39,6 +39,7 @@ class KtorServerProbe(private val createClient: (HttpClientConfig<*>.() -> Unit)
 
     override suspend fun check(origin: String): ProbeResult {
         val client = createClient {
+            installConnectionFailures()
             install(HttpTimeout) {
                 requestTimeoutMillis = PROBE_TIMEOUT_MS
                 connectTimeoutMillis = PROBE_TIMEOUT_MS

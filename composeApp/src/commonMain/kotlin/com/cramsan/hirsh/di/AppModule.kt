@@ -6,6 +6,7 @@ import com.cramsan.hirsh.network.ServerProbe
 import com.cramsan.hirsh.network.SessionCookies
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
 import com.cramsan.hirsh.network.installApiErrorValidator
+import com.cramsan.hirsh.network.installConnectionFailures
 import com.cramsan.hirsh.repository.AccessLogRepository
 import com.cramsan.hirsh.repository.AccountRepository
 import com.cramsan.hirsh.repository.AdmissionCatalogRepository
@@ -98,6 +99,7 @@ private val sharedModule = module {
             install(Logging) { level = LogLevel.INFO }
             install(HttpCookies) { storage = cookiesStorage }
             install(XsrfHeaderPlugin)
+            installConnectionFailures()
             installApiErrorValidator(
                 onUnauthorized = {
                     cookiesStorage.clear()

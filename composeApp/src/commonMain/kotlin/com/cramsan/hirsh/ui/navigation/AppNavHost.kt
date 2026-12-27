@@ -90,7 +90,7 @@ fun AppNavHost(
             server = server,
             onRetry = { attempt++ },
             onChangeServer = onChangeServer,
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.fillMaxSize().padding(24.dp),
         )
         return
     }
