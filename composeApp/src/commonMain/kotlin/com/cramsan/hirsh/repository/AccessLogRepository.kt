@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 /**
- * A patient's access trail (HISS-624). Read-only: the backend writes entries itself, there's no
+ * The access trail, of one patient (HISS-624) or of all. Read-only: the backend writes entries itself, there's no
  * endpoint to create one. Requires `AUDIT_READ` -- callers without it get an
  * [com.cramsan.hirsh.network.ApiException] carrying [com.cramsan.hirsh.network.ApiError.Forbidden].
  */
@@ -23,13 +23,21 @@ interface AccessLogRepository {
      * fetching all of it the way the patient list does would only get slower over time.
      */
     fun getPatientAccessLog(patientId: String): Flow<AccessLogPage>
+
+    /** As [getPatientAccessLog], across all patients. */
+    fun getAccessLog(): Flow<AccessLogPage>
 }
 
 const val ACCESS_LOG_PAGE_SIZE = 50
 
 class KtorAccessLogRepository(private val httpClient: HttpClient) : AccessLogRepository {
-    override fun getPatientAccessLog(patientId: String): Flow<AccessLogPage> = flow {
-        val response = httpClient.get("/api/v1/patients/$patientId/access-logs") {
+    override fun getPatientAccessLog(patientId: String): Flow<AccessLogPage> =
+        newestEntries("/api/v1/patients/$patientId/access-logs")
+
+    override fun getAccessLog(): Flow<AccessLogPage> = newestEntries("/api/v1/access-logs")
+
+    private fun newestEntries(path: String): Flow<AccessLogPage> = flow {
+        val response = httpClient.get(path) {
             parameter("page", 0)
             parameter("size", ACCESS_LOG_PAGE_SIZE)
         }.body<PageResponse<AccessLogEntryDto>>()

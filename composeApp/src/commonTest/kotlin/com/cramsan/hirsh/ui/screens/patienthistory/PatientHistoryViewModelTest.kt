@@ -32,7 +32,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 private val samplePatient = Patient(
     id = "07c98942-3654-4034-b960-f3265814e214",
@@ -97,6 +96,8 @@ private class FakeAccessLogRepository(
         failure?.let { throw it }
         emit(page)
     }
+
+    override fun getAccessLog(): Flow<AccessLogPage> = error("not used by PatientHistoryViewModel")
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -127,14 +128,13 @@ class PatientHistoryViewModelTest {
             assertEquals(samplePatient, state.patient)
             assertEquals(listOf(readEntry, modifiedEntry), state.entries)
             assertNull(state.error)
-            assertFalse(state.isTruncated)
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(listOf(samplePatient.id), accessLog.requestedPatientIds)
     }
 
     @Test
-    fun `a trail longer than the fetched page is flagged as truncated`() = runTest(dispatcher) {
+    fun `a trail longer than the fetched page keeps the total`() = runTest(dispatcher) {
         val accessLog = FakeAccessLogRepository(AccessLogPage(listOf(readEntry, modifiedEntry), totalEntries = 132))
         val viewModel = PatientHistoryViewModel(FakePatientRepository(), accessLog)
 
@@ -142,7 +142,7 @@ class PatientHistoryViewModelTest {
             awaitItem()
             viewModel.load(samplePatient.id)
             val state = awaitItem()
-            assertTrue(state.isTruncated)
+            assertEquals(2, state.entries.size)
             assertEquals(132, state.totalEntries)
             cancelAndIgnoreRemainingEvents()
         }

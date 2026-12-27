@@ -37,6 +37,9 @@ data class PatientRecordUiState(
     val hospitalizations: List<Hospitalizacion> = emptyList(),
     val loadError: LoadError? = null,
     val treatments: ActiveTreatmentsSection = ActiveTreatmentsSection.Loading,
+    val canEdit: Boolean = false,
+    /** Their role admits patients; [canAdmit] says whether this one can be. */
+    val mayAdmit: Boolean = false,
     val canSuspendTreatments: Boolean = false,
     val suspension: TreatmentSuspension? = null,
 ) {
@@ -45,7 +48,7 @@ data class PatientRecordUiState(
      * than the patient's `activeEpisode`, which is a snapshot from when the record was opened --
      * the episode list is updated in place by admission and discharge.
      */
-    val canAdmit: Boolean get() = hospitalizations.none { it.status == EpisodeStatus.ACTIVE }
+    val canAdmit: Boolean get() = mayAdmit && hospitalizations.none { it.status == EpisodeStatus.ACTIVE }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -72,12 +75,15 @@ class PatientRecordViewModel(
                 episodeRepository.getHospitalizations(patientId),
                 treatmentRepository.activeTreatmentsSection(patientId),
             ) { patient, hospitalizations, treatments ->
+                val session = sessionRepository.session.value
                 PatientRecordUiState(
                     isLoading = false,
                     patient = patient,
                     hospitalizations = hospitalizations,
                     treatments = treatments,
-                    canSuspendTreatments = sessionRepository.session.value?.can(Permission.TREATMENT_SUSPEND) == true,
+                    canEdit = session?.can(Permission.PATIENT_WRITE) == true,
+                    mayAdmit = session?.can(Permission.EPISODE_WRITE) == true,
+                    canSuspendTreatments = session?.can(Permission.TREATMENT_SUSPEND) == true,
                 )
             }
                 .onStart { emit(PatientRecordUiState(isLoading = true)) }

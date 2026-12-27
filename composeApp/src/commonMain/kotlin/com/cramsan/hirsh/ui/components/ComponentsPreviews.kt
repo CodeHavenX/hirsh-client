@@ -79,6 +79,14 @@ private fun NoteStatusBadgePreview() {
 
 @PreviewComponent
 @Composable
+private fun SigningNeedsLicenseNoticePreview() {
+    HirshTheme {
+        SigningNeedsLicenseNotice()
+    }
+}
+
+@PreviewComponent
+@Composable
 private fun ChipPreview() {
     HirshTheme {
         Chip("20 May 2026")

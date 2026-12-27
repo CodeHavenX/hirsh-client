@@ -17,6 +17,8 @@ import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Permission
 import com.cramsan.hirsh.model.Plan
 import com.cramsan.hirsh.model.can
+import com.cramsan.hirsh.model.canSign
+import com.cramsan.hirsh.model.needsLicenseToSign
 import com.cramsan.hirsh.model.isReadyToSign
 import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
@@ -26,6 +28,7 @@ import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.repository.PdfExportRepository
 import com.cramsan.hirsh.repository.PdfExportTarget
 import com.cramsan.hirsh.repository.SessionRepository
+import com.cramsan.hirsh.repository.refreshMissingLicense
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.PdfDownload
 import com.cramsan.hirsh.ui.components.PdfDownloader
@@ -60,6 +63,8 @@ data class HistoriaClinicaUiState(
     val isReadOnly: Boolean = false,
     /** The signed-in user may sign this draft. Whether every section is filled in is [HistoriaClinica.isReadyToSign]. */
     val canSign: Boolean = false,
+    /** The draft waits for a signature this user could give if their account had a CMP number. */
+    val needsLicenseToSign: Boolean = false,
     val isSigning: Boolean = false,
     val error: String? = null,
     /** A signed Historia Clinica, for users with PDF_EXPORT on a platform that can save files (HCEM-14). */
@@ -131,6 +136,7 @@ class HistoriaClinicaViewModel(
                     val effectiveMotivo = form.motivoOverrides
                         ?: historiaClinica.motivoIngreso.data
                         ?: MotivoIngreso()
+                    val awaitsSignature = hospitalizacion?.status == EpisodeStatus.ACTIVE && historiaClinica.status == NoteStatus.DRAFT
                     HistoriaClinicaUiState(
                         isLoading = false,
                         patient = patient,
@@ -143,8 +149,8 @@ class HistoriaClinicaViewModel(
                         showPrintPreview = form.showPrintPreview,
                         isReadOnly = hospitalizacion?.status != EpisodeStatus.ACTIVE ||
                             historiaClinica.status == NoteStatus.SIGNED || historiaClinica.status == NoteStatus.VOIDED,
-                        canSign = session?.can(Permission.DOCUMENT_SIGN) == true &&
-                            hospitalizacion?.status == EpisodeStatus.ACTIVE && historiaClinica.status == NoteStatus.DRAFT,
+                        canSign = session?.canSign == true && awaitsSignature,
+                        needsLicenseToSign = session?.needsLicenseToSign == true && awaitsSignature,
                         isSigning = form.isSigning,
                         error = form.error,
                         canDownloadPdf = pdfDownloader.isAvailable && session?.can(Permission.PDF_EXPORT) == true &&
@@ -172,6 +178,7 @@ class HistoriaClinicaViewModel(
         if (requestedIds.value == RequestedIds(patientId, hospId)) return
         requestedIds.value = RequestedIds(patientId, hospId)
         formState.value = FormState()
+        viewModelScope.launch { sessionRepository.refreshMissingLicense() }
     }
 
     fun retry() {

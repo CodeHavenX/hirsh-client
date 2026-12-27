@@ -28,6 +28,7 @@ import com.cramsan.hirsh.ui.components.AppScaffold
 import com.cramsan.hirsh.ui.components.ConnectionFailedMessage
 import com.cramsan.hirsh.ui.components.NavItem
 import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.screens.accesshistory.AccessHistoryScreen
 import com.cramsan.hirsh.ui.screens.accounts.AccountsScreen
 import com.cramsan.hirsh.ui.screens.admision.AdmisionScreen
 import com.cramsan.hirsh.ui.screens.discharge.DischargeScreen
@@ -48,8 +49,21 @@ import com.cramsan.hirsh.ui.screens.services.ServicesScreen
 import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 
+/** Where [session] lands: auditors can't read patients, so theirs is the access history. */
+internal fun homeRoute(session: Session?): String = when {
+    session == null -> Routes.LOGIN
+    session.can(Permission.PATIENT_READ) -> Routes.PATIENTS
+    session.can(Permission.AUDIT_READ) -> Routes.ACCESS_HISTORY
+    else -> Routes.PROFILE
+}
+
 private fun sidebarItems(session: Session?): List<NavItem> = buildList {
-    add(NavItem(label = "Pacientes", destination = Routes.PATIENTS))
+    if (session?.can(Permission.PATIENT_READ) == true) {
+        add(NavItem(label = "Pacientes", destination = Routes.PATIENTS))
+    }
+    if (session?.can(Permission.AUDIT_READ) == true) {
+        add(NavItem(label = "Registro de accesos", destination = Routes.ACCESS_HISTORY))
+    }
     add(NavItem(label = "Perfil", destination = Routes.PROFILE))
     if (session?.can(Permission.USER_MANAGE) == true) {
         add(NavItem(label = "Cuentas", destination = Routes.ACCOUNTS))
@@ -104,11 +118,11 @@ fun AppNavHost(
         return
     }
 
-    PageNavHost(navController = navController, startDestination = if (session != null) Routes.PATIENTS else Routes.LOGIN) {
+    PageNavHost(navController = navController, startDestination = homeRoute(session)) {
         composable(Routes.LOGIN) {
             LoginScreen(
                 onLoggedIn = {
-                    navController.navigate(Routes.PATIENTS) {
+                    navController.navigate(homeRoute(sessionRepository.session.value)) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
                 },
@@ -117,7 +131,7 @@ fun AppNavHost(
             )
         }
         composable(Routes.PATIENTS) {
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.PATIENT_READ) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -125,7 +139,8 @@ fun AppNavHost(
                 ) {
                     PatientListScreen(
                         onPatientSelected = { id -> navController.navigate(Routes.patientRecord(id)) },
-                        onRegisterPatient = { navController.navigate(Routes.PATIENT_REGISTER) },
+                        onRegisterPatient = { navController.navigate(Routes.PATIENT_REGISTER) }
+                            .takeIf { session?.can(Permission.PATIENT_CREATE) == true },
                     )
                 }
             }
@@ -135,7 +150,7 @@ fun AppNavHost(
             arguments = listOf(navArgument("patientId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.PATIENT_READ) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -159,12 +174,23 @@ fun AppNavHost(
                 }
             }
         }
+        composable(Routes.ACCESS_HISTORY) {
+            RequireSession(session, navController, Permission.AUDIT_READ) {
+                AppScaffold(
+                    items = items,
+                    selectedDestination = Routes.ACCESS_HISTORY,
+                    onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
+                ) {
+                    AccessHistoryScreen()
+                }
+            }
+        }
         composable(Routes.PROFILE) {
             RequireSession(session, navController) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PROFILE,
-                    onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
                 ) {
                     ProfileScreen(onSignedOut = {
                         navController.navigate(Routes.LOGIN) {
@@ -175,7 +201,7 @@ fun AppNavHost(
             }
         }
         composable(Routes.PATIENT_REGISTER) {
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.PATIENT_CREATE) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -202,7 +228,7 @@ fun AppNavHost(
             arguments = listOf(navArgument("patientId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.PATIENT_WRITE) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -221,10 +247,10 @@ fun AppNavHost(
             arguments = listOf(navArgument("patientId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.PATIENT_READ) {
                 if (session?.can(Permission.AUDIT_READ) != true) {
                     LaunchedEffect(Unit) {
-                        navController.navigate(Routes.PATIENTS) {
+                        navController.navigate(homeRoute(session)) {
                             popUpTo(0)
                         }
                     }
@@ -247,7 +273,7 @@ fun AppNavHost(
             arguments = listOf(navArgument("patientId") { type = NavType.StringType }),
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.EPISODE_WRITE) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -280,7 +306,7 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.PATIENT_READ) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -308,7 +334,7 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.EPISODE_DISCHARGE) {
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
@@ -334,7 +360,7 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.DOCUMENT_READ) {
                 HistoriaClinicaScreen(
                     patientId = patientId,
                     hospId = hospId,
@@ -351,7 +377,7 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.DOCUMENT_CREATE) {
                 NuevaEvolucionScreen(
                     patientId = patientId,
                     hospId = hospId,
@@ -376,7 +402,7 @@ fun AppNavHost(
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
             val evoId = decodeRouteSegment(backStackEntry.arguments?.read { getString("evoId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.DOCUMENT_READ) {
                 EvolucionViewScreen(
                     patientId = patientId,
                     hospId = hospId,
@@ -397,7 +423,7 @@ fun AppNavHost(
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
             val evoId = decodeRouteSegment(backStackEntry.arguments?.read { getString("evoId") }.orEmpty())
-            RequireSession(session, navController) {
+            RequireSession(session, navController, Permission.TEST_WRITE) {
                 ApplyScaleScreen(
                     patientId = patientId,
                     hospId = hospId,
@@ -413,7 +439,7 @@ fun AppNavHost(
                     AppScaffold(
                         items = items,
                         selectedDestination = Routes.SERVICES,
-                        onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                        onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
                     ) {
                         ServicesScreen(onOpenBeds = { serviceId -> navController.navigate(Routes.serviceBeds(serviceId)) })
                     }
@@ -430,7 +456,7 @@ fun AppNavHost(
                     AppScaffold(
                         items = items,
                         selectedDestination = Routes.SERVICES,
-                        onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                        onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
                     ) {
                         ServiceBedsScreen(serviceId = serviceId, onBack = { navController.popBackStack() })
                     }
@@ -441,7 +467,7 @@ fun AppNavHost(
             RequireSession(session, navController) {
                 if (session?.can(Permission.USER_MANAGE) != true) {
                     LaunchedEffect(Unit) {
-                        navController.navigate(Routes.PATIENTS) {
+                        navController.navigate(homeRoute(session)) {
                             popUpTo(0)
                         }
                     }
@@ -449,7 +475,7 @@ fun AppNavHost(
                     AppScaffold(
                         items = items,
                         selectedDestination = Routes.ACCOUNTS,
-                        onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                        onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
                     ) {
                         AccountsScreen()
                     }
@@ -478,11 +504,14 @@ private fun RoutePlaceholder(route: String) {
  * direct URL on the wasmJs target) rather than reached through normal
  * in-app navigation. HISS-106 generalizes this to the routes it adds rather
  * than re-deriving the mechanism.
+ *
+ * With a [permission], also sends whoever lacks it to their home page.
  */
 @Composable
 private fun RequireSession(
     session: Session?,
     navController: NavHostController,
+    permission: Permission? = null,
     content: @Composable () -> Unit,
 ) {
     if (session == null) {
@@ -491,12 +520,14 @@ private fun RequireSession(
                 popUpTo(0)
             }
         }
+    } else if (permission != null) {
+        RequirePermission(session, permission, navController, content)
     } else {
         content()
     }
 }
 
-/** Sends a signed-in user without [permission] to the patient list instead of showing [content]. */
+/** Sends a signed-in user without [permission] to their home page instead of showing [content]. */
 @Composable
 private fun RequirePermission(
     session: Session?,
@@ -508,16 +539,17 @@ private fun RequirePermission(
         content()
     } else {
         LaunchedEffect(Unit) {
-            navController.navigate(Routes.PATIENTS) {
+            navController.navigate(homeRoute(session)) {
                 popUpTo(0)
             }
         }
     }
 }
 
-private fun navigateToSidebarItem(navController: NavHostController, destination: String) {
+/** Pages that take PATIENT_READ can leave [home] out: it is the patient list for whoever sees them. */
+private fun navigateToSidebarItem(navController: NavHostController, destination: String, home: String = Routes.PATIENTS) {
     navController.navigate(destination) {
         launchSingleTop = true
-        popUpTo(Routes.PATIENTS) { inclusive = false }
+        popUpTo(home) { inclusive = false }
     }
 }

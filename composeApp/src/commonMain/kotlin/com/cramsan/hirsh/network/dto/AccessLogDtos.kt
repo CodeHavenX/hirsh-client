@@ -30,4 +30,5 @@ fun AccessLogEntryDto.toDomain(timeZone: TimeZone = TimeZone.currentSystemDefaul
     action = AccessAction.entries.firstOrNull { it.name == action } ?: AccessAction.OTHER,
     occurredAt = formatDateTime(Instant.parse(occurredAt), timeZone),
     sourceIp = sourceIp,
+    patientId = patientId,
 )

@@ -9,6 +9,8 @@ import com.cramsan.hirsh.model.NoteStatus
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Permission
 import com.cramsan.hirsh.model.can
+import com.cramsan.hirsh.model.canSign
+import com.cramsan.hirsh.model.needsLicenseToSign
 import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.ClinicalNoteRepository
@@ -17,6 +19,7 @@ import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.repository.PdfExportRepository
 import com.cramsan.hirsh.repository.PdfExportTarget
 import com.cramsan.hirsh.repository.SessionRepository
+import com.cramsan.hirsh.repository.refreshMissingLicense
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.PdfDownload
 import com.cramsan.hirsh.ui.components.PdfDownloader
@@ -50,6 +53,8 @@ data class EvolucionViewUiState(
     val loadError: LoadError? = null,
     /** A draft left by someone without signing rights (or a signature that failed on "Guardar"). */
     val canSign: Boolean = false,
+    /** The draft waits for a signature this user could give if their account had a CMP number. */
+    val needsLicenseToSign: Boolean = false,
     val isSigning: Boolean = false,
     val error: String? = null,
     /** The note as plain text for the hospital's own systems; null until the note has loaded. */
@@ -121,7 +126,8 @@ class EvolucionViewViewModel(
                         evolucion = shown,
                         selectedTab = view.selectedTab,
                         showPrintPreview = view.showPrintPreview,
-                        canSign = session?.can(Permission.DOCUMENT_SIGN) == true && shown?.status == NoteStatus.DRAFT,
+                        canSign = session?.canSign == true && shown?.status == NoteStatus.DRAFT,
+                        needsLicenseToSign = session?.needsLicenseToSign == true && shown?.status == NoteStatus.DRAFT,
                         isSigning = view.isSigning,
                         error = view.error,
                         sisText = if (patient != null && shown != null) evolucionSisText(patient, shown) else null,
@@ -141,6 +147,7 @@ class EvolucionViewViewModel(
 
     fun load(patientId: String, hospId: String, evoId: String) {
         requestedIds.value = RequestedIds(patientId, hospId, evoId)
+        viewModelScope.launch { sessionRepository.refreshMissingLicense() }
     }
 
     fun retry() {

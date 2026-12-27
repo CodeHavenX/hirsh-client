@@ -2,6 +2,7 @@ package com.cramsan.hirsh.repository
 
 import com.cramsan.hirsh.model.AccessAction
 import com.cramsan.hirsh.model.AccessLogEntry
+import com.cramsan.hirsh.model.shortPatientId
 import com.cramsan.hirsh.model.shortUserId
 import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
@@ -79,6 +80,20 @@ class KtorAccessLogRepositoryTest {
         assertEquals("/api/v1/patients/$PATIENT_ID/access-logs", request.url.encodedPath)
         assertEquals("0", request.url.parameters["page"])
         assertEquals(ACCESS_LOG_PAGE_SIZE.toString(), request.url.parameters["size"])
+    }
+
+    @Test
+    fun `the trail of all patients comes from its own endpoint`() = runTest {
+        var requested: HttpRequestData? = null
+        val repository = KtorAccessLogRepository(clientResponding(HttpStatusCode.OK, PAGE_JSON) { requested = it })
+
+        val page = repository.getAccessLog().first()
+
+        val request = checkNotNull(requested)
+        assertEquals("/api/v1/access-logs", request.url.encodedPath)
+        assertEquals(ACCESS_LOG_PAGE_SIZE.toString(), request.url.parameters["size"])
+        assertEquals(listOf(PATIENT_ID, null), page.entries.map { it.patientId })
+        assertEquals(listOf("8f14e45f", "—"), page.entries.map { it.shortPatientId() })
     }
 
     @Test

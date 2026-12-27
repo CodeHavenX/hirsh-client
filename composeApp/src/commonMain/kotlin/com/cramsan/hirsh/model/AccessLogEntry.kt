@@ -16,6 +16,8 @@ data class AccessLogEntry(
     /** Already formatted for display in the local time zone, e.g. `24 Sep 2026 · 11:05`. */
     val occurredAt: String,
     val sourceIp: String?,
+    /** Null for what touches no single patient, such as signing in. */
+    val patientId: String? = null,
 )
 
 /**
@@ -54,6 +56,9 @@ fun AccessAction.toDisplayLabel(): String = when (this) {
 
 /** The first 8 characters of [userId] -- enough to tell accounts apart until names can be resolved. */
 fun AccessLogEntry.shortUserId(): String = userId?.take(8) ?: "—"
+
+/** As [shortUserId], for the patient. */
+fun AccessLogEntry.shortPatientId(): String = patientId?.take(8) ?: "—"
 
 /** One page of the trail, newest first, plus how many entries exist in total. */
 data class AccessLogPage(val entries: List<AccessLogEntry>, val totalEntries: Long)

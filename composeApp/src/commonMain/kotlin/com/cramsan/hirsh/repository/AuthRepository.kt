@@ -100,7 +100,7 @@ class KtorAuthRepository(
 }
 
 private fun UserProfile.toSession(): Session =
-    Session(username = username, displayName = fullName, roles = roles, permissions = permissions.toSet())
+    Session(username = username, displayName = fullName, roles = roles, permissions = permissions.toSet(), medicalLicense = medicalLicense)
 
 private fun MeResponse.toSession(): Session =
-    Session(username = username, displayName = fullName, roles = roles, permissions = permissions.toSet())
+    Session(username = username, displayName = fullName, roles = roles, permissions = permissions.toSet(), medicalLicense = medicalLicense)

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cramsan.hirsh.model.ActiveTreatment
 import com.cramsan.hirsh.model.AppliedScale
+import com.cramsan.hirsh.model.EpisodeStatus
 import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.HistoriaClinica
 import com.cramsan.hirsh.model.Hospitalizacion
@@ -51,6 +52,8 @@ data class HospitalizationUiState(
     val loadError: LoadError? = null,
     val scales: AppliedScalesSection = AppliedScalesSection.Hidden,
     val treatments: ActiveTreatmentsSection = ActiveTreatmentsSection.Loading,
+    val canDischarge: Boolean = false,
+    val canWriteNotes: Boolean = false,
     val canSuspendTreatments: Boolean = false,
     val suspension: TreatmentSuspension? = null,
     /** The whole stay as one PDF, for users with PDF_EXPORT on a platform that can save files (HCEM-14). */
@@ -114,11 +117,15 @@ class HospitalizationViewModel(
                     )
                 }
                     .combine(treatmentRepository.activeTreatmentsSection(ids.patientId)) { state, treatments ->
+                        val session = sessionRepository.session.value
                         state.copy(
                             treatments = treatments,
-                            canSuspendTreatments = sessionRepository.session.value?.can(Permission.TREATMENT_SUSPEND) == true,
+                            canDischarge = state.hospitalizacion?.status == EpisodeStatus.ACTIVE &&
+                                session?.can(Permission.EPISODE_DISCHARGE) == true,
+                            canWriteNotes = session?.can(Permission.DOCUMENT_CREATE) == true,
+                            canSuspendTreatments = session?.can(Permission.TREATMENT_SUSPEND) == true,
                             canDownloadPdf = state.hospitalizacion != null && pdfDownloader.isAvailable &&
-                                sessionRepository.session.value?.can(Permission.PDF_EXPORT) == true,
+                                session?.can(Permission.PDF_EXPORT) == true,
                         )
                     }
                     .onStart { emit(HospitalizationUiState(isLoading = true)) }

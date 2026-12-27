@@ -216,6 +216,7 @@ private val signerSession = Session(
     username = "drpatel",
     displayName = "Dr. A. Patel",
     permissions = setOf(Permission.DOCUMENT_SIGN.name),
+    medicalLicense = "CMP-45821",
 )
 
 /** Records what was exported; [failure] makes the export throw. */
@@ -465,6 +466,24 @@ class EvolucionViewViewModelTest {
         advanceUntilIdle()
 
         assertEquals(0, notes.signCallCount)
+    }
+
+    @Test
+    fun `a signer without a license is told so instead of offered a signature`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to listOf(sampleEvolucion("evo1").copy(status = NoteStatus.DRAFT))))
+        val viewModel = draftViewModel(notes, signerSession.copy(medicalLicense = null))
+
+        assertEquals(false, viewModel.uiState.value.canSign)
+        assertEquals(true, viewModel.uiState.value.needsLicenseToSign)
+    }
+
+    @Test
+    fun `a license is only asked of those whose role signs, and for a draft`() = runTest(dispatcher) {
+        val draft = FakeClinicalNoteRepository(mapOf("h1" to listOf(sampleEvolucion("evo1").copy(status = NoteStatus.DRAFT))))
+        assertEquals(false, draftViewModel(draft, Session("res", "Residente")).uiState.value.needsLicenseToSign)
+
+        val signed = FakeClinicalNoteRepository(mapOf("h1" to listOf(sampleEvolucion("evo1"))))
+        assertEquals(false, draftViewModel(signed, signerSession.copy(medicalLicense = null)).uiState.value.needsLicenseToSign)
     }
 
     @Test

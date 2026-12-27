@@ -97,6 +97,7 @@ private fun previewUiState(
     evolucion: Evolucion,
     selectedTab: EvolucionViewTab = EvolucionViewTab.EVOLUCION,
     canSign: Boolean = false,
+    needsLicenseToSign: Boolean = false,
     error: String? = null,
     showCopiedConfirmation: Boolean = false,
     canApplyScale: Boolean = true,
@@ -108,6 +109,7 @@ private fun previewUiState(
     evolucion = evolucion,
     selectedTab = selectedTab,
     canSign = canSign,
+    needsLicenseToSign = needsLicenseToSign,
     error = error,
     sisText = evolucionSisText(previewPatient, evolucion),
     showCopiedConfirmation = showCopiedConfirmation,
@@ -190,6 +192,28 @@ private fun EvolucionViewScreenDraftPreview() {
     HirshTheme {
         EvolucionViewScreenContent(
             uiState = previewUiState(hospitalizacion, evolucion, canSign = true, error = EVO_SIGN_FORBIDDEN_ERROR),
+            onClose = {},
+            onOpenPrintPreview = {},
+            onClosePrintPreview = {},
+            onSelectTab = {},
+            onRetry = {},
+            onSign = {},
+            onCopiedForSis = {},
+            onCopyForSisFailed = {},
+            onApplyScale = {},
+        )
+    }
+}
+
+/** A draft whose reader has the role to sign it, but no CMP number on their account. */
+@PreviewResponsive
+@Composable
+private fun EvolucionViewScreenNeedsLicensePreview() {
+    val evolucion = previewEvolucion(previewExamenes, status = NoteStatus.DRAFT)
+    val hospitalizacion = previewHospitalizacion(evolucion)
+    HirshTheme {
+        EvolucionViewScreenContent(
+            uiState = previewUiState(hospitalizacion, evolucion, needsLicenseToSign = true),
             onClose = {},
             onOpenPrintPreview = {},
             onClosePrintPreview = {},

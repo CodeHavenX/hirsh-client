@@ -51,7 +51,7 @@ private val CellFontSize = 13.sp
 @Composable
 fun PatientListScreen(
     onPatientSelected: (patientId: String) -> Unit,
-    onRegisterPatient: () -> Unit,
+    onRegisterPatient: (() -> Unit)?,
     viewModel: PatientListViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -71,7 +71,7 @@ fun PatientListScreen(
 internal fun PatientListScreenContent(
     uiState: PatientListUiState,
     onPatientSelected: (patientId: String) -> Unit,
-    onRegisterPatient: () -> Unit,
+    onRegisterPatient: (() -> Unit)?,
     onQueryChange: (String) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -105,11 +105,13 @@ internal fun PatientListScreenContent(
                 modifier = Modifier.width(320.dp).padding(start = 24.dp).testTag("patient_search_field"),
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PrimaryButton(
-                    text = "+ Registrar paciente",
-                    onClick = onRegisterPatient,
-                    modifier = Modifier.testTag("patient_register_button"),
-                )
+                if (onRegisterPatient != null) {
+                    PrimaryButton(
+                        text = "+ Registrar paciente",
+                        onClick = onRegisterPatient,
+                        modifier = Modifier.testTag("patient_register_button"),
+                    )
+                }
             }
         }
 

@@ -231,7 +231,12 @@ private class FakeSessionRepository(session: Session? = null) : SessionRepositor
     override fun forceLogout() = Unit
 }
 
-private val signer = Session(username = "dr", displayName = "Dr. Reyes", permissions = setOf(Permission.DOCUMENT_SIGN.name))
+private val signer = Session(
+    username = "dr",
+    displayName = "Dr. Reyes",
+    permissions = setOf(Permission.DOCUMENT_SIGN.name),
+    medicalLicense = "CMP-45821",
+)
 
 /** All six sections with a form filled in, still a draft. */
 private fun readyToSign() = HistoriaClinica(
@@ -709,6 +714,17 @@ class HistoriaClinicaViewModelTest {
         viewModel.sign()
         advanceUntilIdle()
         assertEquals(0, notes.signCallCount)
+    }
+
+    @Test
+    fun `a signer without a license is told so instead of offered a signature`() = runTest(dispatcher) {
+        val unlicensed = signer.copy(medicalLicense = null)
+        val draft = loadedViewModel(readyToSign(), session = unlicensed).uiState.value
+        assertFalse(draft.canSign)
+        assertTrue(draft.needsLicenseToSign)
+
+        val signed = loadedViewModel(readyToSign().copy(status = NoteStatus.SIGNED), session = unlicensed).uiState.value
+        assertFalse(signed.needsLicenseToSign)
     }
 
     @Test

@@ -36,11 +36,12 @@ data class UserProfile(
     val fullName: String,
     val roles: List<String> = emptyList(),
     val permissions: List<String> = emptyList(),
+    val medicalLicense: String? = null,
 )
 
 /**
  * `GET /api/v1/auth/me`'s 200 body -- schema `MeResponse`, a superset of [UserProfile] with the
- * same [id]/[username]/[fullName]/[roles]/[permissions] fields this client currently maps.
+ * same [id]/[username]/[fullName]/[roles]/[permissions]/[medicalLicense] fields this client currently maps.
  */
 @Serializable
 data class MeResponse(
@@ -49,6 +50,7 @@ data class MeResponse(
     val fullName: String,
     val roles: List<String> = emptyList(),
     val permissions: List<String> = emptyList(),
+    val medicalLicense: String? = null,
 )
 
 /** Body of `PUT /api/v1/users/{userId}/password` -- schema `PasswordChangeRequest`. */

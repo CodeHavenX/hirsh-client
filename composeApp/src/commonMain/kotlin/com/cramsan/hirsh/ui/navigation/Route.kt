@@ -15,6 +15,7 @@ object Routes {
     const val LOGIN = "login"
     const val PATIENTS = "patients"
     const val PROFILE = "profile"
+    const val ACCESS_HISTORY = "access_history"
     const val PATIENT_RECORD = "patient_record/{patientId}"
     const val PATIENT_REGISTER = "patient_register"
     const val PATIENT_EDIT = "patient_edit/{patientId}"

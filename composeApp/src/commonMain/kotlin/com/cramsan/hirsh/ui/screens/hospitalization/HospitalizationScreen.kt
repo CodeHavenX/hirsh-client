@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.ActiveTreatment
 import com.cramsan.hirsh.model.AppliedScale
-import com.cramsan.hirsh.model.EpisodeStatus
 import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.HistoriaClinica
 import com.cramsan.hirsh.model.Hospitalizacion
@@ -133,8 +132,8 @@ internal fun HospitalizationScreenContent(
             else -> {
                 HospitalizationHeader(
                     title = "${hospitalizacion.serviceName} · ${patient.fullName}",
-                    canDischarge = hospitalizacion.status == EpisodeStatus.ACTIVE,
-                    onNewEvolucion = onNewEvolucion,
+                    canDischarge = uiState.canDischarge,
+                    onNewEvolucion = onNewEvolucion.takeIf { uiState.canWriteNotes },
                     onDischarge = onDischarge,
                     pdfDownload = uiState.pdfDownload,
                     onDownloadPdf = onDownloadPdf.takeIf { uiState.canDownloadPdf },
@@ -183,7 +182,7 @@ internal fun HospitalizationScreenContent(
 private fun HospitalizationHeader(
     title: String,
     canDischarge: Boolean,
-    onNewEvolucion: () -> Unit,
+    onNewEvolucion: (() -> Unit)?,
     onDischarge: () -> Unit,
     pdfDownload: PdfDownload,
     onDownloadPdf: (() -> Unit)?,
@@ -203,11 +202,13 @@ private fun HospitalizationHeader(
                     modifier = Modifier.testTag("hosp_discharge_button"),
                 )
             }
-            PrimaryButton(
-                text = "+ Nueva evolucion",
-                onClick = onNewEvolucion,
-                modifier = Modifier.testTag("hosp_new_evolucion_button"),
-            )
+            if (onNewEvolucion != null) {
+                PrimaryButton(
+                    text = "+ Nueva evolucion",
+                    onClick = onNewEvolucion,
+                    modifier = Modifier.testTag("hosp_new_evolucion_button"),
+                )
+            }
         }
     }
     // Three actions leave a phone no room for the title beside them, so it goes above.

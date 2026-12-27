@@ -80,6 +80,8 @@ private fun PatientRecordScreenPreview() {
                     previewHospitalization("h_gonzalez_3", "2025-11-14T08:00:00Z", "2025-11-15T09:00:00Z"),
                 ),
                 treatments = ActiveTreatmentsSection.Loaded(previewTreatments),
+                canEdit = true,
+                mayAdmit = true,
                 canSuspendTreatments = true,
             ),
             onEditProfile = {},
@@ -102,11 +104,33 @@ private fun PatientRecordScreenEmptyHospitalizationsPreview() {
                 patient = previewPatients.first { it.id == "a7efc7af-d998-43e8-8abd-d07c1155ef9f" },
                 hospitalizations = emptyList(),
                 treatments = ActiveTreatmentsSection.Loaded(emptyList()),
+                canEdit = true,
+                mayAdmit = true,
             ),
             onEditProfile = {},
             onNewHospitalization = {},
             onHospitalizationSelected = {},
             onViewHistory = {},
+            onRetry = {},
+        )
+    }
+}
+
+/** Someone who may only read the record, such as a psychologist: neither edits nor admits. */
+@PreviewResponsive
+@Composable
+private fun PatientRecordScreenReadOnlyPreview() {
+    HirshTheme {
+        PatientRecordScreenContent(
+            uiState = PatientRecordUiState(
+                isLoading = false,
+                patient = previewPatients.first { it.id == "a7efc7af-d998-43e8-8abd-d07c1155ef9f" },
+                treatments = ActiveTreatmentsSection.Loaded(emptyList()),
+            ),
+            onEditProfile = {},
+            onNewHospitalization = {},
+            onHospitalizationSelected = {},
+            onViewHistory = null,
             onRetry = {},
         )
     }

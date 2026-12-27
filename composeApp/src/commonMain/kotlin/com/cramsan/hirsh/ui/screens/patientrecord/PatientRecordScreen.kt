@@ -123,7 +123,7 @@ internal fun PatientRecordScreenContent(
                     RecordHeader(
                         patient = patient,
                         narrow = narrow,
-                        onEditProfile = onEditProfile,
+                        onEditProfile = onEditProfile.takeIf { uiState.canEdit },
                         canAdmit = uiState.canAdmit,
                         onNewHospitalization = onNewHospitalization,
                     )
@@ -132,6 +132,7 @@ internal fun PatientRecordScreenContent(
                     val sections = @Composable {
                         HospitalizationsSection(
                             hospitalizations = uiState.hospitalizations,
+                            canAdmit = uiState.canAdmit,
                             onHospitalizationSelected = onHospitalizationSelected,
                         )
                         ActiveTreatmentsPanel(
@@ -169,7 +170,7 @@ internal fun PatientRecordScreenContent(
 private fun RecordHeader(
     patient: Patient,
     narrow: Boolean,
-    onEditProfile: () -> Unit,
+    onEditProfile: (() -> Unit)?,
     canAdmit: Boolean,
     onNewHospitalization: () -> Unit,
 ) {
@@ -178,11 +179,13 @@ private fun RecordHeader(
     }
     val actions = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(
-                text = "Editar perfil",
-                onClick = onEditProfile,
-                modifier = Modifier.testTag("record_edit_button"),
-            )
+            if (onEditProfile != null) {
+                SecondaryButton(
+                    text = "Editar perfil",
+                    onClick = onEditProfile,
+                    modifier = Modifier.testTag("record_edit_button"),
+                )
+            }
             if (canAdmit) {
                 PrimaryButton(
                     text = "+ Nueva hospitalizacion",
@@ -264,6 +267,7 @@ private fun ProfileCard(
 @Composable
 private fun HospitalizationsSection(
     hospitalizations: List<Hospitalizacion>,
+    canAdmit: Boolean,
     onHospitalizationSelected: (hospId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -279,7 +283,7 @@ private fun HospitalizationsSection(
         }
         if (hospitalizations.isEmpty()) {
             Text(
-                "Sin hospitalizaciones registradas. Inicie una nueva hospitalizacion.",
+                "Sin hospitalizaciones registradas." + if (canAdmit) " Inicie una nueva hospitalizacion." else "",
                 style = MaterialTheme.typography.bodyMedium,
                 color = HissInk2,
                 modifier = Modifier.padding(top = 12.dp),

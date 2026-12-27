@@ -30,10 +30,7 @@ data class PatientHistoryUiState(
     val entries: List<AccessLogEntry> = emptyList(),
     val totalEntries: Long = 0,
     val error: AccessLogError? = null,
-) {
-    /** More entries exist server side than [entries] shows. */
-    val isTruncated: Boolean get() = totalEntries > entries.size
-}
+)
 
 private sealed interface AccessLogResult {
     data class Loaded(val entries: List<AccessLogEntry>, val totalEntries: Long) : AccessLogResult

@@ -56,6 +56,7 @@ import com.cramsan.hirsh.ui.components.PdfDownloadStatus
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ReadOnlyField
 import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.components.plainTextClipEntry
@@ -160,6 +161,9 @@ internal fun EvolucionViewScreenContent(
                     },
                 )
                 PdfDownloadStatus(uiState.pdfDownload, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                if (uiState.needsLicenseToSign) {
+                    SigningNeedsLicenseNotice(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                }
                 if (uiState.showPrintPreview) {
                     Dialog(
                         onDismissRequest = onClosePrintPreview,

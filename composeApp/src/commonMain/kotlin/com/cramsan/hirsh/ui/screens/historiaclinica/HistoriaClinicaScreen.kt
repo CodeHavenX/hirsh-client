@@ -56,6 +56,7 @@ import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
@@ -154,6 +155,9 @@ internal fun HistoriaClinicaScreenContent(
                     },
                 )
                 PdfDownloadStatus(uiState.pdfDownload, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                if (uiState.needsLicenseToSign) {
+                    SigningNeedsLicenseNotice(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+                }
                 if (uiState.showPrintPreview) {
                     Dialog(
                         onDismissRequest = onClosePrintPreview,

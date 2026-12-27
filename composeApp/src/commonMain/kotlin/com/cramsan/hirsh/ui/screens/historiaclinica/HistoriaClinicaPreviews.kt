@@ -141,6 +141,7 @@ private fun previewUiState(
     historiaClinica: HistoriaClinica,
     activeSection: HcSectionKey = HcSectionKey.FILIACION,
     canSign: Boolean = false,
+    needsLicenseToSign: Boolean = false,
     error: String? = null,
 ) = HistoriaClinicaUiState(
     isLoading = false,
@@ -152,6 +153,7 @@ private fun previewUiState(
     motivoIngresoDraft = historiaClinica.motivoIngreso.data ?: MotivoIngreso(),
     isReadOnly = historiaClinica.status == NoteStatus.SIGNED,
     canSign = canSign,
+    needsLicenseToSign = needsLicenseToSign,
     error = error,
     canDownloadPdf = historiaClinica.status == NoteStatus.SIGNED,
 )
@@ -210,6 +212,28 @@ private fun HistoriaClinicaScreenMotivoIngresoPreview() {
     HirshTheme {
         HistoriaClinicaScreenContent(
             uiState = previewUiState(historiaClinica, activeSection = HcSectionKey.MOTIVO_INGRESO),
+            onClose = {},
+            onOpenPrintPreview = {},
+            onClosePrintPreview = {},
+            onSelectSection = {},
+            onMotivoOptionChange = { _, _, _ -> },
+            onMotivoOtrosDetalleChange = { _, _ -> },
+            onFieldChange = { _, _ -> },
+            onSave = {},
+            onSign = {},
+            onRetry = {},
+        )
+    }
+}
+
+/** Ready to sign, by someone whose account has no CMP number. */
+@PreviewResponsive
+@Composable
+private fun HistoriaClinicaScreenNeedsLicensePreview() {
+    val historiaClinica = previewHistoriaClinica(partial = false)
+    HirshTheme {
+        HistoriaClinicaScreenContent(
+            uiState = previewUiState(historiaClinica, needsLicenseToSign = true),
             onClose = {},
             onOpenPrintPreview = {},
             onClosePrintPreview = {},

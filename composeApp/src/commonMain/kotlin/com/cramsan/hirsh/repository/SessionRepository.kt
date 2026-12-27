@@ -1,6 +1,7 @@
 package com.cramsan.hirsh.repository
 
 import com.cramsan.hirsh.model.Session
+import com.cramsan.hirsh.model.needsLicenseToSign
 import com.cramsan.hirsh.network.SessionCookies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +36,8 @@ interface SessionRepository {
     /**
      * Calls [AuthRepository.restoreSession] once and publishes the result -- a network
      * round-trip (`GET /api/v1/auth/me`), so it can't run synchronously in the constructor.
-     * Call exactly once, from [com.cramsan.hirsh.ui.navigation.AppNavHost]'s initial composition.
+     * [com.cramsan.hirsh.ui.navigation.AppNavHost] calls it on launch, and
+     * [refreshMissingLicense] to read the account again.
      */
     suspend fun restore()
 
@@ -45,6 +47,21 @@ interface SessionRepository {
      * making a network call of our own to tell it something it just told us.
      */
     fun forceLogout()
+}
+
+/**
+ * Reads the account again if it can't sign for lack of a CMP number, since an administrator may
+ * have added it after this session started. Without an answer, the session stays as it was.
+ */
+suspend fun SessionRepository.refreshMissingLicense() {
+    if (session.value?.needsLicenseToSign != true) return
+    try {
+        restore()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The page that asked reports its own connection problems.
+    }
 }
 
 /**

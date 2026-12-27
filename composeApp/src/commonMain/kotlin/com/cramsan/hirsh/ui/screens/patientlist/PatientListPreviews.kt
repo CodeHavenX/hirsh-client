@@ -78,3 +78,18 @@ private fun PatientListScreenLoadErrorPreview() {
         )
     }
 }
+
+/** A role that can't register patients, such as nursing. */
+@PreviewResponsive
+@Composable
+private fun PatientListScreenReadOnlyPreview() {
+    HirshTheme {
+        PatientListScreenContent(
+            uiState = PatientListUiState(isLoading = false, patients = previewPatients),
+            onPatientSelected = {},
+            onRegisterPatient = null,
+            onQueryChange = {},
+            onRetry = {},
+        )
+    }
+}

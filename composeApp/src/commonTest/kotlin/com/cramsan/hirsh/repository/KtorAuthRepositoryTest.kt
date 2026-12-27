@@ -46,7 +46,8 @@ class KtorAuthRepositoryTest {
     fun `login success maps LoginResponse user's roles and permissions straight through`() = runTest {
         val body = """
             {"sessionId":"s1","userId":"u1","username":"atorres","sessionCreatedAt":"2026-01-01T00:00:00Z",
-             "user":{"id":"u1","username":"atorres","fullName":"Ana Torres","roles":["PSYCHIATRIST"],"permissions":["PATIENT_READ"]}}
+             "user":{"id":"u1","username":"atorres","fullName":"Ana Torres","roles":["PSYCHIATRIST"],"permissions":["PATIENT_READ"],
+             "medicalLicense":"CMP-45821"}}
         """.trimIndent()
         val repository = KtorAuthRepository(clientRespondingWith(HttpStatusCode.OK, body))
 
@@ -55,6 +56,7 @@ class KtorAuthRepositoryTest {
         assertEquals("atorres", session.username)
         assertEquals("Ana Torres", session.displayName)
         assertEquals(listOf("PSYCHIATRIST"), session.roles)
+        assertEquals("CMP-45821", session.medicalLicense)
         assertTrue(session.can(Permission.PATIENT_READ))
         assertFalse(session.can(Permission.USER_MANAGE))
     }
@@ -105,13 +107,14 @@ class KtorAuthRepositoryTest {
 
     @Test
     fun `restoreSession 200 maps MeResponse into a Session`() = runTest {
-        val body = """{"id":"u1","username":"atorres","fullName":"Ana Torres","roles":["PSYCHIATRIST"],"permissions":[]}"""
+        val body = """{"id":"u1","username":"atorres","fullName":"Ana Torres","roles":["PSYCHIATRIST"],"permissions":[],"medicalLicense":"CMP-45821"}"""
         val repository = KtorAuthRepository(clientRespondingWith(HttpStatusCode.OK, body))
 
         val session = repository.restoreSession()
 
         assertEquals("atorres", session?.username)
         assertEquals("Ana Torres", session?.displayName)
+        assertEquals("CMP-45821", session?.medicalLicense)
     }
 
     @Test

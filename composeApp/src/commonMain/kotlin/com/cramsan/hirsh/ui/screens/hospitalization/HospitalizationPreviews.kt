@@ -109,6 +109,8 @@ private fun previewUiState(
     historiaClinica = previewHistoriaClinica.copy(status = hcStatus),
     evoluciones = evoluciones,
     treatments = ActiveTreatmentsSection.Loaded(emptyList()),
+    canDischarge = hospitalizacion.status == EpisodeStatus.ACTIVE,
+    canWriteNotes = true,
     canDownloadPdf = true,
 )
 

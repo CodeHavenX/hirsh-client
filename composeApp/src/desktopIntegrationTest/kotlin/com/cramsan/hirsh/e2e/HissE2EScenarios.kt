@@ -42,14 +42,6 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
     }
 
     @Test
-    @Ignore("needs a seeded non-admin account in the real backend -- only admin is seeded as of HISS-611")
-    fun test03_login_doctorAccount_success_hidesAccountsNav() {
-        val hierarchy = driver.getHierarchy()
-        assertTrue(hierarchy.containsTag("nav_profile"))
-        assertFalse(hierarchy.containsTag("nav_accounts"), "a DOCTOR-role session must not see the Cuentas nav item")
-    }
-
-    @Test
     fun test04_login_adminAccount_success_showsAccountsNav() {
         driver.loginAsAdmin()
         driver.openMenu()

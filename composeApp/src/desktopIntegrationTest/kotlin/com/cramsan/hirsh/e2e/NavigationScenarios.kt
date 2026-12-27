@@ -22,6 +22,7 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
     fun everyMenuEntryOpensItsPage() {
         driver.loginAsAdmin()
         val pages = mapOf(
+            "nav_access_history" to "access_history_title",
             "nav_profile" to "profile_current_password_field",
             "nav_accounts" to "accounts_add_button",
             "nav_services" to "services_add_button",

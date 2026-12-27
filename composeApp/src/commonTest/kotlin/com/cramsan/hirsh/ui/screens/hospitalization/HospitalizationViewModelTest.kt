@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -592,5 +593,25 @@ class HospitalizationViewModelTest {
         advanceUntilIdle()
 
         assertEquals(false, viewModel.uiState.value.canDownloadPdf)
+    }
+
+    @Test
+    fun `discharging takes its permission and an active stay, and writing notes its own`() = runTest(dispatcher) {
+        suspend fun state(permission: Permission, status: EpisodeStatus): HospitalizationUiState {
+            val viewModel = newViewModel(
+                FakePatientRepository(listOf(samplePatient)),
+                FakeEpisodeRepository(listOf(sampleHospitalization("h1", samplePatient.id).copy(status = status))),
+                FakeClinicalNoteRepository(),
+                session = Session("user", "User", permissions = setOf(permission.name)),
+            )
+            viewModel.load(samplePatient.id, "h1")
+            return viewModel.uiState.first { !it.isLoading }
+        }
+
+        assertEquals(true, state(Permission.EPISODE_DISCHARGE, EpisodeStatus.ACTIVE).canDischarge)
+        assertEquals(false, state(Permission.EPISODE_DISCHARGE, EpisodeStatus.CLOSED).canDischarge)
+        assertEquals(false, state(Permission.EPISODE_WRITE, EpisodeStatus.ACTIVE).canDischarge)
+        assertEquals(false, state(Permission.EPISODE_WRITE, EpisodeStatus.ACTIVE).canWriteNotes)
+        assertEquals(true, state(Permission.DOCUMENT_CREATE, EpisodeStatus.ACTIVE).canWriteNotes)
     }
 }

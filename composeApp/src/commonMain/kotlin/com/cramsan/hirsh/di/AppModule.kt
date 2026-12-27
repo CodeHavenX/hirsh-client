@@ -36,6 +36,7 @@ import com.cramsan.hirsh.repository.ScaleRepository
 import com.cramsan.hirsh.repository.ServerRepository
 import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.repository.TreatmentRepository
+import com.cramsan.hirsh.ui.screens.accesshistory.AccessHistoryViewModel
 import com.cramsan.hirsh.ui.screens.accounts.AccountsViewModel
 import com.cramsan.hirsh.ui.screens.admision.AdmisionViewModel
 import com.cramsan.hirsh.ui.screens.discharge.DischargeViewModel
@@ -134,6 +135,7 @@ private val sharedModule = module {
     viewModelOf(::RegisterPatientViewModel)
     viewModelOf(::EditPatientViewModel)
     viewModelOf(::PatientHistoryViewModel)
+    viewModelOf(::AccessHistoryViewModel)
     viewModelOf(::ProfileViewModel)
     viewModelOf(::AdmisionViewModel)
     viewModelOf(::HospitalizationViewModel)

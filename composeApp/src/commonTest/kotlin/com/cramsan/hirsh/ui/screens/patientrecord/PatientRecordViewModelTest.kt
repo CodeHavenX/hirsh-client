@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -213,6 +214,9 @@ private val suspenderSession = Session(
     permissions = setOf(Permission.TREATMENT_SUSPEND.name),
 )
 
+private fun sessionWith(vararg permissions: Permission) =
+    Session("user", "User", permissions = permissions.map { it.name }.toSet())
+
 private fun newViewModel(
     patients: PatientRepository,
     episodes: EpisodeRepository,
@@ -295,7 +299,7 @@ class PatientRecordViewModelTest {
         val episodeRepository = FakeEpisodeRepository(
             listOf(sampleHospitalization("h1", samplePatient.id)),
         )
-        val viewModel = newViewModel(FakePatientRepository(listOf(samplePatient)), episodeRepository)
+        val viewModel = newViewModel(FakePatientRepository(listOf(samplePatient)), episodeRepository, session = sessionWith(Permission.EPISODE_WRITE))
         backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.load(samplePatient.id)
         advanceUntilIdle()
@@ -309,6 +313,24 @@ class PatientRecordViewModelTest {
         advanceUntilIdle()
 
         assertEquals(true, viewModel.uiState.value.canAdmit)
+    }
+
+    @Test
+    fun `editing and admitting are each offered only with their permission`() = runTest(dispatcher) {
+        suspend fun offered(vararg permissions: Permission): Pair<Boolean, Boolean> {
+            val viewModel = newViewModel(
+                FakePatientRepository(listOf(samplePatient)),
+                FakeEpisodeRepository(),
+                session = sessionWith(*permissions),
+            )
+            viewModel.load(samplePatient.id)
+            val state = viewModel.uiState.first { !it.isLoading }
+            return state.canEdit to state.canAdmit
+        }
+
+        assertEquals(false to false, offered(Permission.PATIENT_READ))
+        assertEquals(true to false, offered(Permission.PATIENT_WRITE))
+        assertEquals(false to true, offered(Permission.EPISODE_WRITE))
     }
 
     @Test

@@ -13,6 +13,13 @@ data class Session(
     val displayName: String,
     val roles: List<String> = emptyList(),
     val permissions: Set<String> = emptySet(),
+    /** CMP number, which signing takes besides [Permission.DOCUMENT_SIGN]. */
+    val medicalLicense: String? = null,
 )
 
 fun Session.can(permission: Permission): Boolean = permissions.contains(permission.name)
+
+val Session.canSign: Boolean get() = can(Permission.DOCUMENT_SIGN) && !medicalLicense.isNullOrBlank()
+
+/** Their role signs, but the backend refuses a signature from an account without a CMP number. */
+val Session.needsLicenseToSign: Boolean get() = can(Permission.DOCUMENT_SIGN) && medicalLicense.isNullOrBlank()
