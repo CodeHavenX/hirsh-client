@@ -19,6 +19,9 @@ import com.cramsan.hirsh.model.RouteOfAdministration
 import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.repository.PlaceholderCatalog
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
 import com.cramsan.hirsh.util.formatDate
@@ -254,6 +257,104 @@ private fun NuevaEvolucionPrescriptionsPreview() {
                     allergies = uiState.rxAllergies,
                     search = uiState.drugSearch,
                     callbacks = PrescriptionCallbacks(),
+                )
+            }
+        }
+    }
+}
+
+/** A refused save: each invalid field says how to fix it. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionScreenInvalidPreview() {
+    HirshTheme {
+        NuevaEvolucionScreenContent(
+            uiState = previewUiState().copy(
+                fieldErrors = FormErrors(
+                    mapOf(
+                        EvoField(EvoFieldKind.SUBJECTIVE) to REQUIRED_TEXT,
+                        EvoField(EvoFieldKind.OBJECTIVE) to REQUIRED_TEXT,
+                        EvoField(EvoFieldKind.DIAGNOSIS) to DX_REQUIRED_ERROR,
+                        EvoField(EvoFieldKind.PROGNOSIS) to REQUIRED_CHOICE,
+                        EvoField(EvoFieldKind.RESULT) to REQUIRED_CHOICE,
+                    ),
+                ),
+            ),
+            sessionDisplayName = "Dr. A. Patel",
+            showDiscardDialog = false,
+            onClose = {},
+            onRequestDiscard = {},
+            onDismissDiscardDialog = {},
+            onConfirmDiscard = {},
+            onSave = {},
+            onSelectTab = {},
+            onSubjectiveChange = {},
+            onObjectiveChange = {},
+            onAssessmentChange = {},
+            onPlanChange = {},
+            onRxChange = {},
+            onPaChange = {},
+            onFcChange = {},
+            onFrChange = {},
+            onTempChange = {},
+            onSatO2Change = {},
+            onFio2Change = {},
+            onPronosticoChange = {},
+            onResultadoEvolucionChange = {},
+            onDxCodigoChange = { _, _ -> },
+            onDxDescripcionChange = { _, _ -> },
+            onRemoveDxRow = {},
+            onAddDxRow = {},
+            onExamTipoChange = { _, _ -> },
+            onExamNombreChange = { _, _ -> },
+            onExamResultadoChange = { _, _ -> },
+            onExamUnidadChange = { _, _ -> },
+            onExamReferenciaChange = { _, _ -> },
+            onExamFechaChange = { _, _ -> },
+            onRemoveExamRow = {},
+            onAddExamRow = {},
+            onExamenesObsChange = {},
+            onRetry = {},
+        )
+    }
+}
+
+/** An unfinished prescription after a refused save; the complete ones stay unmarked. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionPrescriptionsInvalidPreview() {
+    val rows = listOf(
+        RxRow(query = "quet"),
+        RxRow(drug = previewSertralina, dose = "50 mg", frequency = "Cada 24 h", route = RouteOfAdministration.PO, duration = "30 dias"),
+        RxRow(drug = previewValproico, dose = "500 mg", frequency = "Cada 12 h", route = RouteOfAdministration.PO),
+    )
+    val allergic = previewPatient.copy(
+        allergies = listOf(Allergy("a1", AllergyType.MEDICATION, "Acido valproico", Severity.SEVERE)),
+    )
+    val uiState = previewUiState().copy(
+        patient = allergic,
+        prescripciones = rows,
+        drugSearch = DrugSearch(
+            row = 0,
+            query = "quet",
+            results = listOf(previewDrug("d3", "Quetiapina", "100 mg", "Tableta", "Antipsicóticos atípicos")),
+        ),
+    )
+    HirshTheme {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                PrescriptionRows(
+                    rows = uiState.prescripciones,
+                    allergies = uiState.rxAllergies,
+                    search = uiState.drugSearch,
+                    callbacks = PrescriptionCallbacks(),
+                    errors = FormErrors(
+                        mapOf(
+                            EvoField(EvoFieldKind.RX_DRUG, 0) to RX_DRUG_REQUIRED_ERROR,
+                            EvoField(EvoFieldKind.RX_DOSE, 0) to REQUIRED_TEXT,
+                            EvoField(EvoFieldKind.RX_FREQUENCY, 0) to REQUIRED_TEXT,
+                        ),
+                    ),
                 )
             }
         }

@@ -1,6 +1,10 @@
 package com.cramsan.hirsh.ui.screens.evolucionnew
 
 import androidx.lifecycle.ViewModel
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.failedChecks
+import com.cramsan.hirsh.ui.forms.requiredChoice
+import com.cramsan.hirsh.ui.forms.requiredText
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.FlowPreview
@@ -97,6 +101,7 @@ data class NuevaEvolucionUiState(
     val openedFecha: String = "",
     val openedHora: String = "",
     val error: String? = null,
+    val fieldErrors: FormErrors<EvoField> = FormErrors(),
     val isSaving: Boolean = false,
     val createdEvolucionId: String? = null,
     val loadError: LoadError? = null,
@@ -106,8 +111,25 @@ data class NuevaEvolucionUiState(
         get() = prescripciones.map { row -> row.drug?.let { patient?.allergiesMatching(it) }.orEmpty() }
 }
 
-internal const val REQUIRED_FIELDS_ERROR = "Completa los campos requeridos"
-internal const val RX_INCOMPLETE_ERROR = "Cada prescripcion necesita un medicamento del formulario, dosis y frecuencia"
+enum class EvoFieldKind { SUBJECTIVE, OBJECTIVE, RX_DRUG, RX_DOSE, RX_FREQUENCY, DIAGNOSIS, PROGNOSIS, RESULT }
+
+/** A field of the form that can be invalid; [row] tells apart the ones repeated per prescription or diagnosis. */
+data class EvoField(val kind: EvoFieldKind, val row: Int = 0)
+
+private val RX_KINDS = setOf(EvoFieldKind.RX_DRUG, EvoFieldKind.RX_DOSE, EvoFieldKind.RX_FREQUENCY)
+private val DX_KINDS = setOf(EvoFieldKind.DIAGNOSIS)
+
+/** Drops the errors of the removed [row] and moves those of the rows after it up by one. */
+private fun FormErrors<EvoField>.withoutRow(kinds: Set<EvoFieldKind>, row: Int): FormErrors<EvoField> = mapFields {
+    when {
+        it.kind !in kinds || it.row < row -> it
+        it.row == row -> null
+        else -> it.copy(row = it.row - 1)
+    }
+}
+
+internal const val RX_DRUG_REQUIRED_ERROR = "Busca el medicamento y eligelo de la lista"
+internal const val DX_REQUIRED_ERROR = "Escribe la descripcion del diagnostico"
 
 /** One-letter searches match most of the formulary; the debounce avoids a request per keystroke. */
 internal const val MIN_DRUG_QUERY_LENGTH = 2
@@ -182,8 +204,8 @@ class NuevaEvolucionViewModel(
 
     fun selectTab(tab: EvolucionTab) = _uiState.update { it.copy(selectedTab = tab) }
 
-    fun onSubjectiveChange(value: String) = _uiState.update { it.copy(subjective = value, error = null) }
-    fun onObjectiveChange(value: String) = _uiState.update { it.copy(objective = value, error = null) }
+    fun onSubjectiveChange(value: String) = edit(EvoFieldKind.SUBJECTIVE) { it.copy(subjective = value) }
+    fun onObjectiveChange(value: String) = edit(EvoFieldKind.OBJECTIVE) { it.copy(objective = value) }
     fun onAssessmentChange(value: String) = _uiState.update { it.copy(assessment = value) }
     fun onPlanChange(value: String) = _uiState.update { it.copy(plan = value) }
     fun onRxChange(value: String) = _uiState.update { it.copy(rx = value) }
@@ -193,25 +215,25 @@ class NuevaEvolucionViewModel(
     fun onTempChange(value: String) = _uiState.update { it.copy(temp = value) }
     fun onSatO2Change(value: String) = _uiState.update { it.copy(satO2 = value) }
     fun onFio2Change(value: String) = _uiState.update { it.copy(fio2 = value) }
-    fun onPronosticoChange(value: String) = _uiState.update { it.copy(pronostico = value, error = null) }
-    fun onResultadoEvolucionChange(value: String) = _uiState.update { it.copy(resultadoEvolucion = value, error = null) }
+    fun onPronosticoChange(value: String) = edit(EvoFieldKind.PROGNOSIS) { it.copy(pronostico = value) }
+    fun onResultadoEvolucionChange(value: String) = edit(EvoFieldKind.RESULT) { it.copy(resultadoEvolucion = value) }
     fun onExamenesObsChange(value: String) = _uiState.update { it.copy(examenesObs = value) }
+
+    private fun edit(kind: EvoFieldKind, row: Int = 0, transform: (NuevaEvolucionUiState) -> NuevaEvolucionUiState) =
+        _uiState.update { transform(it).copy(error = null, fieldErrors = it.fieldErrors.without(EvoField(kind, row))) }
 
     fun addDxRow() = _uiState.update { it.copy(diagnosticos = it.diagnosticos + DxRow()) }
 
     fun removeDxRow(index: Int) = _uiState.update {
         val updated = it.diagnosticos.filterIndexed { i, _ -> i != index }
-        it.copy(diagnosticos = updated.ifEmpty { listOf(DxRow()) })
+        it.copy(diagnosticos = updated.ifEmpty { listOf(DxRow()) }, fieldErrors = it.fieldErrors.withoutRow(DX_KINDS, index))
     }
 
     fun onDxCodigoChange(index: Int, value: String) = updateDxRow(index) { it.copy(codigoCie10 = value) }
     fun onDxDescripcionChange(index: Int, value: String) = updateDxRow(index) { it.copy(descripcion = value) }
 
-    private fun updateDxRow(index: Int, transform: (DxRow) -> DxRow) = _uiState.update {
-        it.copy(
-            diagnosticos = it.diagnosticos.mapIndexed { i, row -> if (i == index) transform(row) else row },
-            error = null,
-        )
+    private fun updateDxRow(index: Int, transform: (DxRow) -> DxRow) = edit(EvoFieldKind.DIAGNOSIS, index) {
+        it.copy(diagnosticos = it.diagnosticos.mapIndexed { i, row -> if (i == index) transform(row) else row })
     }
 
     fun addExamRow() = _uiState.update { it.copy(examenes = it.examenes + ExamRow()) }
@@ -237,34 +259,44 @@ class NuevaEvolucionViewModel(
     /** Removing a row shifts the ones after it, so an open search is closed rather than left on the wrong row. */
     fun removeRxRow(index: Int) {
         _uiState.update {
-            it.copy(prescripciones = it.prescripciones.filterIndexed { i, _ -> i != index }, drugSearch = null, error = null)
+            it.copy(
+                prescripciones = it.prescripciones.filterIndexed { i, _ -> i != index },
+                drugSearch = null,
+                error = null,
+                fieldErrors = it.fieldErrors.withoutRow(RX_KINDS, index),
+            )
         }
         drugQuery.value = null
     }
 
     fun onRxQueryChange(index: Int, value: String) {
-        updateRxRow(index) { it.copy(query = value) }
+        updateRxRow(index, EvoFieldKind.RX_DRUG) { it.copy(query = value) }
         drugQuery.value = index to value
     }
 
     /** The drug's usual route fills an empty route field; a route already chosen is kept. */
     fun onRxDrugSelected(index: Int, drug: Drug) {
-        updateRxRow(index) { it.copy(drug = drug, query = "", route = it.route ?: drug.route) }
+        updateRxRow(index, EvoFieldKind.RX_DRUG) { it.copy(drug = drug, query = "", route = it.route ?: drug.route) }
         _uiState.update { it.copy(drugSearch = null) }
         drugQuery.value = null
     }
 
     fun onRxDrugCleared(index: Int) = updateRxRow(index) { it.copy(drug = null) }
-    fun onRxDoseChange(index: Int, value: String) = updateRxRow(index) { it.copy(dose = value) }
-    fun onRxFrequencyChange(index: Int, value: String) = updateRxRow(index) { it.copy(frequency = value) }
+    fun onRxDoseChange(index: Int, value: String) = updateRxRow(index, EvoFieldKind.RX_DOSE) { it.copy(dose = value) }
+    fun onRxFrequencyChange(index: Int, value: String) = updateRxRow(index, EvoFieldKind.RX_FREQUENCY) { it.copy(frequency = value) }
     fun onRxRouteChange(index: Int, value: RouteOfAdministration) = updateRxRow(index) { it.copy(route = value) }
     fun onRxDurationChange(index: Int, value: String) = updateRxRow(index) { it.copy(duration = value) }
     fun onRxInstructionsChange(index: Int, value: String) = updateRxRow(index) { it.copy(instructions = value) }
 
-    private fun updateRxRow(index: Int, transform: (RxRow) -> RxRow) = _uiState.update {
-        it.copy(
-            prescripciones = it.prescripciones.mapIndexed { i, row -> if (i == index) transform(row) else row },
+    /** [kind] is the field being edited, when it's one that can be invalid. */
+    private fun updateRxRow(index: Int, kind: EvoFieldKind? = null, transform: (RxRow) -> RxRow) = _uiState.update { state ->
+        val rows = state.prescripciones.mapIndexed { i, row -> if (i == index) transform(row) else row }
+        // An untouched row is ignored on save, so emptying one leaves nothing to fix in it.
+        val fixed = if (rows.getOrNull(index)?.isBlank == true) RX_KINDS else setOfNotNull(kind)
+        state.copy(
+            prescripciones = rows,
             error = null,
+            fieldErrors = state.fieldErrors.without(*fixed.map { EvoField(it, index) }.toTypedArray()),
         )
     }
 
@@ -275,24 +307,19 @@ class NuevaEvolucionViewModel(
         if (state.isSaving) {
             return
         }
-        if (state.subjective.isBlank() || state.objective.isBlank() ||
-            state.diagnosticos.none { it.descripcion.isNotBlank() } ||
-            state.pronostico.isBlank() || state.resultadoEvolucion.isBlank()
-        ) {
-            _uiState.update { it.copy(error = REQUIRED_FIELDS_ERROR) }
+        val failed = check(state)
+        if (failed.isNotEmpty()) {
+            // Every field that can be invalid is on this tab, and saving is possible from the other one.
+            _uiState.update {
+                it.copy(selectedTab = EvolucionTab.EVOLUCION, error = null, fieldErrors = it.fieldErrors.refused(failed))
+            }
             return
         }
-        // The backend silently skips a prescription without a drug, dose or frequency when it records
-        // treatments, so an incomplete row is refused here rather than lost there.
         val prescriptionRows = state.prescripciones.filterNot { it.isBlank }
-        if (prescriptionRows.any { it.drug == null || it.dose.isBlank() || it.frequency.isBlank() }) {
-            _uiState.update { it.copy(error = RX_INCOMPLETE_ERROR) }
-            return
-        }
         val pronostico = Pronostico.entries.find { it.toDisplayLabel() == state.pronostico } ?: return
         val resultado = EvolucionResultado.entries.find { it.toDisplayLabel() == state.resultadoEvolucion } ?: return
 
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = FormErrors()) }
         viewModelScope.launch {
             try {
                 val (fecha, hora) = nowFechaHora()
@@ -348,6 +375,40 @@ class NuevaEvolucionViewModel(
                 _uiState.update { it.copy(isSaving = false, error = "No se pudo guardar la evolucion") }
             }
         }
+    }
+
+    private fun check(state: NuevaEvolucionUiState): Map<EvoField, String> = failedChecks(
+        EvoField(EvoFieldKind.SUBJECTIVE) to requiredText(state.subjective),
+        EvoField(EvoFieldKind.OBJECTIVE) to requiredText(state.objective),
+        *checkPrescriptions(state.prescripciones),
+        *checkDiagnoses(state.diagnosticos),
+        EvoField(EvoFieldKind.PROGNOSIS) to requiredChoice(state.pronostico.ifBlank { null }),
+        EvoField(EvoFieldKind.RESULT) to requiredChoice(state.resultadoEvolucion.ifBlank { null }),
+    )
+
+    /**
+     * The backend silently skips a prescription without a drug, dose or frequency when it records
+     * treatments, so an incomplete row is refused here rather than lost there.
+     */
+    private fun checkPrescriptions(rows: List<RxRow>): Array<Pair<EvoField, String?>> = rows.flatMapIndexed { index, row ->
+        if (row.isBlank) {
+            emptyList()
+        } else {
+            listOf(
+                EvoField(EvoFieldKind.RX_DRUG, index) to RX_DRUG_REQUIRED_ERROR.takeIf { row.drug == null },
+                EvoField(EvoFieldKind.RX_DOSE, index) to requiredText(row.dose),
+                EvoField(EvoFieldKind.RX_FREQUENCY, index) to requiredText(row.frequency),
+            )
+        }
+    }.toTypedArray()
+
+    /** At least one diagnosis is required, and a code without its description would be dropped on save. */
+    private fun checkDiagnoses(rows: List<DxRow>): Array<Pair<EvoField, String?>> {
+        val noneWritten = rows.all { it.descripcion.isBlank() && it.codigoCie10.isBlank() }
+        return rows.mapIndexed { index, row ->
+            val missing = row.descripcion.isBlank() && (row.codigoCie10.isNotBlank() || (noneWritten && index == 0))
+            EvoField(EvoFieldKind.DIAGNOSIS, index) to DX_REQUIRED_ERROR.takeIf { missing }
+        }.toTypedArray()
     }
 
     /**

@@ -56,6 +56,9 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissWarn
@@ -222,13 +225,11 @@ internal fun NuevaEvolucionScreenContent(
                     examCount = uiState.examenes.count { it.nombre.isNotBlank() },
                     onSelectTab = onSelectTab,
                 )
-                uiState.error?.let { error ->
-                    Text(
-                        error,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                    )
-                }
+                FormErrorSummary(
+                    uiState.fieldErrors,
+                    uiState.error,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                )
                 Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container")) {
                     when (uiState.selectedTab) {
                         EvolucionTab.EVOLUCION -> EvolucionPanel(
@@ -355,6 +356,8 @@ private fun EvolucionPanel(
                 onValueChange = onSubjectiveChange,
                 minLines = 4,
                 testTag = "evo_new_subjective_field",
+                error = uiState.fieldErrors[EvoField(EvoFieldKind.SUBJECTIVE)],
+                modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, EvoField(EvoFieldKind.SUBJECTIVE)),
             )
             SoapField(
                 "Objetivo",
@@ -363,6 +366,8 @@ private fun EvolucionPanel(
                 onValueChange = onObjectiveChange,
                 minLines = 4,
                 testTag = "evo_new_objective_field",
+                error = uiState.fieldErrors[EvoField(EvoFieldKind.OBJECTIVE)],
+                modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, EvoField(EvoFieldKind.OBJECTIVE)),
             )
             SoapField(
                 "Analisis",
@@ -386,6 +391,7 @@ private fun EvolucionPanel(
                     rows = uiState.prescripciones,
                     allergies = uiState.rxAllergies,
                     search = uiState.drugSearch,
+                    errors = uiState.fieldErrors,
                     callbacks = prescriptionCallbacks,
                 )
             }
@@ -423,6 +429,7 @@ private fun EvolucionPanel(
                 RequiredFieldLabel("Diagnosticos")
                 DiagnosisRows(
                     rows = uiState.diagnosticos,
+                    errors = uiState.fieldErrors,
                     onCodigoChange = onDxCodigoChange,
                     onDescripcionChange = onDxDescripcionChange,
                     onRemoveRow = onRemoveDxRow,
@@ -435,6 +442,8 @@ private fun EvolucionPanel(
                 selected = uiState.pronostico,
                 onSelect = onPronosticoChange,
                 testTag = "evo_new_pronostico_field",
+                error = uiState.fieldErrors[EvoField(EvoFieldKind.PROGNOSIS)],
+                modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, EvoField(EvoFieldKind.PROGNOSIS)),
             )
             SelectField(
                 label = { RequiredFieldLabel("Evolucion") },
@@ -442,6 +451,8 @@ private fun EvolucionPanel(
                 selected = uiState.resultadoEvolucion,
                 onSelect = onResultadoEvolucionChange,
                 testTag = "evo_new_resultado_field",
+                error = uiState.fieldErrors[EvoField(EvoFieldKind.RESULT)],
+                modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, EvoField(EvoFieldKind.RESULT)),
             )
         }
     }
@@ -455,13 +466,16 @@ private fun SoapField(
     onValueChange: (String) -> Unit,
     minLines: Int,
     testTag: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
 ) {
     FormTextArea(
         value = value,
         onValueChange = onValueChange,
         label = { if (required) RequiredFieldLabel(label) else FieldLabel(label) },
         minLines = minLines,
-        modifier = Modifier.fillMaxWidth().testTag(testTag),
+        error = error,
+        modifier = modifier.fillMaxWidth().testTag(testTag),
     )
 }
 
@@ -505,6 +519,7 @@ private fun VitalField(label: String, value: String, onValueChange: (String) -> 
 @Composable
 private fun DiagnosisRows(
     rows: List<DxRow>,
+    errors: FormErrors<EvoField>,
     onCodigoChange: (Int, String) -> Unit,
     onDescripcionChange: (Int, String) -> Unit,
     onRemoveRow: (Int) -> Unit,
@@ -512,7 +527,9 @@ private fun DiagnosisRows(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEachIndexed { index, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val field = EvoField(EvoFieldKind.DIAGNOSIS, index)
+            // Top, not centered: an error message under one field would push the others out of line.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 FormTextField(
                     value = row.codigoCie10,
                     onValueChange = { onCodigoChange(index, it) },
@@ -523,7 +540,8 @@ private fun DiagnosisRows(
                     value = row.descripcion,
                     onValueChange = { onDescripcionChange(index, it) },
                     placeholder = "Descripcion del diagnostico",
-                    modifier = Modifier.weight(1f).testTag("evo_new_dx_descripcion_$index"),
+                    error = errors[field],
+                    modifier = Modifier.weight(1f).revealWhenInvalid(errors, field).testTag("evo_new_dx_descripcion_$index"),
                 )
                 RemoveRowButton(onClick = { onRemoveRow(index) }, testTag = "evo_new_dx_remove_$index")
             }

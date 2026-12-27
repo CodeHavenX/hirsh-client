@@ -28,6 +28,8 @@ import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissWarn
@@ -58,6 +60,7 @@ internal fun PrescriptionRows(
     allergies: List<List<Allergy>>,
     search: DrugSearch?,
     callbacks: PrescriptionCallbacks,
+    errors: FormErrors<EvoField> = FormErrors(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEachIndexed { index, row ->
@@ -67,6 +70,7 @@ internal fun PrescriptionRows(
                 allergies = allergies.getOrNull(index).orEmpty(),
                 search = search?.takeIf { it.row == index },
                 callbacks = callbacks,
+                errors = errors,
             )
         }
         GhostSmallButton("+ Agregar medicamento", onClick = callbacks.onAdd, testTag = "evo_new_rx_add_button")
@@ -80,6 +84,7 @@ private fun PrescriptionCard(
     allergies: List<Allergy>,
     search: DrugSearch?,
     callbacks: PrescriptionCallbacks,
+    errors: FormErrors<EvoField> = FormErrors(),
 ) {
     Surface(
         shape = fieldShape,
@@ -92,7 +97,7 @@ private fun PrescriptionCard(
                 Column(modifier = Modifier.weight(1f)) {
                     val drug = row.drug
                     if (drug == null) {
-                        DrugSearchField(index, row.query, search, callbacks)
+                        DrugSearchField(index, row.query, search, callbacks, errors)
                     } else {
                         SelectedDrug(index, drug, onClear = { callbacks.onDrugCleared(index) })
                     }
@@ -101,10 +106,26 @@ private fun PrescriptionCard(
             }
             if (allergies.isNotEmpty()) AllergyWarning(index, allergies)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RxTextField(row.dose, "Dosis *", "Ej: 50 mg", Modifier.weight(1f), "evo_new_rx_dose_$index") {
+                val doseField = EvoField(EvoFieldKind.RX_DOSE, index)
+                RxTextField(
+                    row.dose,
+                    "Dosis *",
+                    "Ej: 50 mg",
+                    Modifier.weight(1f).revealWhenInvalid(errors, doseField),
+                    "evo_new_rx_dose_$index",
+                    error = errors[doseField],
+                ) {
                     callbacks.onDoseChange(index, it)
                 }
-                RxTextField(row.frequency, "Frecuencia *", "Ej: Cada 24 h", Modifier.weight(1f), "evo_new_rx_frequency_$index") {
+                val frequencyField = EvoField(EvoFieldKind.RX_FREQUENCY, index)
+                RxTextField(
+                    row.frequency,
+                    "Frecuencia *",
+                    "Ej: Cada 24 h",
+                    Modifier.weight(1f).revealWhenInvalid(errors, frequencyField),
+                    "evo_new_rx_frequency_$index",
+                    error = errors[frequencyField],
+                ) {
                     callbacks.onFrequencyChange(index, it)
                 }
             }
@@ -131,13 +152,15 @@ private fun PrescriptionCard(
 }
 
 @Composable
-private fun DrugSearchField(index: Int, query: String, search: DrugSearch?, callbacks: PrescriptionCallbacks) {
+private fun DrugSearchField(index: Int, query: String, search: DrugSearch?, callbacks: PrescriptionCallbacks, errors: FormErrors<EvoField>) {
+    val field = EvoField(EvoFieldKind.RX_DRUG, index)
     FormTextField(
         value = query,
         onValueChange = { callbacks.onQueryChange(index, it) },
         label = { Text("Medicamento *", fontSize = 12.sp) },
         placeholder = "Buscar en el formulario",
-        modifier = Modifier.fillMaxWidth().testTag("evo_new_rx_drug_field_$index"),
+        error = errors[field],
+        modifier = Modifier.fillMaxWidth().revealWhenInvalid(errors, field).testTag("evo_new_rx_drug_field_$index"),
     )
     val results = search?.takeIf { it.query == query.trim() }?.results
     when {
@@ -208,6 +231,7 @@ private fun RxTextField(
     placeholder: String,
     modifier: Modifier,
     testTag: String,
+    error: String? = null,
     onValueChange: (String) -> Unit,
 ) {
     FormTextField(
@@ -215,6 +239,7 @@ private fun RxTextField(
         onValueChange = onValueChange,
         label = { Text(label, fontSize = 12.sp) },
         placeholder = placeholder,
+        error = error,
         modifier = modifier.testTag(testTag),
     )
 }

@@ -1,5 +1,8 @@
 package com.cramsan.hirsh.ui.screens.evolucionnew
 
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
+import kotlin.test.assertTrue
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
@@ -334,7 +337,7 @@ class NuevaEvolucionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, notes.addEvolucionCallCount)
-        assertEquals("Completa los campos requeridos", vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.SUBJECTIVE) to REQUIRED_TEXT), vm.uiState.value.fieldErrors.messages)
     }
 
     @Test
@@ -359,7 +362,7 @@ class NuevaEvolucionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, notes.addEvolucionCallCount)
-        assertEquals("Completa los campos requeridos", vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.OBJECTIVE) to REQUIRED_TEXT), vm.uiState.value.fieldErrors.messages)
     }
 
     @Test
@@ -384,7 +387,7 @@ class NuevaEvolucionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, notes.addEvolucionCallCount)
-        assertEquals("Completa los campos requeridos", vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.DIAGNOSIS) to DX_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
     }
 
     @Test
@@ -409,7 +412,7 @@ class NuevaEvolucionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, notes.addEvolucionCallCount)
-        assertEquals("Completa los campos requeridos", vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.PROGNOSIS) to REQUIRED_CHOICE), vm.uiState.value.fieldErrors.messages)
     }
 
     @Test
@@ -434,7 +437,7 @@ class NuevaEvolucionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, notes.addEvolucionCallCount)
-        assertEquals("Completa los campos requeridos", vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.RESULT) to REQUIRED_CHOICE), vm.uiState.value.fieldErrors.messages)
     }
 
     @Test
@@ -690,7 +693,7 @@ class NuevaEvolucionViewModelTest {
 
         vm.save()
         advanceUntilIdle()
-        assertEquals(RX_INCOMPLETE_ERROR, vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.RX_FREQUENCY, 0) to REQUIRED_TEXT), vm.uiState.value.fieldErrors.messages)
         assertEquals(0, notes.addEvolucionCallCount)
 
         vm.onRxFrequencyChange(0, "Cada 24 h")
@@ -712,7 +715,7 @@ class NuevaEvolucionViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        assertEquals(RX_INCOMPLETE_ERROR, vm.uiState.value.error)
+        assertEquals(mapOf(EvoField(EvoFieldKind.RX_DRUG, 0) to RX_DRUG_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
         assertEquals(0, notes.addEvolucionCallCount)
     }
 
@@ -752,5 +755,63 @@ class NuevaEvolucionViewModelTest {
 
         assertNull(vm.uiState.value.drugSearch)
         assertEquals(listOf(RxRow(query = "sert")), vm.uiState.value.prescripciones)
+    }
+
+    @Test
+    fun `a refused save from Examenes goes back to the tab with the invalid fields`() = runTest(dispatcher) {
+        val vm = loadedViewModel()
+        filledState(vm)
+        vm.onSubjectiveChange("")
+        vm.selectTab(EvolucionTab.EXAMENES)
+
+        vm.save()
+
+        assertEquals(EvolucionTab.EVOLUCION, vm.uiState.value.selectedTab)
+        assertEquals(EvoField(EvoFieldKind.SUBJECTIVE), vm.uiState.value.fieldErrors.firstInvalid)
+    }
+
+    @Test
+    fun `removing a prescription moves the errors of the rows after it`() = runTest(dispatcher) {
+        val vm = loadedViewModel()
+        filledState(vm)
+        repeat(2) { vm.addRxRow() }
+        vm.onRxDrugSelected(0, sertralina)
+        vm.onRxDrugSelected(1, sertralina)
+        vm.onRxDoseChange(1, "50 mg")
+        vm.save()
+        assertEquals(3, vm.uiState.value.fieldErrors.messages.size)
+
+        vm.removeRxRow(0)
+
+        assertEquals(setOf(EvoField(EvoFieldKind.RX_FREQUENCY, 0)), vm.uiState.value.fieldErrors.messages.keys)
+    }
+
+    @Test
+    fun `emptying a prescription clears all its errors, since save ignores it`() = runTest(dispatcher) {
+        val vm = loadedViewModel()
+        filledState(vm)
+        vm.addRxRow()
+        vm.onRxInstructionsChange(0, "Con el desayuno")
+        vm.save()
+        assertEquals(3, vm.uiState.value.fieldErrors.messages.size)
+
+        vm.onRxInstructionsChange(0, "")
+
+        assertTrue(vm.uiState.value.fieldErrors.isEmpty)
+    }
+
+    @Test
+    fun `save refuses a diagnosis code without its description instead of dropping it`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository()
+        val vm = loadedViewModel(notes = notes)
+        filledState(vm)
+        vm.addDxRow()
+        vm.onDxCodigoChange(1, "F32.1")
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(mapOf(EvoField(EvoFieldKind.DIAGNOSIS, 1) to DX_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
+        assertEquals(0, notes.addEvolucionCallCount)
     }
 }
