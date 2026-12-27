@@ -65,4 +65,24 @@ class CsrfInterceptorTest {
         val lastRequest = engine.requestHistory.last()
         assertNull(lastRequest.headers[XSRF_TOKEN_HEADER])
     }
+
+    /** What a browser does: the response's Set-Cookie never reaches the app, only the page's cookies do. */
+    @Test
+    fun inABrowserTheTokenComesFromThePagesCookies() = runTest {
+        var cookies = ""
+        val engine = MockEngine { respondOk() }
+        val client = HttpClient(engine) {
+            install(HttpCookies)
+            install(XsrfHeaderPlugin) { pageCookies = PageCookies { cookies } }
+        }
+
+        client.post(TEST_URL)
+        assertNull(engine.requestHistory.last().headers[XSRF_TOKEN_HEADER])
+
+        cookies = "theme=dark; XSRF-TOKEN=page-token"
+        client.post(TEST_URL)
+        assertEquals("page-token", engine.requestHistory.last().headers[XSRF_TOKEN_HEADER])
+        client.get(TEST_URL)
+        assertNull(engine.requestHistory.last().headers[XSRF_TOKEN_HEADER])
+    }
 }

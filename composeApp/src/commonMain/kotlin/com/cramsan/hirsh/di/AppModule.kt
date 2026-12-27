@@ -98,7 +98,7 @@ private val sharedModule = module {
             install(ContentNegotiation) { json(get()) }
             install(Logging) { level = LogLevel.INFO }
             install(HttpCookies) { storage = cookiesStorage }
-            install(XsrfHeaderPlugin)
+            install(XsrfHeaderPlugin) { pageCookies = getOrNull() }
             installConnectionFailures()
             installApiErrorValidator(
                 onUnauthorized = {

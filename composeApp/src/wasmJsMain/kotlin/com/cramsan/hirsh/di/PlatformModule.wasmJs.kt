@@ -2,6 +2,7 @@ package com.cramsan.hirsh.di
 
 import com.cramsan.hirsh.network.FixedServerAddressStore
 import com.cramsan.hirsh.network.NoOpSessionCookieStore
+import com.cramsan.hirsh.network.PageCookies
 import com.cramsan.hirsh.network.ServerAddressStore
 import com.cramsan.hirsh.network.SessionCookieStore
 import com.cramsan.hirsh.network.apiBaseUrl
@@ -10,6 +11,7 @@ import com.cramsan.hirsh.util.FileSaver
 import io.ktor.client.engine.HttpClientEngineFactory
 import io.ktor.client.engine.js.Js
 import io.ktor.client.engine.js.JsClientEngineConfig
+import kotlinx.browser.document
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import kotlin.js.toJsString
@@ -37,5 +39,6 @@ actual val platformModule: Module = module {
     }
     single<ServerAddressStore> { FixedServerAddressStore(apiBaseUrl()) }
     single<SessionCookieStore> { NoOpSessionCookieStore }
+    single<PageCookies> { PageCookies { document.cookie } }
     single<FileSaver> { BrowserFileSaver() }
 }
