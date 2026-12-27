@@ -17,6 +17,7 @@ import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.repository.ScaleRepository
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.toLoadError
+import com.cramsan.hirsh.ui.forms.FormErrors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -45,6 +46,8 @@ data class ApplyScaleUiState(
     val showAlertConfirmation: Boolean = false,
     val isSaving: Boolean = false,
     val error: String? = null,
+    /** Keyed by item id. */
+    val fieldErrors: FormErrors<String> = FormErrors(),
     val saved: Boolean = false,
 ) {
     val answeredCount: Int get() = scale?.questions?.count { it.id in answers } ?: 0
@@ -52,6 +55,7 @@ data class ApplyScaleUiState(
 }
 
 internal const val SCALE_INCOMPLETE_ERROR = "Responde todos los items antes de guardar"
+internal const val SCALE_ITEM_REQUIRED_ERROR = "Elige una respuesta"
 internal const val SCALE_SAVE_ERROR = "No se pudo guardar la escala"
 internal const val SCALE_CLOSED_STAY_ERROR = "La hospitalizacion ya no esta activa: no se pueden aplicar escalas"
 internal const val SCALE_LOAD_ERROR = "No se pudo cargar la escala"
@@ -119,7 +123,7 @@ class ApplyScaleViewModel(
 
     fun selectScale(scaleId: String) {
         previewJob?.cancel()
-        _uiState.update { it.copy(isLoadingScale = true, scale = null, answers = emptyMap(), score = null, error = null) }
+        _uiState.update { it.copy(isLoadingScale = true, scale = null, answers = emptyMap(), score = null, error = null, fieldErrors = FormErrors()) }
         viewModelScope.launch {
             try {
                 val scale = scaleRepository.getScale(scaleId)
@@ -135,12 +139,12 @@ class ApplyScaleViewModel(
     /** Back to the scale list; the answers given so far are dropped. */
     fun changeScale() {
         previewJob?.cancel()
-        _uiState.update { it.copy(scale = null, answers = emptyMap(), score = null, error = null) }
+        _uiState.update { it.copy(scale = null, answers = emptyMap(), score = null, error = null, fieldErrors = FormErrors()) }
     }
 
     fun answer(questionId: String, value: Int) {
         val scale = _uiState.value.scale ?: return
-        _uiState.update { it.copy(answers = it.answers + (questionId to value), error = null) }
+        _uiState.update { it.copy(answers = it.answers + (questionId to value), error = null, fieldErrors = it.fieldErrors.without(questionId)) }
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             delay(SCALE_PREVIEW_DEBOUNCE_MILLIS)
@@ -177,7 +181,8 @@ class ApplyScaleViewModel(
             return
         }
         if (!state.isComplete) {
-            _uiState.update { it.copy(error = SCALE_INCOMPLETE_ERROR) }
+            val missing = scale.questions.filter { it.id !in state.answers }.associate { it.id to SCALE_ITEM_REQUIRED_ERROR }
+            _uiState.update { it.copy(error = SCALE_INCOMPLETE_ERROR, fieldErrors = it.fieldErrors.refused(missing)) }
             return
         }
         previewJob?.cancel()

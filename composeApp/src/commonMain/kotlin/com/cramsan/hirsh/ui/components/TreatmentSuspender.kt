@@ -40,6 +40,7 @@ data class TreatmentSuspension(
     val reason: String = "",
     val isSaving: Boolean = false,
     val error: String? = null,
+    val reasonError: String? = null,
 )
 
 internal const val SUSPENSION_REASON_REQUIRED_ERROR = "Indica el motivo de la suspension"
@@ -63,7 +64,7 @@ class TreatmentSuspender(
         _state.value = TreatmentSuspension(treatment)
     }
 
-    fun onReasonChange(reason: String) = _state.update { it?.copy(reason = reason, error = null) }
+    fun onReasonChange(reason: String) = _state.update { it?.copy(reason = reason, error = null, reasonError = null) }
 
     fun dismiss() {
         if (_state.value?.isSaving == true) return
@@ -75,7 +76,7 @@ class TreatmentSuspender(
         if (suspension.isSaving) return
         val reason = suspension.reason.trim()
         if (reason.isEmpty()) {
-            _state.update { it?.copy(error = SUSPENSION_REASON_REQUIRED_ERROR) }
+            _state.update { it?.copy(error = null, reasonError = SUSPENSION_REASON_REQUIRED_ERROR) }
             return
         }
         _state.update { it?.copy(isSaving = true, error = null) }

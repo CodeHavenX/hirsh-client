@@ -18,6 +18,7 @@ import com.cramsan.hirsh.model.ScaleSummary
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.model.Vitals
 import com.cramsan.hirsh.repository.PlaceholderCatalog
+import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
 import kotlin.time.Instant
@@ -155,6 +156,20 @@ private fun ApplyScaleScreenSuicideRiskPreview() {
         previewUiState(
             answers = (1..9).associate { "q$it" to if (it == 9) 1 else 2 },
             score = ScaleScore(17.0, ScaleSeverity.MOD_SEVERE, "Depresión moderadamente severa", raisesSuicideAlert = true),
+        ),
+    )
+}
+
+/** Saving with items unanswered marks each of them. */
+@PreviewResponsive
+@Composable
+private fun ApplyScaleScreenIncompletePreview() {
+    Content(
+        previewUiState(answers = mapOf("q1" to 2, "q3" to 1)).copy(
+            error = SCALE_INCOMPLETE_ERROR,
+            fieldErrors = FormErrors(
+                (listOf(2) + (4..9)).associate { "q$it" to SCALE_ITEM_REQUIRED_ERROR },
+            ),
         ),
     )
 }

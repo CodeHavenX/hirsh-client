@@ -47,6 +47,7 @@ import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -158,6 +159,8 @@ internal fun ApplyScaleScreenContent(
                                     number = index + 1,
                                     question = question,
                                     selected = uiState.answers[question.id],
+                                    error = uiState.fieldErrors[question.id],
+                                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, question.id),
                                     onAnswer = { value -> onAnswer(question.id, value) },
                                 )
                             }
@@ -289,14 +292,24 @@ private fun QuestionCard(
     number: Int,
     question: ScaleQuestion,
     selected: Int?,
+    error: String?,
     onAnswer: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     HissCard(
-        border = BorderStroke(1.dp, if (selected == null) HissFaint else HissAccent.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth().testTag("scale_item_${question.id}"),
+        border = BorderStroke(
+            1.dp,
+            when {
+                error != null -> MaterialTheme.colorScheme.error
+                selected == null -> HissFaint
+                else -> HissAccent.copy(alpha = 0.5f)
+            },
+        ),
+        modifier = modifier.fillMaxWidth().testTag("scale_item_${question.id}"),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("$number. ${question.text}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            if (error != null) Text(error, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 question.options.forEach { option ->
                     val active = option.value == selected

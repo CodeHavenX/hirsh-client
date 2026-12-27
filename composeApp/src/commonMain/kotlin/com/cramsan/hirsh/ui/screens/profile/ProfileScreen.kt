@@ -39,6 +39,8 @@ import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.StatusBadge
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissSuccess
@@ -148,7 +150,9 @@ private fun PasswordCard(
                 label = { RequiredFieldLabel("Contrasena actual") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth().testTag("profile_current_password_field"),
+                error = uiState.fieldErrors[PasswordField.CURRENT],
+                modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, PasswordField.CURRENT)
+                    .testTag("profile_current_password_field"),
             )
             FormTextField(
                 value = uiState.newPassword,
@@ -157,7 +161,9 @@ private fun PasswordCard(
                 placeholder = "minimo 8 caracteres",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth().testTag("profile_new_password_field"),
+                error = uiState.fieldErrors[PasswordField.NEW],
+                modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, PasswordField.NEW)
+                    .testTag("profile_new_password_field"),
             )
             FormTextField(
                 value = uiState.confirmPassword,
@@ -167,11 +173,11 @@ private fun PasswordCard(
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onUpdatePassword() }),
-                modifier = Modifier.fillMaxWidth().testTag("profile_confirm_password_field"),
+                error = uiState.fieldErrors[PasswordField.CONFIRM],
+                modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, PasswordField.CONFIRM)
+                    .testTag("profile_confirm_password_field"),
             )
-            uiState.error?.let { error ->
-                Text(error, color = MaterialTheme.colorScheme.error, fontSize = FieldFontSize)
-            }
+            FormErrorSummary(uiState.fieldErrors, error = null)
             if (uiState.updated) {
                 Text("Contrasena actualizada.", color = HissSuccess, fontSize = FieldFontSize)
             }

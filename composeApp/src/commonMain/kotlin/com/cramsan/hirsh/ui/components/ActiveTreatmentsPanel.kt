@@ -126,6 +126,7 @@ fun SuspendTreatmentDialog(
                     onValueChange = onReasonChange,
                     label = { RequiredFieldLabel("Motivo de la suspension") },
                     minLines = 2,
+                    error = suspension.reasonError,
                     modifier = Modifier.fillMaxWidth().testTag("treatment_suspend_reason_field"),
                 )
                 Text(

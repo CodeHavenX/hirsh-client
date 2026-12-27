@@ -3,6 +3,8 @@ package com.cramsan.hirsh.ui.screens.profile
 import app.cash.turbine.test
 import com.cramsan.hirsh.model.Session
 import com.cramsan.hirsh.repository.SessionRepository
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,7 +95,7 @@ class ProfileViewModelTest {
             awaitItem()
             viewModel.updatePassword()
             val state = awaitItem()
-            assertEquals("Completa los campos requeridos", state.error)
+            assertEquals(mapOf(PasswordField.CONFIRM to REQUIRED_TEXT), state.fieldErrors.messages)
             assertEquals(false, state.updated)
             cancelAndIgnoreRemainingEvents()
         }
@@ -110,7 +112,7 @@ class ProfileViewModelTest {
             awaitItem()
             viewModel.updatePassword()
             val state = awaitItem()
-            assertEquals("La nueva contrasena debe tener al menos 8 caracteres", state.error)
+            assertEquals("La nueva contrasena debe tener al menos 8 caracteres", state.fieldErrors[PasswordField.NEW])
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -126,7 +128,7 @@ class ProfileViewModelTest {
             awaitItem()
             viewModel.updatePassword()
             val state = awaitItem()
-            assertEquals("Las contrasenas no coinciden", state.error)
+            assertEquals("Las contrasenas no coinciden", state.fieldErrors[PasswordField.CONFIRM])
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -143,7 +145,7 @@ class ProfileViewModelTest {
             viewModel.updatePassword()
             val state = awaitItem()
             assertEquals(true, state.updated)
-            assertNull(state.error)
+            assertTrue(state.fieldErrors.isEmpty)
             assertEquals("", state.currentPassword)
             assertEquals("", state.newPassword)
             assertEquals("", state.confirmPassword)

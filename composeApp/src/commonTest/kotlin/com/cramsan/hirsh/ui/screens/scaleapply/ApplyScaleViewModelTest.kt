@@ -351,6 +351,7 @@ class ApplyScaleViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SCALE_INCOMPLETE_ERROR, viewModel.uiState.value.error)
+        assertEquals(mapOf("q5" to SCALE_ITEM_REQUIRED_ERROR), viewModel.uiState.value.fieldErrors.messages)
         assertTrue(scales.applied.isEmpty())
     }
 

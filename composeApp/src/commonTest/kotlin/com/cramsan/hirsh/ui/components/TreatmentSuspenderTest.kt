@@ -98,7 +98,7 @@ class TreatmentSuspenderTest {
         advanceUntilIdle()
 
         assertEquals(emptyList(), repository.suspensions)
-        assertEquals(TreatmentSuspension(sertralina, reason = "   ", error = SUSPENSION_REASON_REQUIRED_ERROR), suspender.state.value)
+        assertEquals(TreatmentSuspension(sertralina, reason = "   ", reasonError = SUSPENSION_REASON_REQUIRED_ERROR), suspender.state.value)
     }
 
     @Test
