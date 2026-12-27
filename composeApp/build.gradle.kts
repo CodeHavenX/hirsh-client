@@ -175,6 +175,8 @@ desktopIntegrationTestCompilation.defaultSourceSet.dependencies {
     // (Playwright) walking Compose Web's own accessibility DOM. No wasmJs compilation involved
     // on either side; see ui/e2e/README for the architecture note.
     implementation(libs.cmp.bridge.driver)
+    // e2e/WebSmokeTest.kt drives a real browser directly.
+    implementation(libs.playwright)
 }
 
 tasks.register<Test>("desktopIntegrationTest") {
@@ -191,6 +193,10 @@ tasks.register<Test>("desktopIntegrationTest") {
     // -- it needs the repo root to find `gradlew` from, which isn't derivable from the test JVM's
     // own working directory once Gradle forks it.
     systemProperty("e2e.repoRoot", rootProject.projectDir.absolutePath)
+    // The web app itself, which e2e/WebSmokeTest.kt loads into a browser.
+    dependsOn("wasmJsBrowserDevelopmentExecutableDistribution")
+    systemProperty("e2e.webApp", layout.buildDirectory.dir("dist/wasmJs/developmentExecutable").get().asFile.absolutePath)
+    systemProperty("e2e.webReports", layout.buildDirectory.dir("reports/webSmokeTest").get().asFile.absolutePath)
 }
 
 // CI has no OS-level Playwright dependencies preinstalled (WebE2ETest's headless browser

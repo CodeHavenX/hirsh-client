@@ -23,6 +23,8 @@ jobs:
       # ever exists in this job's own throwaway Postgres container, destroyed when it ends.
       HIRSH_ADMIN_USERNAME: admin
       HIRSH_ADMIN_PASSWORD: ci-only-not-a-real-secret
+      # WebSmokeTest loads the web app from here; the backend refuses any other browser origin.
+      CORS_ALLOWED_ORIGIN: http://localhost:3000
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -155,7 +157,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktopIntegrationTest-reports
-          path: composeApp/build/reports/tests/desktopIntegrationTest/
+          path: |
+            composeApp/build/reports/tests/desktopIntegrationTest/
+            composeApp/build/reports/webSmokeTest/
           if-no-files-found: warn
 
       - name: Upload backend log
