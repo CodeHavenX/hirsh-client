@@ -1,9 +1,10 @@
 package com.cramsan.hirsh.di
 
+import com.cramsan.hirsh.network.KtorServerProbe
 import com.cramsan.hirsh.network.PersistentCookiesStorage
+import com.cramsan.hirsh.network.ServerProbe
 import com.cramsan.hirsh.network.SessionCookies
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
-import com.cramsan.hirsh.network.apiBaseUrl
 import com.cramsan.hirsh.network.installApiErrorValidator
 import com.cramsan.hirsh.repository.AccessLogRepository
 import com.cramsan.hirsh.repository.AccountRepository
@@ -29,6 +30,7 @@ import com.cramsan.hirsh.repository.KtorTreatmentRepository
 import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.repository.PdfExportRepository
 import com.cramsan.hirsh.repository.ScaleRepository
+import com.cramsan.hirsh.repository.ServerRepository
 import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.repository.TreatmentRepository
 import com.cramsan.hirsh.ui.screens.accounts.AccountsViewModel
@@ -46,6 +48,7 @@ import com.cramsan.hirsh.ui.screens.patientrecord.PatientRecordViewModel
 import com.cramsan.hirsh.ui.screens.patientregister.RegisterPatientViewModel
 import com.cramsan.hirsh.ui.screens.profile.ProfileViewModel
 import com.cramsan.hirsh.ui.screens.scaleapply.ApplyScaleViewModel
+import com.cramsan.hirsh.ui.screens.serversetup.ServerSetupViewModel
 import com.cramsan.hirsh.util.Clock
 import com.cramsan.hirsh.util.DefaultClock
 import io.ktor.client.HttpClient
@@ -73,10 +76,13 @@ private val sharedModule = module {
         }
     }
     single { PersistentCookiesStorage(get(), get()) } bind SessionCookies::class
+    singleOf(::ServerRepository)
+    single<ServerProbe> { KtorServerProbe(get<HttpClientEngineFactory<*>>()) }
     single {
         val engineFactory = get<HttpClientEngineFactory<*>>()
         val engineTuning = get<HttpClientEngineTuning>()
         val cookiesStorage = get<PersistentCookiesStorage>()
+        val serverRepository = get<ServerRepository>()
         // Deferred, not `val sessionRepository = get<SessionRepository>()`, so this HttpClient
         // single's own construction never forces SessionRepository (and so AuthRepository) to
         // exist first -- once HISS-611 gives AuthRepository a real HttpClient dependency of its
@@ -94,7 +100,8 @@ private val sharedModule = module {
                     sessionRepositoryProvider().forceLogout()
                 },
             )
-            defaultRequest { url(apiBaseUrl()) }
+            // Runs for every request, so a server chosen or changed later applies without a restart.
+            defaultRequest { url(checkNotNull(serverRepository.server.value) { "No server chosen yet" }.origin) }
             engine(engineTuning)
         }
     }
@@ -113,6 +120,7 @@ private val sharedModule = module {
     single<PdfExportRepository> { KtorPdfExportRepository(get(), get()) }
     singleOf(::DefaultClock) bind Clock::class
 
+    viewModelOf(::ServerSetupViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::PatientListViewModel)
     viewModelOf(::PatientRecordViewModel)

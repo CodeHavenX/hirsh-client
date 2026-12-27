@@ -1,12 +1,35 @@
 package com.cramsan.hirsh
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.cramsan.hirsh.repository.ServerRepository
 import com.cramsan.hirsh.ui.navigation.AppNavHost
+import com.cramsan.hirsh.ui.screens.serversetup.ServerSetupScreen
 import com.cramsan.hirsh.ui.theme.HirshTheme
+import org.koin.compose.koinInject
 
+/** Nothing past the setup screen can work without a server, so it comes before any navigation. */
 @Composable
-fun App() {
+fun App(serverRepository: ServerRepository = koinInject()) {
+    val server by serverRepository.server.collectAsState()
+    var isChangingServer by remember { mutableStateOf(false) }
+
     HirshTheme {
-        AppNavHost()
+        val current = server
+        if (current == null || isChangingServer) {
+            ServerSetupScreen(
+                onConnected = { isChangingServer = false },
+                onCancel = if (current == null) null else ({ isChangingServer = false }),
+            )
+        } else {
+            AppNavHost(
+                server = current.origin,
+                onChangeServer = if (current.canChange) ({ isChangingServer = true }) else null,
+            )
+        }
     }
 }

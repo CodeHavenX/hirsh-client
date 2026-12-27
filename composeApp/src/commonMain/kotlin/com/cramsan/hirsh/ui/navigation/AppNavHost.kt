@@ -8,6 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -22,6 +26,7 @@ import com.cramsan.hirsh.model.Session
 import com.cramsan.hirsh.model.can
 import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.ui.components.AppScaffold
+import com.cramsan.hirsh.ui.components.ConnectionFailedMessage
 import com.cramsan.hirsh.ui.components.NavItem
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.screens.accounts.AccountsScreen
@@ -39,6 +44,7 @@ import com.cramsan.hirsh.ui.screens.patientlist.PatientListScreen
 import com.cramsan.hirsh.ui.screens.patientrecord.PatientRecordScreen
 import com.cramsan.hirsh.ui.screens.patientregister.RegisterPatientScreen
 import com.cramsan.hirsh.ui.screens.profile.ProfileScreen
+import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 
 private fun sidebarItems(session: Session?): List<NavItem> = buildList {
@@ -51,6 +57,8 @@ private fun sidebarItems(session: Session?): List<NavItem> = buildList {
 
 @Composable
 fun AppNavHost(
+    server: String,
+    onChangeServer: (() -> Unit)?,
     navController: NavHostController = rememberNavController(),
     sessionRepository: SessionRepository = koinInject(),
 ) {
@@ -58,8 +66,28 @@ fun AppNavHost(
     val isRestoring by sessionRepository.isRestoring.collectAsState()
     val items = sidebarItems(session)
 
-    LaunchedEffect(Unit) {
-        sessionRepository.restore()
+    var attempt by remember { mutableIntStateOf(0) }
+    var connectionFailed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(attempt) {
+        connectionFailed = false
+        try {
+            sessionRepository.restore()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            connectionFailed = true
+        }
+    }
+
+    if (connectionFailed) {
+        ConnectionFailedMessage(
+            server = server,
+            onRetry = { attempt++ },
+            onChangeServer = onChangeServer,
+            modifier = Modifier.padding(24.dp),
+        )
+        return
     }
 
     if (isRestoring) {
@@ -74,11 +102,15 @@ fun AppNavHost(
 
     NavHost(navController = navController, startDestination = if (session != null) Routes.PATIENTS else Routes.LOGIN) {
         composable(Routes.LOGIN) {
-            LoginScreen(onLoggedIn = {
-                navController.navigate(Routes.PATIENTS) {
-                    popUpTo(Routes.LOGIN) { inclusive = true }
-                }
-            })
+            LoginScreen(
+                onLoggedIn = {
+                    navController.navigate(Routes.PATIENTS) {
+                        popUpTo(Routes.LOGIN) { inclusive = true }
+                    }
+                },
+                server = server,
+                onChangeServer = onChangeServer,
+            )
         }
         composable(Routes.PATIENTS) {
             RequireSession(session, navController) {

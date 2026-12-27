@@ -277,3 +277,11 @@ private fun EvoTabPreview() {
         }
     }
 }
+
+@PreviewComponent
+@Composable
+private fun ConnectionFailedMessagePreview() {
+    HirshTheme {
+        ConnectionFailedMessage(server = "https://hiss.hospital.local", onRetry = {}, onChangeServer = {})
+    }
+}

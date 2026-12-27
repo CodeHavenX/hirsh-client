@@ -5,7 +5,7 @@ import io.ktor.client.plugins.cookies.cookies
 import io.ktor.client.plugins.cookies.get
 import io.ktor.http.HttpMethod
 
-private const val XSRF_TOKEN_COOKIE = "XSRF-TOKEN"
+internal const val XSRF_TOKEN_COOKIE = "XSRF-TOKEN"
 private const val XSRF_TOKEN_HEADER = "X-XSRF-TOKEN"
 
 /**

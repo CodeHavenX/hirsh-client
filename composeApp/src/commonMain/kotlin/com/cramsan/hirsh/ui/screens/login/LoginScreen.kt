@@ -15,6 +15,7 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +40,8 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun LoginScreen(
     onLoggedIn: () -> Unit,
+    server: String,
+    onChangeServer: (() -> Unit)?,
     viewModel: LoginViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -56,6 +59,8 @@ fun LoginScreen(
         password = password,
         onPasswordChange = { password = it },
         onSubmit = { viewModel.login(username, password) },
+        server = server,
+        onChangeServer = onChangeServer,
     )
 }
 
@@ -68,6 +73,8 @@ internal fun LoginScreenContent(
     password: String,
     onPasswordChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    server: String = "",
+    onChangeServer: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -121,6 +128,17 @@ internal fun LoginScreenContent(
                 modifier = Modifier.fillMaxWidth().testTag("login_submit_button"),
             ) {
                 Text("Iniciar sesion")
+            }
+            // Only where the user can change it: elsewhere the address is an administrator's concern.
+            if (onChangeServer != null) {
+                Text("Servidor: $server", style = MaterialTheme.typography.bodySmall)
+                TextButton(
+                    onClick = onChangeServer,
+                    enabled = !uiState.isLoading,
+                    modifier = Modifier.testTag("login_change_server_button"),
+                ) {
+                    Text("Cambiar servidor")
+                }
             }
         }
     }

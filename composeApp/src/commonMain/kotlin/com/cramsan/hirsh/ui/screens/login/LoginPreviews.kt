@@ -18,3 +18,21 @@ private fun LoginScreenPreview() {
         )
     }
 }
+
+/** Where the user chose the server, it's shown and can be changed. */
+@PreviewResponsive
+@Composable
+private fun LoginScreenWithServerPreview() {
+    HirshTheme {
+        LoginScreenContent(
+            uiState = LoginUiState(),
+            username = "",
+            onUsernameChange = {},
+            password = "",
+            onPasswordChange = {},
+            onSubmit = {},
+            server = "https://hiss.hospital.local",
+            onChangeServer = {},
+        )
+    }
+}

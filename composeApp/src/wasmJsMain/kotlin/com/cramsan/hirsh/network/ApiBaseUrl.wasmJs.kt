@@ -9,7 +9,7 @@ import kotlinx.browser.window
  * `deploy/web.Dockerfile`): a blank value means "this page's own origin", where nginx proxies
  * `/api` to the backend -- which keeps the `SameSite=Lax` session cookie first-party.
  */
-actual fun apiBaseUrl(): String {
+fun apiBaseUrl(): String {
     val configured = document.querySelector("meta[name=hiss-api-base-url]")?.getAttribute("content")
         ?: return ApiConfig.BASE_URL
     return configured.ifBlank { window.location.origin }

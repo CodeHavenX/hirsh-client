@@ -171,6 +171,43 @@ owner-only file in `~/.hiss`, a Keystore-encrypted file, and the Keychain); on t
 web the browser keeps it. The backend ends a session after 30 idle minutes, so
 reopening the app later than that asks for a sign-in again.
 
+## Pointing the app at a server
+
+**Web:** nothing to configure. The deployed image (`deploy/`) calls the origin it's
+served from, and nginx forwards `/api` to the backend.
+
+**Installed desktop app:** the first of these that gives a full `http(s)://` address wins:
+
+1. The `HISS_SERVER_URL` environment variable.
+2. A machine-wide file holding just the address:
+   - Windows: `C:\ProgramData\HISS\server-url.txt`
+   - macOS: `/Library/Application Support/HISS/server-url.txt`
+   - Linux: `/etc/hiss/server-url.txt`
+3. What the user chose, kept in `~/.hiss/server-url.txt`.
+
+With 1 or 2 the user can't change it, and the app never asks. Restart the app after
+changing either. With none of them, the app asks for the address on first launch and
+saves it only once a HISS server answers there; "Cambiar servidor" on the sign-in
+screen changes it later.
+
+To set it on managed Windows PCs, from an elevated PowerShell (or the equivalent
+Group Policy / Intune setting):
+
+```powershell
+[Environment]::SetEnvironmentVariable("HISS_SERVER_URL", "https://hiss.hospital.local", "Machine")
+```
+
+If you use the file instead, create the `HISS` folder as an administrator and make it
+read-only for users: whoever can write that file chooses where passwords are sent.
+
+Prefer HTTPS: over plain HTTP, passwords and patient data can be read on the network,
+and the app warns about it when the user picks the address. The desktop app trusts
+the certificate authorities bundled with Java, **not** the ones in the Windows
+certificate store, so a certificate from the hospital's own authority doesn't work yet.
+
+**Run from source**, the desktop app uses `http://localhost:8080` until told otherwise.
+Android and iOS always use that address for now.
+
 ## Running the test suite against a real backend
 
 `:composeApp:desktopTest` (part of `verifyLocal`/`verifyCi`) is fully
