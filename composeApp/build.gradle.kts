@@ -250,6 +250,9 @@ compose.desktop {
             packageName = "com.cramsan.hirsh"
             packageVersion = "1.0.0"
         }
+        buildTypes.release.proguard {
+            configurationFiles.from("proguard-rules.pro")
+        }
     }
 }
 
