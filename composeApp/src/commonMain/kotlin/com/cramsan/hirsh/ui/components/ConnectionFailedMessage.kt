@@ -2,7 +2,6 @@ package com.cramsan.hirsh.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,15 +18,9 @@ fun ConnectionFailedMessage(server: String, onRetry: () -> Unit, onChangeServer:
             "$server no responde. Revisa que este equipo este conectado a la red del hospital.",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(text = "Reintentar", onClick = onRetry, modifier = Modifier.testTag("connection_retry_button"))
-            if (onChangeServer != null) {
-                SecondaryButton(
-                    text = "Cambiar servidor",
-                    onClick = onChangeServer,
-                    modifier = Modifier.testTag("connection_change_server_button"),
-                )
-            }
+        PrimaryButton(text = "Reintentar", onClick = onRetry, modifier = Modifier.testTag("connection_retry_button"))
+        if (onChangeServer != null) {
+            ServerAdvancedOptions(server = server, onChangeServer = onChangeServer, tagPrefix = "connection")
         }
     }
 }

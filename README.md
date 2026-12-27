@@ -92,8 +92,8 @@ backend's session cookie is `SameSite=Lax`, so a client on a different site from
 backend can't log in.
 
 The image adds `<meta name="hiss-api-base-url" content="">` to `index.html`. A blank
-value tells the app to call its own origin; with no tag (the dev server), it calls
-`ApiConfig.BASE_URL` as usual (`network/ApiBaseUrl.wasmJs.kt`).
+value tells the app to call its own origin by default; with no tag (the dev server), it
+calls `ApiConfig.BASE_URL` as usual (`network/ApiBaseUrl.wasmJs.kt`).
 
 The compose file that runs this image next to Postgres and the backend lives in the
 backend repo (`docker-compose.deploy.yml`); see its README.
@@ -174,7 +174,15 @@ reopening the app later than that asks for a sign-in again.
 ## Pointing the app at a server
 
 **Web:** nothing to configure. The deployed image (`deploy/`) calls the origin it's
-served from, and nginx forwards `/api` to the backend.
+served from, and nginx forwards `/api` to the backend. If that doesn't answer, the
+user can retry, or choose another server under "Opciones avanzadas" (also on the sign-in
+screen); the browser remembers it. An address in the page's `hiss-api-base-url` tag
+can't be changed by the user.
+
+The browser limits that choice to the page's own scheme and host, on any port: the
+session and CSRF cookies don't work for a page anywhere else. A server on another port
+must also allow the page's origin through its `CORS_ALLOWED_ORIGIN`; if it doesn't, the
+app can only say that it couldn't connect.
 
 **Installed desktop app:** the first of these that gives a full `http(s)://` address wins:
 

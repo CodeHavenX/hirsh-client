@@ -82,7 +82,7 @@ private val sharedModule = module {
     }
     single { PersistentCookiesStorage(get(), get()) } bind SessionCookies::class
     singleOf(::ServerRepository)
-    single<ServerProbe> { KtorServerProbe(get<HttpClientEngineFactory<*>>()) }
+    single<ServerProbe> { KtorServerProbe(get<HttpClientEngineFactory<*>>(), page = getOrNull()) }
     single {
         val engineFactory = get<HttpClientEngineFactory<*>>()
         val engineTuning = get<HttpClientEngineTuning>()

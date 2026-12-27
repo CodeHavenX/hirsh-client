@@ -1,5 +1,6 @@
 package com.cramsan.hirsh.network
 
+import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandler
 import io.ktor.client.engine.mock.respond
@@ -49,5 +50,30 @@ class KtorServerProbeTest {
         }
 
         assertEquals(ProbeResult.Found("https://hiss.local"), result)
+    }
+
+    @Test
+    fun `a browser page takes a 401 without the cookie it can't see, on any port of its own host`() = runTest {
+        var withoutCookies = false
+        val page = BrowserPage("http://hiss.local", withoutCookies = { withoutCookies = true })
+        // Built by the client, because a ready-made engine ignores the client's engine settings.
+        val probe = KtorServerProbe(page) { configure ->
+            HttpClient(MockEngine) {
+                engine { addHandler { respond("", HttpStatusCode.Unauthorized) } }
+                configure()
+            }
+        }
+
+        assertEquals(ProbeResult.Found("http://hiss.local:8080"), probe.check("http://hiss.local:8080"))
+        assertEquals(true, withoutCookies)
+    }
+
+    @Test
+    fun `a browser page doesn't try servers it could never save to`() = runTest {
+        val page = BrowserPage("http://hiss.local", withoutCookies = {})
+        val probe = KtorServerProbe(MockEngine { error("should not be called") }, page)
+
+        assertEquals(ProbeResult.OffLimits("http://hiss.local"), probe.check("http://other.local"))
+        assertEquals(ProbeResult.OffLimits("http://hiss.local"), probe.check("https://hiss.local"))
     }
 }

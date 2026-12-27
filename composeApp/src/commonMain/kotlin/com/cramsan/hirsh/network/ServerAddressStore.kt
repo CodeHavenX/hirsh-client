@@ -14,7 +14,7 @@ interface ServerAddressStore {
     suspend fun save(address: String)
 }
 
-/** For platforms where the address isn't the user's to choose, like the web, which is served next to its backend. */
+/** For platforms where the address isn't the user's to choose, which for now is the mobile apps. */
 class FixedServerAddressStore(private val address: String) : ServerAddressStore {
     override fun managed(): String = address
     override fun saved(): String? = null

@@ -27,6 +27,13 @@ fun isUnencrypted(origin: String): Boolean {
     return url.protocol.name == HTTP && url.host !in LOCAL_HOSTS
 }
 
+/** Whether both have the same scheme and host, whatever their ports. */
+fun isSameHost(origin: String, other: String): Boolean {
+    val url = parseServerUrl(origin) ?: return false
+    val otherUrl = parseServerUrl(other) ?: return false
+    return url.protocol == otherUrl.protocol && url.host.equals(otherUrl.host, ignoreCase = true)
+}
+
 private fun parseServerUrl(value: String): Url? {
     val trimmed = value.trim()
     if (trimmed.any { it.isWhitespace() }) return null

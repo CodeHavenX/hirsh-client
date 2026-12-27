@@ -7,6 +7,7 @@ import com.cramsan.hirsh.network.ServerProbe
 import com.cramsan.hirsh.network.isUnencrypted
 import com.cramsan.hirsh.network.serverCandidates
 import com.cramsan.hirsh.repository.ServerRepository
+import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,11 @@ internal const val INVALID_ADDRESS_ERROR = "Escribe la direccion del servidor, p
 internal const val UNREACHABLE_ERROR =
     "No se pudo conectar. Revisa la direccion y que este equipo este conectado a la red del hospital"
 internal const val NOT_HISS_ERROR = "Hay un servidor en esa direccion, pero no es el de HISS"
+internal fun offLimitsError(pageOrigin: String): String {
+    val page = Url(pageOrigin)
+    return "Esta pagina solo puede usar un servidor en ${page.protocol.name}://${page.host}, en cualquier puerto. " +
+        "Para usar otro, abre HISS desde la direccion de ese servidor"
+}
 internal const val SAVE_ERROR = "No se pudo guardar la direccion en este equipo"
 
 /** Asks which backend to use, and only accepts an address where one really answers. */
@@ -60,7 +66,7 @@ class ServerSetupViewModel(
         }
         _uiState.update { it.copy(isChecking = true, error = null, unencryptedOrigin = null) }
         job = viewModelScope.launch {
-            var error = UNREACHABLE_ERROR
+            val failures = mutableListOf<ProbeResult>()
             for (candidate in candidates) {
                 when (val result = probe.check(candidate)) {
                     is ProbeResult.Found -> {
@@ -71,11 +77,20 @@ class ServerSetupViewModel(
                         }
                         return@launch
                     }
-                    ProbeResult.NotHiss -> error = NOT_HISS_ERROR
-                    ProbeResult.Unreachable -> Unit
+                    else -> failures += result
                 }
             }
-            _uiState.update { it.copy(isChecking = false, error = error) }
+            _uiState.update { it.copy(isChecking = false, error = describe(failures)) }
+        }
+    }
+
+    /** Says what was learned from the address that got the furthest. */
+    private fun describe(failures: List<ProbeResult>): String {
+        val offLimits = failures.filterIsInstance<ProbeResult.OffLimits>()
+        return when {
+            ProbeResult.NotHiss in failures -> NOT_HISS_ERROR
+            offLimits.isNotEmpty() && offLimits.size == failures.size -> offLimitsError(offLimits.first().pageOrigin)
+            else -> UNREACHABLE_ERROR
         }
     }
 

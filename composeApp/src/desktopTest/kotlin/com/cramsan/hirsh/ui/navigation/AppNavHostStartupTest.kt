@@ -32,8 +32,8 @@ class AppNavHostStartupTest {
     private val repository = UnreachableSessionRepository()
     private var changes = 0
 
-    /** Launches against the unreachable server, then presses Enter on the [button]th button. */
-    private fun launchAndPress(button: Int) {
+    /** Launches against the unreachable server, then moves on by each of [tabs] and presses Enter there. */
+    private fun launchAndPress(vararg tabs: Int) {
         ImageComposeScene(width = 800, height = 800) {
             HirshTheme {
                 AppNavHost(server = "https://hiss.local", onChangeServer = { changes++ }, sessionRepository = repository)
@@ -41,23 +41,27 @@ class AppNavHostStartupTest {
         }.use { scene ->
             repeat(5) { scene.render(it * 16_000_000L) }
             assertEquals(1, repository.attempts)
-            repeat(button) { scene.press(Key.Tab) }
-            scene.press(Key.Enter)
-            repeat(5) { scene.render((it + 5) * 16_000_000L) }
+            var frame = 5
+            for (count in tabs) {
+                repeat(count) { scene.press(Key.Tab) }
+                scene.press(Key.Enter)
+                // Long enough for the advanced options to unfold.
+                repeat(60) { scene.render(frame++ * 16_000_000L) }
+            }
         }
     }
 
     @Test
     fun `an unreachable server at launch can be retried`() {
-        launchAndPress(button = 1)
+        launchAndPress(1)
 
         assertEquals(2, repository.attempts)
         assertEquals(0, changes)
     }
 
     @Test
-    fun `an unreachable server at launch can be changed`() {
-        launchAndPress(button = 2)
+    fun `an unreachable server at launch can be changed from the advanced options`() {
+        launchAndPress(2, 1)
 
         assertEquals(1, changes)
         assertEquals(1, repository.attempts)

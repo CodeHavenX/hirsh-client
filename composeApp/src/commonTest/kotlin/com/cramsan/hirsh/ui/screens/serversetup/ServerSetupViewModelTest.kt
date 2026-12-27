@@ -108,6 +108,23 @@ class ServerSetupViewModelTest {
     }
 
     @Test
+    fun `a server the page can't use is only blamed when no other address was tried`() = runTest(dispatcher) {
+        val offLimits = ProbeResult.OffLimits("http://hiss.local:3000")
+        val viewModel = viewModel("https://hiss.local" to offLimits, "https://other" to offLimits, "http://other" to offLimits)
+
+        viewModel.onAddressChange("hiss.local")
+        viewModel.connect()
+        advanceUntilIdle()
+        assertEquals(UNREACHABLE_ERROR, viewModel.uiState.value.error)
+
+        viewModel.onAddressChange("other")
+        viewModel.connect()
+        advanceUntilIdle()
+        assertEquals(offLimitsError("http://hiss.local:3000"), viewModel.uiState.value.error)
+        assertTrue("http://hiss.local," in viewModel.uiState.value.error.orEmpty())
+    }
+
+    @Test
     fun `a failed save is reported instead of pretending to connect`() = runTest(dispatcher) {
         val viewModel = viewModel("https://hiss.local" to ProbeResult.Found("https://hiss.local"), store = FakeStore(failsToSave = true))
         viewModel.onAddressChange("hiss.local")
