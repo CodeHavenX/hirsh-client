@@ -30,6 +30,8 @@ import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -136,19 +138,25 @@ private fun EditPatientForm(
                     value = uiState.firstName,
                     onValueChange = onFirstNameChange,
                     label = { RequiredFieldLabel("Nombres") },
-                    modifier = Modifier.fillMaxWidth().testTag("edit_first_name_field"),
+                    error = uiState.fieldErrors[EditField.FIRST_NAME],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, EditField.FIRST_NAME)
+                        .testTag("edit_first_name_field"),
                 )
                 FormTextField(
                     value = uiState.lastName,
                     onValueChange = onLastNameChange,
                     label = { RequiredFieldLabel("Apellido paterno") },
-                    modifier = Modifier.fillMaxWidth().testTag("edit_last_name_field"),
+                    error = uiState.fieldErrors[EditField.LAST_NAME],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, EditField.LAST_NAME)
+                        .testTag("edit_last_name_field"),
                 )
                 FormTextField(
                     value = uiState.secondLastName,
                     onValueChange = onSecondLastNameChange,
                     label = { Text("Apellido materno", fontSize = 12.sp, color = HissInk2) },
-                    modifier = Modifier.fillMaxWidth().testTag("edit_second_last_name_field"),
+                    error = uiState.fieldErrors[EditField.SECOND_LAST_NAME],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, EditField.SECOND_LAST_NAME)
+                        .testTag("edit_second_last_name_field"),
                 )
                 // DNI/fecha de nacimiento/sexo are read-only: the real PATCH endpoint doesn't
                 // accept identity fields at all (HISS-622, confirmed against the backend source)
@@ -160,7 +168,9 @@ private fun EditPatientForm(
                     value = uiState.phone,
                     onValueChange = onPhoneChange,
                     label = { RequiredFieldLabel("Telefono de contacto") },
-                    modifier = Modifier.fillMaxWidth().testTag("edit_phone_field"),
+                    error = uiState.fieldErrors[EditField.PHONE],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, EditField.PHONE)
+                        .testTag("edit_phone_field"),
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -175,9 +185,7 @@ private fun EditPatientForm(
             }
         }
 
-        uiState.error?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error)
-        }
+        FormErrorSummary(uiState.fieldErrors, uiState.error)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             SecondaryButton(

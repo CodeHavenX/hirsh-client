@@ -8,15 +8,31 @@ import com.cramsan.hirsh.model.DocumentType
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
+import com.cramsan.hirsh.network.ApiError
+import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.repository.assembleFullName
 import com.cramsan.hirsh.ui.components.AllergyDraft
+import com.cramsan.hirsh.ui.components.AllergyField
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.birthDate
+import com.cramsan.hirsh.ui.forms.dni
+import com.cramsan.hirsh.ui.forms.failedChecks
+import com.cramsan.hirsh.ui.forms.maxLength
+import com.cramsan.hirsh.ui.forms.phone
+import com.cramsan.hirsh.ui.forms.requiredChoice
+import com.cramsan.hirsh.ui.forms.requiredText
+import com.cramsan.hirsh.ui.forms.toFieldErrors
+import com.cramsan.hirsh.util.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 data class RegisterPatientUiState(
     val medicalRecordNumber: String = "",
@@ -39,6 +55,7 @@ data class RegisterPatientUiState(
     val allergyError: String? = null,
     val duplicateWarning: Patient? = null,
     val error: String? = null,
+    val fieldErrors: FormErrors<RegisterField> = FormErrors(),
     val isSaving: Boolean = false,
     /**
      * Set once the patient exists but some of its allergies failed to save. Registering again
@@ -52,20 +69,57 @@ data class RegisterPatientUiState(
     val isLocked: Boolean get() = createdPatientId != null
 }
 
-class RegisterPatientViewModel(private val patientRepository: PatientRepository) : ViewModel() {
+/** The fields of the registration form that can be invalid, in screen order. */
+enum class RegisterField {
+    MEDICAL_RECORD_NUMBER,
+    FIRST_NAME,
+    LAST_NAME,
+    SECOND_LAST_NAME,
+    DOCUMENT_NUMBER,
+    BIRTH_DATE,
+    PHONE,
+    SEX,
+}
+
+/** `CreatePatientRequest`'s names for this form's fields. */
+private val BACKEND_FIELDS = mapOf(
+    "medicalRecordNumber" to RegisterField.MEDICAL_RECORD_NUMBER,
+    "firstName" to RegisterField.FIRST_NAME,
+    "lastName" to RegisterField.LAST_NAME,
+    "secondLastName" to RegisterField.SECOND_LAST_NAME,
+    "documentNumber" to RegisterField.DOCUMENT_NUMBER,
+    "birthDate" to RegisterField.BIRTH_DATE,
+    "phone" to RegisterField.PHONE,
+    "sex" to RegisterField.SEX,
+)
+
+private const val REGISTER_ERROR = "No se pudo registrar el paciente"
+internal const val DUPLICATE_DNI = "Ya existe un paciente con este DNI"
+internal const val DUPLICATE_RECORD_NUMBER = "Ya existe un paciente con este N° de historia clinica"
+private const val DUPLICATE_UNKNOWN = "Ya existe un paciente con ese DNI o N° de historia clinica"
+private const val RECORD_NUMBER_MAX_LENGTH = 20
+internal const val PATIENT_NAME_MAX_LENGTH = 100
+
+class RegisterPatientViewModel(
+    private val patientRepository: PatientRepository,
+    private val clock: Clock,
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegisterPatientUiState())
     val uiState: StateFlow<RegisterPatientUiState> = _uiState.asStateFlow()
 
-    fun onMedicalRecordNumberChange(value: String) = _uiState.update { it.copy(medicalRecordNumber = value) }
-    fun onFirstNameChange(value: String) = _uiState.update { it.copy(firstName = value) }
-    fun onLastNameChange(value: String) = _uiState.update { it.copy(lastName = value) }
-    fun onSecondLastNameChange(value: String) = _uiState.update { it.copy(secondLastName = value) }
-    fun onNationalIdChange(value: String) = _uiState.update { it.copy(documentNumber = value) }
-    fun onDateOfBirthChange(value: String) = _uiState.update { it.copy(birthDate = value) }
-    fun onPhoneChange(value: String) = _uiState.update { it.copy(phone = value) }
-    fun onSexChange(value: Sex) = _uiState.update { it.copy(sex = value) }
+    fun onMedicalRecordNumberChange(value: String) = edit(RegisterField.MEDICAL_RECORD_NUMBER) { it.copy(medicalRecordNumber = value) }
+    fun onFirstNameChange(value: String) = edit(RegisterField.FIRST_NAME) { it.copy(firstName = value) }
+    fun onLastNameChange(value: String) = edit(RegisterField.LAST_NAME) { it.copy(lastName = value) }
+    fun onSecondLastNameChange(value: String) = edit(RegisterField.SECOND_LAST_NAME) { it.copy(secondLastName = value) }
+    fun onNationalIdChange(value: String) = edit(RegisterField.DOCUMENT_NUMBER) { it.copy(documentNumber = value) }
+    fun onDateOfBirthChange(value: String) = edit(RegisterField.BIRTH_DATE) { it.copy(birthDate = value) }
+    fun onPhoneChange(value: String) = edit(RegisterField.PHONE) { it.copy(phone = value) }
+    fun onSexChange(value: Sex) = edit(RegisterField.SEX) { it.copy(sex = value) }
     fun onBloodTypeChange(value: String) = _uiState.update { it.copy(bloodType = value) }
+
+    private fun edit(field: RegisterField, transform: (RegisterPatientUiState) -> RegisterPatientUiState) =
+        _uiState.update { transform(it).copy(error = null, fieldErrors = it.fieldErrors.without(field)) }
 
     private var nextLocalAllergyId = 1
 
@@ -88,8 +142,8 @@ class RegisterPatientViewModel(private val patientRepository: PatientRepository)
     }
 
     // Nothing here is saved yet, so unlike EditPatientViewModel every field stays editable.
-    fun onAllergyTypeChange(value: AllergyType) = updateDraft { it.copy(allergyType = value) }
-    fun onAllergyDescriptionChange(value: String) = updateDraft { it.copy(description = value) }
+    fun onAllergyTypeChange(value: AllergyType) = updateDraft { it.copy(allergyType = value, errors = it.errors.without(AllergyField.TYPE)) }
+    fun onAllergyDescriptionChange(value: String) = updateDraft { it.copy(description = value, errors = it.errors.without(AllergyField.DESCRIPTION)) }
     fun onAllergySeverityChange(value: Severity?) = updateDraft { it.copy(severity = value) }
     fun onAllergyObservationsChange(value: String) = updateDraft { it.copy(observations = value) }
 
@@ -99,11 +153,11 @@ class RegisterPatientViewModel(private val patientRepository: PatientRepository)
     fun saveAllergyDraft() {
         val state = _uiState.value
         val draft = state.allergyDraft ?: return
-        val type = draft.allergyType
-        if (type == null || draft.description.isBlank()) {
-            _uiState.update { it.copy(allergyError = "Indica el tipo y la descripcion de la alergia") }
+        draft.refusedOrNull()?.let { refused ->
+            _uiState.update { it.copy(allergyDraft = refused) }
             return
         }
+        val type = draft.allergyType ?: return
         val allergy = Allergy(
             id = draft.editingId ?: "local_${nextLocalAllergyId++}",
             allergyType = type,
@@ -156,37 +210,100 @@ class RegisterPatientViewModel(private val patientRepository: PatientRepository)
         if (state.isSaving || state.isLocked) {
             return
         }
-        if (state.medicalRecordNumber.isBlank() || state.firstName.isBlank() || state.lastName.isBlank() ||
-            state.documentNumber.isBlank() || state.birthDate.isBlank() || state.phone.isBlank() || sex == null
-        ) {
-            _uiState.update { it.copy(error = "Completa los campos requeridos") }
+        val failed = check(state)
+        if (failed.isNotEmpty() || sex == null) {
+            _uiState.update { it.copy(error = null, fieldErrors = it.fieldErrors.refused(failed)) }
             return
         }
 
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = FormErrors()) }
         viewModelScope.launch {
             try {
                 // The registration form only ever collects a DNI (prototype/register.html never
                 // offers a document-type picker), so DocumentType.NID is the only value this path
                 // can produce until that form gains one.
                 val created = patientRepository.addPatient(
-                    medicalRecordNumber = state.medicalRecordNumber,
-                    firstName = state.firstName,
-                    lastName = state.lastName,
-                    secondLastName = state.secondLastName,
+                    medicalRecordNumber = state.medicalRecordNumber.trim(),
+                    firstName = state.firstName.trim(),
+                    lastName = state.lastName.trim(),
+                    secondLastName = state.secondLastName.trim(),
                     documentType = DocumentType.NID,
-                    documentNumber = state.documentNumber,
-                    birthDate = state.birthDate,
-                    phone = state.phone,
+                    documentNumber = state.documentNumber.trim(),
+                    birthDate = state.birthDate.trim(),
+                    phone = state.phone.trim(),
                     sex = sex,
                     bloodType = state.bloodType,
                 )
                 saveAllergies(created.id, state.allergies)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: ApiException) {
+                showRejection(e.error, state)
             } catch (e: Exception) {
-                _uiState.update { it.copy(isSaving = false, error = "No se pudo registrar el paciente") }
+                _uiState.update { it.copy(isSaving = false, error = REGISTER_ERROR) }
             }
+        }
+    }
+
+    private fun check(state: RegisterPatientUiState): Map<RegisterField, String> {
+        val today = clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        return failedChecks(
+            RegisterField.MEDICAL_RECORD_NUMBER to
+                (requiredText(state.medicalRecordNumber) ?: maxLength(state.medicalRecordNumber, RECORD_NUMBER_MAX_LENGTH)),
+            RegisterField.FIRST_NAME to (requiredText(state.firstName) ?: maxLength(state.firstName, PATIENT_NAME_MAX_LENGTH)),
+            RegisterField.LAST_NAME to (requiredText(state.lastName) ?: maxLength(state.lastName, PATIENT_NAME_MAX_LENGTH)),
+            RegisterField.SECOND_LAST_NAME to maxLength(state.secondLastName, PATIENT_NAME_MAX_LENGTH),
+            RegisterField.DOCUMENT_NUMBER to (requiredText(state.documentNumber) ?: dni(state.documentNumber)),
+            RegisterField.BIRTH_DATE to (requiredText(state.birthDate) ?: birthDate(state.birthDate, today)),
+            RegisterField.PHONE to (requiredText(state.phone) ?: phone(state.phone)),
+            RegisterField.SEX to requiredChoice(state.sex),
+        )
+    }
+
+    /** Points at the fields the backend refused, falling back to a general message when it named none we have. */
+    private suspend fun showRejection(error: ApiError, submitted: RegisterPatientUiState) {
+        when (error) {
+            is ApiError.Validation -> {
+                val rejected = error.toFieldErrors(BACKEND_FIELDS)
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        error = REGISTER_ERROR.takeIf { rejected.size < error.fields.size },
+                        fieldErrors = it.fieldErrors.refused(rejected),
+                    )
+                }
+            }
+            is ApiError.Conflict -> showDuplicate(error.resourceId, submitted)
+            else -> _uiState.update { it.copy(isSaving = false, error = REGISTER_ERROR) }
+        }
+    }
+
+    /**
+     * The backend's 409 names the patient that already exists but not which value clashed, so that
+     * patient is compared against what was [submitted].
+     */
+    private suspend fun showDuplicate(existingId: String, submitted: RegisterPatientUiState) {
+        val existing = try {
+            if (existingId.isBlank()) null else patientRepository.getPatient(existingId).first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        val clash = when {
+            existing == null -> emptyMap()
+            existing.documentNumber == submitted.documentNumber.trim() -> mapOf(RegisterField.DOCUMENT_NUMBER to DUPLICATE_DNI)
+            existing.medicalRecordNumber == submitted.medicalRecordNumber.trim() ->
+                mapOf(RegisterField.MEDICAL_RECORD_NUMBER to DUPLICATE_RECORD_NUMBER)
+            else -> emptyMap()
+        }
+        _uiState.update {
+            it.copy(
+                isSaving = false,
+                duplicateWarning = existing ?: it.duplicateWarning,
+                error = DUPLICATE_UNKNOWN.takeIf { clash.isEmpty() },
+                fieldErrors = it.fieldErrors.refused(clash),
+            )
         }
     }
 

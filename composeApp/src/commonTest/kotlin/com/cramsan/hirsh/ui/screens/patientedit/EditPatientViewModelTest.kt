@@ -1,5 +1,9 @@
 package com.cramsan.hirsh.ui.screens.patientedit
 
+import com.cramsan.hirsh.ui.components.AllergyField
+import com.cramsan.hirsh.ui.forms.INVALID_PHONE
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
@@ -199,7 +203,7 @@ class EditPatientViewModelTest {
             awaitItem()
             viewModel.save()
             val state = awaitItem()
-            assertEquals("Completa los campos requeridos", state.error)
+            assertEquals(mapOf(EditField.FIRST_NAME to REQUIRED_TEXT), state.fieldErrors.messages)
             assertEquals(false, state.saved)
             cancelAndIgnoreRemainingEvents()
         }
@@ -360,7 +364,7 @@ class EditPatientViewModelTest {
         viewModel.saveAllergyDraft()
         dispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals("Indica el tipo y la descripcion de la alergia", viewModel.uiState.value.allergyError)
+        assertEquals(mapOf(AllergyField.TYPE to REQUIRED_CHOICE), viewModel.uiState.value.allergyDraft?.errors?.messages)
         assertEquals(0, repository.allergyCalls)
 
         viewModel.onAllergyTypeChange(AllergyType.FOOD)
@@ -513,5 +517,20 @@ class EditPatientViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.loadError)
         assertEquals(existingPatient, state.patient)
+    }
+
+    @Test
+    fun `an old phone is only checked once it changes`() = runTest(dispatcher) {
+        val repository = FakePatientRepository(listOf(existingPatient.copy(phone = "sin telefono")))
+        val viewModel = loadedViewModel(repository)
+        viewModel.onFirstNameChange("Mariana")
+        viewModel.save()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("Mariana", repository.lastUpdate?.second?.firstName)
+
+        val other = loadedViewModel(FakePatientRepository())
+        other.onPhoneChange("sin telefono")
+        other.save()
+        assertEquals(INVALID_PHONE, other.uiState.value.fieldErrors[EditField.PHONE])
     }
 }

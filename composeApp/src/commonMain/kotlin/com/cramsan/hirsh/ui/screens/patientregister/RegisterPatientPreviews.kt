@@ -9,6 +9,13 @@ import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.ui.components.AllergyActions
 import com.cramsan.hirsh.ui.components.AllergyDraft
+import com.cramsan.hirsh.ui.components.AllergyField
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.INVALID_DATE_FORMAT
+import com.cramsan.hirsh.ui.forms.INVALID_DNI
+import com.cramsan.hirsh.ui.forms.INVALID_PHONE
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
 
@@ -139,6 +146,51 @@ private fun RegisterPatientScreenAllergySaveFailedPreview() {
                 allergies = localAllergies.take(1),
                 createdPatientId = "new-patient-id",
                 error = "Paciente registrado, pero no se pudieron guardar 1 alergia(s)",
+            ),
+            onCancel = {},
+            onViewExistingPatient = {},
+            onMedicalRecordNumberChange = {},
+            onFirstNameChange = {},
+            onLastNameChange = {},
+            onSecondLastNameChange = {},
+            onNationalIdChange = {},
+            onDateOfBirthChange = {},
+            onPhoneChange = {},
+            onSexChange = {},
+            onCheckDuplicate = {},
+            onBloodTypeChange = {},
+            allergyActions = AllergyActions(),
+            onRegister = {},
+            onRetryAllergies = {},
+            onGoToRecord = {},
+        )
+    }
+}
+
+/** A refused submit: each invalid field says how to fix it. */
+@PreviewResponsive
+@Composable
+private fun RegisterPatientScreenInvalidPreview() {
+    HirshTheme {
+        RegisterPatientScreenContent(
+            uiState = filledForm.copy(
+                lastName = "",
+                documentNumber = "4582",
+                birthDate = "1991-04-12",
+                phone = "no tiene",
+                sex = null,
+                fieldErrors = FormErrors(
+                    mapOf(
+                        RegisterField.LAST_NAME to REQUIRED_TEXT,
+                        RegisterField.DOCUMENT_NUMBER to INVALID_DNI,
+                        RegisterField.BIRTH_DATE to INVALID_DATE_FORMAT,
+                        RegisterField.PHONE to INVALID_PHONE,
+                        RegisterField.SEX to REQUIRED_CHOICE,
+                    ),
+                ),
+                allergyDraft = AllergyDraft(
+                    errors = FormErrors(mapOf(AllergyField.TYPE to REQUIRED_CHOICE, AllergyField.DESCRIPTION to REQUIRED_TEXT)),
+                ),
             ),
             onCancel = {},
             onViewExistingPatient = {},

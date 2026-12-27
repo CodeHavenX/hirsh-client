@@ -9,6 +9,9 @@ import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.ui.components.AllergyActions
 import com.cramsan.hirsh.ui.components.AllergyDraft
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.INVALID_PHONE
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
 
@@ -71,6 +74,30 @@ private fun EditPatientScreenAddingAllergyPreview() {
         EditPatientScreenContent(
             uiState = previewUiState.copy(
                 allergyDraft = AllergyDraft(allergyType = AllergyType.MEDICATION, description = "Ibuprofeno"),
+            ),
+            onCancel = {},
+            onFirstNameChange = {},
+            onLastNameChange = {},
+            onSecondLastNameChange = {},
+            onPhoneChange = {},
+            onBloodTypeChange = {},
+            onSave = {},
+            allergyActions = AllergyActions(),
+            onRetry = {},
+        )
+    }
+}
+
+/** A refused save: each invalid field says how to fix it. */
+@PreviewResponsive
+@Composable
+private fun EditPatientScreenInvalidPreview() {
+    HirshTheme {
+        EditPatientScreenContent(
+            uiState = previewUiState.copy(
+                firstName = "",
+                phone = "no tiene",
+                fieldErrors = FormErrors(mapOf(EditField.FIRST_NAME to REQUIRED_TEXT, EditField.PHONE to INVALID_PHONE)),
             ),
             onCancel = {},
             onFirstNameChange = {},

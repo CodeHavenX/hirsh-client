@@ -12,8 +12,16 @@ import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.ui.components.AllergyDraft
+import com.cramsan.hirsh.ui.components.AllergyField
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.toLoadError
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.failedChecks
+import com.cramsan.hirsh.ui.forms.maxLength
+import com.cramsan.hirsh.ui.forms.phone
+import com.cramsan.hirsh.ui.forms.requiredText
+import com.cramsan.hirsh.ui.forms.toFieldErrors
+import com.cramsan.hirsh.ui.screens.patientregister.PATIENT_NAME_MAX_LENGTH
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,9 +48,21 @@ data class EditPatientUiState(
     val allergyError: String? = null,
     val isAllergyBusy: Boolean = false,
     val error: String? = null,
+    val fieldErrors: FormErrors<EditField> = FormErrors(),
     val isSaving: Boolean = false,
     val saved: Boolean = false,
     val loadError: LoadError? = null,
+)
+
+/** The fields of the edit form that can be invalid, in screen order. */
+enum class EditField { FIRST_NAME, LAST_NAME, SECOND_LAST_NAME, PHONE }
+
+/** `PatchPatientRequest`'s names for this form's fields. */
+private val BACKEND_FIELDS = mapOf(
+    "firstName" to EditField.FIRST_NAME,
+    "lastName" to EditField.LAST_NAME,
+    "secondLastName" to EditField.SECOND_LAST_NAME,
+    "phone" to EditField.PHONE,
 )
 
 /**
@@ -109,11 +129,14 @@ class EditPatientViewModel(
         }
     }
 
-    fun onFirstNameChange(value: String) = _uiState.update { it.copy(firstName = value) }
-    fun onLastNameChange(value: String) = _uiState.update { it.copy(lastName = value) }
-    fun onSecondLastNameChange(value: String) = _uiState.update { it.copy(secondLastName = value) }
-    fun onPhoneChange(value: String) = _uiState.update { it.copy(phone = value) }
+    fun onFirstNameChange(value: String) = edit(EditField.FIRST_NAME) { it.copy(firstName = value) }
+    fun onLastNameChange(value: String) = edit(EditField.LAST_NAME) { it.copy(lastName = value) }
+    fun onSecondLastNameChange(value: String) = edit(EditField.SECOND_LAST_NAME) { it.copy(secondLastName = value) }
+    fun onPhoneChange(value: String) = edit(EditField.PHONE) { it.copy(phone = value) }
     fun onBloodTypeChange(value: String) = _uiState.update { it.copy(bloodType = value) }
+
+    private fun edit(field: EditField, transform: (EditPatientUiState) -> EditPatientUiState) =
+        _uiState.update { transform(it).copy(error = null, fieldErrors = it.fieldErrors.without(field)) }
 
     /**
      * [documentNumber]/[birthDate]/[sex] have no setters -- the real `PatchPatientRequest` doesn't
@@ -129,20 +152,21 @@ class EditPatientViewModel(
         if (state.isSaving) {
             return
         }
-        if (state.firstName.isBlank() || state.lastName.isBlank() || state.phone.isBlank()) {
-            _uiState.update { it.copy(error = "Completa los campos requeridos") }
+        val failed = check(state, original)
+        if (failed.isNotEmpty()) {
+            _uiState.update { it.copy(error = null, fieldErrors = it.fieldErrors.refused(failed)) }
             return
         }
 
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = FormErrors()) }
         viewModelScope.launch {
             try {
                 val newValues = original.copy(
-                    firstName = state.firstName,
-                    lastName = state.lastName,
-                    secondLastName = state.secondLastName,
+                    firstName = state.firstName.trim(),
+                    lastName = state.lastName.trim(),
+                    secondLastName = state.secondLastName.trim(),
                     fullName = assembleFullName(state.firstName, state.lastName, state.secondLastName),
-                    phone = state.phone,
+                    phone = state.phone.trim(),
                     bloodType = state.bloodType,
                     // [original] was loaded before any immediate allergy change on this screen;
                     // an implementation that stores the whole Patient would otherwise revert them.
@@ -153,17 +177,28 @@ class EditPatientViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
-                val message = if (e.error is ApiError.Conflict) {
-                    "Otro usuario actualizo este paciente mientras editabas. Recarga la pagina para ver los cambios recientes."
-                } else {
-                    "No se pudo guardar los cambios"
+                val error = e.error
+                val rejected = (error as? ApiError.Validation)?.toFieldErrors(BACKEND_FIELDS).orEmpty()
+                val message = when {
+                    error is ApiError.Conflict ->
+                        "Otro usuario actualizo este paciente mientras editabas. Recarga la pagina para ver los cambios recientes."
+                    error is ApiError.Validation && rejected.size == error.fields.size -> null
+                    else -> "No se pudo guardar los cambios"
                 }
-                _uiState.update { it.copy(isSaving = false, error = message) }
+                _uiState.update { it.copy(isSaving = false, error = message, fieldErrors = it.fieldErrors.refused(rejected)) }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isSaving = false, error = "No se pudo guardar los cambios") }
             }
         }
     }
+
+    /** A phone already on record is only checked once it's changed, so an old one can't block other edits. */
+    private fun check(state: EditPatientUiState, original: Patient): Map<EditField, String> = failedChecks(
+        EditField.FIRST_NAME to (requiredText(state.firstName) ?: maxLength(state.firstName, PATIENT_NAME_MAX_LENGTH)),
+        EditField.LAST_NAME to (requiredText(state.lastName) ?: maxLength(state.lastName, PATIENT_NAME_MAX_LENGTH)),
+        EditField.SECOND_LAST_NAME to maxLength(state.secondLastName, PATIENT_NAME_MAX_LENGTH),
+        EditField.PHONE to (requiredText(state.phone) ?: phone(state.phone).takeIf { state.phone != original.phone }),
+    )
 
     fun onStartAddAllergy() = _uiState.update {
         it.copy(allergyDraft = AllergyDraft(), confirmingDeleteId = null, allergyError = null)
@@ -184,8 +219,12 @@ class EditPatientViewModel(
         )
     }
 
-    fun onAllergyTypeChange(value: AllergyType) = updateDraft { if (it.isNew) it.copy(allergyType = value) else it }
-    fun onAllergyDescriptionChange(value: String) = updateDraft { if (it.isNew) it.copy(description = value) else it }
+    fun onAllergyTypeChange(value: AllergyType) = updateDraft {
+        if (it.isNew) it.copy(allergyType = value, errors = it.errors.without(AllergyField.TYPE)) else it
+    }
+    fun onAllergyDescriptionChange(value: String) = updateDraft {
+        if (it.isNew) it.copy(description = value, errors = it.errors.without(AllergyField.DESCRIPTION)) else it
+    }
     fun onAllergySeverityChange(value: Severity?) = updateDraft { it.copy(severity = value) }
     fun onAllergyObservationsChange(value: String) = updateDraft { it.copy(observations = value) }
 
@@ -197,11 +236,11 @@ class EditPatientViewModel(
         val patientId = state.patient?.id ?: return
         val draft = state.allergyDraft ?: return
         if (state.isAllergyBusy) return
-        val type = draft.allergyType
-        if (type == null || draft.description.isBlank()) {
-            _uiState.update { it.copy(allergyError = "Indica el tipo y la descripcion de la alergia") }
+        draft.refusedOrNull()?.let { refused ->
+            _uiState.update { it.copy(allergyDraft = refused) }
             return
         }
+        val type = draft.allergyType ?: return
 
         runAllergyCall(failureMessage = "No se pudo guardar la alergia") {
             if (draft.isNew) {

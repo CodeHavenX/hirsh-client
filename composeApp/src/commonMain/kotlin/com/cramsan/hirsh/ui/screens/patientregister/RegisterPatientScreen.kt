@@ -42,6 +42,8 @@ import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissWarn
@@ -141,14 +143,17 @@ internal fun RegisterPatientScreenContent(
                     label = { RequiredFieldLabel("N° Historia Clinica") },
                     placeholder = "Ej: HC-2026-004312",
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth().testTag("register_mrn_field"),
+                    error = uiState.fieldErrors[RegisterField.MEDICAL_RECORD_NUMBER],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.MEDICAL_RECORD_NUMBER)
+                        .testTag("register_mrn_field"),
                 )
                 FormTextField(
                     value = uiState.firstName,
                     onValueChange = onFirstNameChange,
                     label = { RequiredFieldLabel("Nombres") },
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth()
+                    error = uiState.fieldErrors[RegisterField.FIRST_NAME],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.FIRST_NAME)
                         .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                         .testTag("register_first_name_field"),
                 )
@@ -157,7 +162,8 @@ internal fun RegisterPatientScreenContent(
                     onValueChange = onLastNameChange,
                     label = { RequiredFieldLabel("Apellido paterno") },
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth()
+                    error = uiState.fieldErrors[RegisterField.LAST_NAME],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.LAST_NAME)
                         .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                         .testTag("register_last_name_field"),
                 )
@@ -166,14 +172,17 @@ internal fun RegisterPatientScreenContent(
                     onValueChange = onSecondLastNameChange,
                     label = { Text("Apellido materno", fontSize = 12.sp, color = optionalLabelColor) },
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth().testTag("register_second_last_name_field"),
+                    error = uiState.fieldErrors[RegisterField.SECOND_LAST_NAME],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.SECOND_LAST_NAME)
+                        .testTag("register_second_last_name_field"),
                 )
                 FormTextField(
                     value = uiState.documentNumber,
                     onValueChange = onNationalIdChange,
                     label = { RequiredFieldLabel("DNI") },
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth()
+                    error = uiState.fieldErrors[RegisterField.DOCUMENT_NUMBER],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.DOCUMENT_NUMBER)
                         .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                         .testTag("register_dni_field"),
                 )
@@ -183,22 +192,28 @@ internal fun RegisterPatientScreenContent(
                     label = { RequiredFieldLabel("Fecha de nacimiento") },
                     placeholder = "DD/MM/AAAA",
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth().testTag("register_dob_field"),
+                    error = uiState.fieldErrors[RegisterField.BIRTH_DATE],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.BIRTH_DATE)
+                        .testTag("register_dob_field"),
                 )
                 FormTextField(
                     value = uiState.phone,
                     onValueChange = onPhoneChange,
                     label = { RequiredFieldLabel("Telefono de contacto") },
                     enabled = editable,
-                    modifier = Modifier.fillMaxWidth().testTag("register_phone_field"),
+                    error = uiState.fieldErrors[RegisterField.PHONE],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.PHONE)
+                        .testTag("register_phone_field"),
                 )
                 SelectField(
                     label = { RequiredFieldLabel("Sexo") },
                     options = listOf("Masculino", "Femenino"),
                     selected = uiState.sex?.toDisplayLabel().orEmpty(),
                     onSelect = { label -> onSexChange(if (label == "Masculino") Sex.MALE else Sex.FEMALE) },
+                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, RegisterField.SEX),
                     testTag = "register_sex_field",
                     enabled = editable,
+                    error = uiState.fieldErrors[RegisterField.SEX],
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -214,9 +229,7 @@ internal fun RegisterPatientScreenContent(
             }
         }
 
-        uiState.error?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error)
-        }
+        FormErrorSummary(uiState.fieldErrors, uiState.error)
 
         if (uiState.isLocked) {
             AllergyRetryFooter(isSaving = uiState.isSaving, onGoToRecord = onGoToRecord, onRetry = onRetryAllergies)

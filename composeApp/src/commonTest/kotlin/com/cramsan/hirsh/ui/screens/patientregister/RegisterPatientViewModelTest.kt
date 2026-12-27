@@ -7,14 +7,26 @@ import com.cramsan.hirsh.model.DocumentType
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
+import com.cramsan.hirsh.network.ApiError
+import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.repository.assembleFullName
+import com.cramsan.hirsh.ui.components.AllergyField
+import com.cramsan.hirsh.ui.forms.FUTURE_BIRTH_DATE
+import com.cramsan.hirsh.ui.forms.INVALID_DATE_FORMAT
+import com.cramsan.hirsh.ui.forms.INVALID_DNI
+import com.cramsan.hirsh.ui.forms.INVALID_PHONE
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
+import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
+import com.cramsan.hirsh.ui.forms.SERVER_REJECTED_VALUE
+import com.cramsan.hirsh.util.Clock
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +63,7 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
         _patients.update { list -> list.map { if (it.id == id) newValues else it } }
     }
 
+    var addPatientFailure: ApiError? = null
     var addPatientCalls = 0
         private set
 
@@ -67,6 +80,7 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
         bloodType: String,
     ): Patient {
         addPatientCalls++
+        addPatientFailure?.let { throw ApiException(it) }
         val created = Patient(
             id = "new-patient-id",
             medicalRecordNumber = medicalRecordNumber,
@@ -118,6 +132,10 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
     override suspend fun deleteAllergy(patientId: String, allergyId: String) = error("not used by this test")
 }
 
+private object FixedClock : Clock {
+    override fun now(): Instant = Instant.parse("2026-06-18T15:00:00Z")
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class RegisterPatientViewModelTest {
 
@@ -146,7 +164,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `register blocks save when a required field is blank`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
         viewModel.onFirstNameChange("")
 
@@ -154,7 +172,7 @@ class RegisterPatientViewModelTest {
             skipItems(1)
             viewModel.register()
             val state = awaitItem()
-            assertEquals("Completa los campos requeridos", state.error)
+            assertEquals(mapOf(RegisterField.FIRST_NAME to REQUIRED_TEXT), state.fieldErrors.messages)
             assertNull(state.registeredPatientId)
             cancelAndIgnoreRemainingEvents()
         }
@@ -164,7 +182,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `register blocks save when sex is not selected`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         viewModel.onMedicalRecordNumberChange("HC-2027-000001")
         viewModel.onFirstNameChange("Nuevo")
         viewModel.onLastNameChange("Paciente")
@@ -180,7 +198,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `register succeeds with all required fields and blank optional fields`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
 
         viewModel.uiState.test {
@@ -200,7 +218,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `register ignores a second call while a save is already in flight`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
 
         viewModel.register()
@@ -212,7 +230,7 @@ class RegisterPatientViewModelTest {
 
     @Test
     fun `checkDuplicate flags a name substring match`() = runTest(dispatcher) {
-        val viewModel = RegisterPatientViewModel(FakePatientRepository())
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
         viewModel.onFirstNameChange("gonzalez")
 
         viewModel.uiState.test {
@@ -225,7 +243,7 @@ class RegisterPatientViewModelTest {
 
     @Test
     fun `checkDuplicate flags an exact national id match`() = runTest(dispatcher) {
-        val viewModel = RegisterPatientViewModel(FakePatientRepository())
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
         viewModel.onNationalIdChange("45678901")
 
         viewModel.uiState.test {
@@ -238,7 +256,7 @@ class RegisterPatientViewModelTest {
 
     @Test
     fun `checkDuplicate clears a previously-set warning when nothing matches anymore`() = runTest(dispatcher) {
-        val viewModel = RegisterPatientViewModel(FakePatientRepository())
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
         viewModel.onFirstNameChange("gonzalez")
         viewModel.checkDuplicate()
 
@@ -270,7 +288,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `adding, editing and removing allergies only changes local state`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
 
         addLocalAllergy(viewModel, AllergyType.MEDICATION, "Penicilina", Severity.SEVERE)
         addLocalAllergy(viewModel, AllergyType.FOOD, "Mariscos")
@@ -299,13 +317,13 @@ class RegisterPatientViewModelTest {
 
     @Test
     fun `saveAllergyDraft requires a type and a description`() = runTest(dispatcher) {
-        val viewModel = RegisterPatientViewModel(FakePatientRepository())
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
         viewModel.onStartAddAllergy()
         viewModel.onAllergyDescriptionChange("Penicilina")
 
         viewModel.saveAllergyDraft()
 
-        assertEquals("Indica el tipo y la descripcion de la alergia", viewModel.uiState.value.allergyError)
+        assertEquals(mapOf(AllergyField.TYPE to REQUIRED_CHOICE), viewModel.uiState.value.allergyDraft?.errors?.messages)
         assertTrue(viewModel.uiState.value.allergies.isEmpty())
         assertEquals("Penicilina", viewModel.uiState.value.allergyDraft?.description)
     }
@@ -313,7 +331,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `register posts each allergy against the created patient, then navigates`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
         addLocalAllergy(viewModel, AllergyType.MEDICATION, "Penicilina", Severity.SEVERE, "Rash")
         addLocalAllergy(viewModel, AllergyType.FOOD, "Mariscos")
@@ -336,7 +354,7 @@ class RegisterPatientViewModelTest {
     @Test
     fun `register makes no allergy calls when none were entered`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
 
         viewModel.register()
@@ -350,7 +368,7 @@ class RegisterPatientViewModelTest {
     fun `a failed allergy keeps the user on the form with only the failed entries`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
         repository.failingDescriptions += "Mariscos"
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
         addLocalAllergy(viewModel, AllergyType.MEDICATION, "Penicilina")
         addLocalAllergy(viewModel, AllergyType.FOOD, "Mariscos")
@@ -376,7 +394,7 @@ class RegisterPatientViewModelTest {
     fun `retryAllergies resends only the failed entries, then navigates`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
         repository.failingDescriptions += "Mariscos"
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
         addLocalAllergy(viewModel, AllergyType.MEDICATION, "Penicilina")
         addLocalAllergy(viewModel, AllergyType.FOOD, "Mariscos")
@@ -396,7 +414,7 @@ class RegisterPatientViewModelTest {
     fun `goToRecord leaves for the created patient without resending anything`() = runTest(dispatcher) {
         val repository = FakePatientRepository()
         repository.failingDescriptions += "Mariscos"
-        val viewModel = RegisterPatientViewModel(repository)
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
         fillRequiredFields(viewModel)
         addLocalAllergy(viewModel, AllergyType.FOOD, "Mariscos")
         viewModel.register()
@@ -406,5 +424,99 @@ class RegisterPatientViewModelTest {
 
         assertEquals("new-patient-id", viewModel.uiState.value.registeredPatientId)
         assertTrue(repository.addAllergyCalls.isEmpty())
+    }
+
+    @Test
+    fun `register reports every invalid field at once, in screen order`() = runTest(dispatcher) {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
+        viewModel.onNationalIdChange("1234")
+        viewModel.onDateOfBirthChange("1990-05-12")
+        viewModel.onPhoneChange("no tiene")
+
+        viewModel.register()
+
+        val errors = viewModel.uiState.value.fieldErrors
+        assertEquals(
+            listOf(
+                RegisterField.MEDICAL_RECORD_NUMBER to REQUIRED_TEXT,
+                RegisterField.FIRST_NAME to REQUIRED_TEXT,
+                RegisterField.LAST_NAME to REQUIRED_TEXT,
+                RegisterField.DOCUMENT_NUMBER to INVALID_DNI,
+                RegisterField.BIRTH_DATE to INVALID_DATE_FORMAT,
+                RegisterField.PHONE to INVALID_PHONE,
+                RegisterField.SEX to REQUIRED_CHOICE,
+            ),
+            errors.messages.toList(),
+        )
+        assertEquals(RegisterField.MEDICAL_RECORD_NUMBER, errors.firstInvalid)
+    }
+
+    @Test
+    fun `editing a field clears only its own error`() = runTest(dispatcher) {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
+        fillRequiredFields(viewModel)
+        viewModel.onPhoneChange("")
+        viewModel.onNationalIdChange("")
+        viewModel.register()
+
+        viewModel.onPhoneChange("9")
+
+        assertEquals(setOf(RegisterField.DOCUMENT_NUMBER), viewModel.uiState.value.fieldErrors.messages.keys)
+    }
+
+    @Test
+    fun `a future birth date is refused before any call`() = runTest(dispatcher) {
+        val repository = FakePatientRepository()
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
+        fillRequiredFields(viewModel)
+        viewModel.onDateOfBirthChange("01/01/2027")
+
+        viewModel.register()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(FUTURE_BIRTH_DATE, viewModel.uiState.value.fieldErrors[RegisterField.BIRTH_DATE])
+        assertEquals(0, repository.addPatientCalls)
+    }
+
+    private fun registerRefusedWith(failure: ApiError, documentNumber: String, recordNumber: String): RegisterPatientUiState {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository().apply { addPatientFailure = failure }, FixedClock)
+        fillRequiredFields(viewModel)
+        viewModel.onNationalIdChange(documentNumber)
+        viewModel.onMedicalRecordNumberChange(recordNumber)
+        viewModel.register()
+        dispatcher.scheduler.advanceUntilIdle()
+        return viewModel.uiState.value
+    }
+
+    @Test
+    fun `a duplicate marks the DNI or the record number and offers the existing patient`() = runTest(dispatcher) {
+        val conflict = ApiError.Conflict(existingPatient.id)
+
+        val byDni = registerRefusedWith(conflict, existingPatient.documentNumber, "HC-NEW")
+        assertEquals(mapOf(RegisterField.DOCUMENT_NUMBER to DUPLICATE_DNI), byDni.fieldErrors.messages)
+        assertEquals(existingPatient, byDni.duplicateWarning)
+        assertNull(byDni.error)
+
+        val byRecord = registerRefusedWith(conflict, "11223344", existingPatient.medicalRecordNumber)
+        assertEquals(mapOf(RegisterField.MEDICAL_RECORD_NUMBER to DUPLICATE_RECORD_NUMBER), byRecord.fieldErrors.messages)
+    }
+
+    @Test
+    fun `a duplicate that can't be looked up still gets a general message`() = runTest(dispatcher) {
+        val state = registerRefusedWith(ApiError.Conflict(""), "11223344", "HC-NEW")
+
+        assertTrue(state.fieldErrors.isEmpty)
+        assertEquals("Ya existe un paciente con ese DNI o N° de historia clinica", state.error)
+        assertEquals(false, state.isSaving)
+    }
+
+    @Test
+    fun `fields the backend refuses are marked, with a general message only for unknown ones`() = runTest(dispatcher) {
+        val known = registerRefusedWith(ApiError.Validation(mapOf("phone" to "bad")), "11223344", "HC-NEW")
+        assertEquals(mapOf(RegisterField.PHONE to SERVER_REJECTED_VALUE), known.fieldErrors.messages)
+        assertNull(known.error)
+
+        val unknown = registerRefusedWith(ApiError.Validation(mapOf("address" to "bad")), "11223344", "HC-NEW")
+        assertEquals("No se pudo registrar el paciente", unknown.error)
     }
 }

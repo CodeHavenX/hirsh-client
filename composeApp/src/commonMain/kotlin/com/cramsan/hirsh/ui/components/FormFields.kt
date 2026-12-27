@@ -80,7 +80,8 @@ fun FieldLabel(text: String) {
 
 /**
  * Standard single-line form input. Always single-line, so Enter/Tab can't put a line break into
- * a value like a name or a DNI -- use [FormTextArea] for free text that may span lines.
+ * a value like a name or a DNI -- use [FormTextArea] for free text that may span lines. [error] marks
+ * the field as invalid and is shown under it.
  */
 @Composable
 fun FormTextField(
@@ -91,6 +92,7 @@ fun FormTextField(
     placeholder: String? = null,
     enabled: Boolean = true,
     readOnly: Boolean = false,
+    error: String? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -105,12 +107,17 @@ fun FormTextField(
         placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
         shape = fieldShape,
+        isError = error != null,
+        supportingText = errorText(error),
         singleLine = true,
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
     )
 }
+
+/** The slot is null, not empty, without an error: an empty one would still reserve a line. */
+private fun errorText(error: String?): (@Composable () -> Unit)? = error?.let { { Text(it, fontSize = 11.sp) } }
 
 /** Multi-line counterpart of [FormTextField], for free text. Grows past [minLines] as needed. */
 @Composable
@@ -123,6 +130,7 @@ fun FormTextArea(
     placeholder: String? = null,
     enabled: Boolean = true,
     readOnly: Boolean = false,
+    error: String? = null,
 ) {
     OutlinedTextField(
         value = value,
@@ -134,6 +142,8 @@ fun FormTextArea(
         placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
         shape = fieldShape,
+        isError = error != null,
+        supportingText = errorText(error),
         minLines = minLines,
     )
 }
@@ -154,6 +164,7 @@ fun SelectField(
     modifier: Modifier = Modifier,
     testTag: String? = null,
     enabled: Boolean = true,
+    error: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -169,6 +180,8 @@ fun SelectField(
             label = label,
             textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
             shape = fieldShape,
+            isError = error != null,
+            supportingText = errorText(error),
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && enabled) },
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = enabled).fillMaxWidth(),
         )

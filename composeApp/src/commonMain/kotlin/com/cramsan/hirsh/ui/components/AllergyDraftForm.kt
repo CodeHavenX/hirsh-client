@@ -21,6 +21,12 @@ import com.cramsan.hirsh.model.Allergy
 import com.cramsan.hirsh.model.AllergyType
 import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.toDisplayLabel
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.failedChecks
+import com.cramsan.hirsh.ui.forms.maxLength
+import com.cramsan.hirsh.ui.forms.requiredChoice
+import com.cramsan.hirsh.ui.forms.requiredText
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 
 /**
@@ -39,9 +45,23 @@ data class AllergyDraft(
      * it back to ungraded (a null field means "unchanged" server-side), so the form doesn't offer that.
      */
     val originalSeverity: Severity? = null,
+    val errors: FormErrors<AllergyField> = FormErrors(),
 ) {
     val isNew: Boolean get() = editingId == null
+
+    /** This draft marked with whatever stops it from being saved, or null when nothing does. */
+    fun refusedOrNull(): AllergyDraft? {
+        val failed = failedChecks(
+            AllergyField.TYPE to requiredChoice(allergyType),
+            AllergyField.DESCRIPTION to (requiredText(description) ?: maxLength(description, DESCRIPTION_MAX_LENGTH)),
+        )
+        return if (failed.isEmpty()) null else copy(errors = errors.refused(failed))
+    }
 }
+
+enum class AllergyField { TYPE, DESCRIPTION }
+
+private const val DESCRIPTION_MAX_LENGTH = 500
 
 /** Every callback the allergy list + [AllergyDraftForm] need, bundled so each screen's signature stays readable. */
 data class AllergyActions(
@@ -81,12 +101,16 @@ fun AllergyDraftForm(draft: AllergyDraft, isBusy: Boolean, actions: AllergyActio
                 selected = draft.allergyType?.toDisplayLabel().orEmpty(),
                 onSelect = { label -> allergyTypes.firstOrNull { it.toDisplayLabel() == label }?.let(actions.onTypeChange) },
                 testTag = "allergy_type_field",
+                error = draft.errors[AllergyField.TYPE],
+                modifier = Modifier.revealWhenInvalid(draft.errors, AllergyField.TYPE),
             )
             FormTextField(
                 value = draft.description,
                 onValueChange = actions.onDescriptionChange,
                 label = { RequiredFieldLabel("Agente (ej: Penicilina)") },
-                modifier = Modifier.fillMaxWidth().testTag("allergy_description_field"),
+                error = draft.errors[AllergyField.DESCRIPTION],
+                modifier = Modifier.fillMaxWidth().revealWhenInvalid(draft.errors, AllergyField.DESCRIPTION)
+                    .testTag("allergy_description_field"),
             )
         }
         val severityOptions = if (agentLocked && draft.originalSeverity != null) Severity.entries else severities
