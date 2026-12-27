@@ -46,6 +46,9 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk
@@ -64,6 +67,7 @@ fun DischargeScreen(
     hospId: String,
     onDischarged: () -> Unit,
     onCancel: () -> Unit,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: DischargeViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -75,9 +79,11 @@ fun DischargeScreen(
         if (uiState.discharged) onDischarged()
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onCancel)
+
     DischargeScreenContent(
         uiState = uiState,
-        onCancel = onCancel,
+        onCancel = { leaveGuard.leave(onCancel) },
         onTypeChange = viewModel::onTypeChange,
         onConditionChange = viewModel::onConditionChange,
         onDiagnosisQueryChange = viewModel::onDiagnosisQueryChange,

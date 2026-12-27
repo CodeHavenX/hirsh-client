@@ -23,7 +23,7 @@ private val previewServices = listOf(
 )
 
 @Composable
-private fun Content(uiState: ServicesUiState) {
+private fun Content(uiState: ServicesUiState, onBack: (() -> Unit)? = null) {
     HirshTheme {
         ServicesScreenContent(
             uiState = uiState,
@@ -33,6 +33,7 @@ private fun Content(uiState: ServicesUiState) {
             onEdit = {},
             onDeactivate = {},
             onReactivate = {},
+            onBack = onBack,
         )
     }
 }
@@ -51,6 +52,11 @@ private fun ServicesScreenPreview() = Content(
 @PreviewResponsive
 @Composable
 private fun ServicesEmptyPreview() = Content(ServicesUiState(isLoading = false))
+
+/** Opened from an admission that found no services. */
+@PreviewResponsive
+@Composable
+private fun ServicesFromAdmissionPreview() = Content(ServicesUiState(isLoading = false), onBack = {})
 
 @PreviewResponsive
 @Composable

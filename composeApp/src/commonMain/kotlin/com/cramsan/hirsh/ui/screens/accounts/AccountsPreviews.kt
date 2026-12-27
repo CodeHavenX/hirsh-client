@@ -51,7 +51,15 @@ private val previewAccounts = listOf(
 // AccountsViewModelTest instead.
 @PreviewResponsive
 @Composable
-private fun AccountsScreenPreview() {
+private fun AccountsScreenPreview() = Content()
+
+/** Opened from an admission that found no physicians. */
+@PreviewResponsive
+@Composable
+private fun AccountsFromAdmissionPreview() = Content(onBack = {})
+
+@Composable
+private fun Content(onBack: (() -> Unit)? = null) {
     HirshTheme {
         AccountsScreenContent(
             uiState = AccountsUiState(accounts = previewAccounts),
@@ -67,6 +75,7 @@ private fun AccountsScreenPreview() {
             onConfirmEdit = {},
             onConfirmReset = {},
             onConfirmDeactivate = {},
+            onBack = onBack,
         )
     }
 }

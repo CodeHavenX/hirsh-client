@@ -43,6 +43,7 @@ import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.ScreenTitle
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TableAction
@@ -53,9 +54,11 @@ import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissWarn
 import org.koin.compose.viewmodel.koinViewModel
 
+/** [onBack] is null when opened from the menu, with no page to go back to. */
 @Composable
 fun ServicesScreen(
     onOpenBeds: (serviceId: String) -> Unit,
+    onBack: (() -> Unit)? = null,
     viewModel: ServicesViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -64,6 +67,7 @@ fun ServicesScreen(
 
     ServicesScreenContent(
         uiState = uiState,
+        onBack = onBack,
         onRetry = viewModel::retry,
         onAdd = viewModel::openAddDialog,
         onOpenBeds = { onOpenBeds(it.id) },
@@ -89,12 +93,20 @@ internal fun ServicesScreenContent(
     onEdit: (ClinicalService) -> Unit,
     onDeactivate: (ClinicalService) -> Unit,
     onReactivate: (ClinicalService) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenTitle("Servicios y camas", modifier = Modifier.weight(1f))
+            onBack?.let {
+                SecondaryButton(
+                    text = "‹ Volver",
+                    onClick = it,
+                    modifier = Modifier.padding(end = 10.dp).testTag("services_back_button"),
+                )
+            }
             PrimaryButton(text = "+ Agregar servicio", onClick = onAdd, modifier = Modifier.testTag("services_add_button"))
         }
         AdminOnlyNote(modifier = Modifier.padding(vertical = 4.dp))

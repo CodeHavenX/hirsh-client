@@ -53,6 +53,11 @@ data class AdmisionUiState(
     /** Without these nobody can be admitted, whatever the user does on this form. */
     val hasNoServices: Boolean get() = isLoaded && services.isEmpty()
     val hasNoPhysicians: Boolean get() = isLoaded && physicians.isEmpty()
+
+    val hasUnsavedChanges: Boolean
+        get() = createdHospitalizationId == null &&
+            (service != null || bed != null || attendingPhysician != null || motivo.isNotBlank())
+
     private val isLoaded get() = !isLoading && patient != null
 }
 
@@ -86,10 +91,13 @@ class AdmisionViewModel(
         // Coming back from registering what was missing, this form must offer it.
         val wasMissingOptions = current.hasNoServices || current.hasNoPhysicians || current.registeredBeds == 0
         if (this.patientId == patientId && !wasMissingOptions) return
-        val motivo = if (this.patientId == patientId) current.motivo else ""
-        this.patientId = patientId
         bedsJob?.cancel()
-        _uiState.value = AdmisionUiState(isLoading = true, motivo = motivo)
+        _uiState.value = if (this.patientId == patientId) {
+            current.copy(isLoading = true, isLoadingBeds = false, error = null, fieldErrors = FormErrors())
+        } else {
+            AdmisionUiState(isLoading = true)
+        }
+        this.patientId = patientId
         viewModelScope.launch {
             try {
                 // coroutineScope, so a failed picker load surfaces in the catch below instead of
@@ -100,14 +108,16 @@ class AdmisionViewModel(
                     val patient = patientRepository.getPatient(patientId).first()
                     val hasActiveHospitalization = patient != null &&
                         episodeRepository.getHospitalizations(patientId).first().any { it.status == EpisodeStatus.ACTIVE }
+                    val loadedServices = services.await()
+                    val loadedPhysicians = physicians.await()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             patient = patient,
                             hasActiveHospitalization = hasActiveHospitalization,
-                            services = services.await(),
-                            physicians = physicians.await(),
-                        )
+                            services = loadedServices,
+                            physicians = loadedPhysicians,
+                        ).keepingValidChoices()
                     }
                 }
             } catch (e: CancellationException) {
@@ -115,7 +125,20 @@ class AdmisionViewModel(
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false, error = "No se pudo cargar el formulario de admision") }
             }
+            _uiState.value.service?.let { loadBeds(it) }
         }
+    }
+
+    /** The bed is checked by [loadBeds], once the service's beds are known. */
+    private fun AdmisionUiState.keepingValidChoices(): AdmisionUiState {
+        val keptService = services.find { it.id == service?.id }
+        return copy(
+            service = keptService,
+            bed = bed.takeIf { keptService != null },
+            beds = emptyList(),
+            registeredBeds = null,
+            attendingPhysician = physicians.find { it.id == attendingPhysician?.id },
+        )
     }
 
     /** Picking a service clears the bed: beds belong to one service, and the backend refuses a mismatch. */
@@ -195,7 +218,7 @@ class AdmisionViewModel(
                     // Someone else took the bed since the list was loaded: offer the current list instead.
                     error is ApiError.Conflict -> {
                         _uiState.update { it.copy(isSaving = false, error = BED_UNAVAILABLE_ERROR, bed = null) }
-                        loadBeds(service, keepError = true)
+                        loadBeds(service)
                     }
                     else -> _uiState.update { it.copy(isSaving = false, error = "No se pudo registrar la hospitalizacion") }
                 }
@@ -215,19 +238,25 @@ class AdmisionViewModel(
         )
     }
 
-    private fun loadBeds(service: ServiceRef, keepError: Boolean = false) {
+    /** Drops the chosen bed if it can no longer be chosen. */
+    private fun loadBeds(service: ServiceRef) {
         bedsJob?.cancel()
         _uiState.update { it.copy(isLoadingBeds = true) }
         bedsJob = viewModelScope.launch {
             try {
                 val beds = catalogRepository.beds(service.id)
-                _uiState.update { it.copy(beds = beds.available, registeredBeds = beds.total, isLoadingBeds = false) }
+                _uiState.update { state ->
+                    state.copy(
+                        beds = beds.available,
+                        bed = beds.available.find { it.id == state.bed?.id },
+                        registeredBeds = beds.total,
+                        isLoadingBeds = false,
+                    )
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(isLoadingBeds = false, error = if (keepError) it.error else "No se pudieron cargar las camas")
-                }
+                _uiState.update { it.copy(isLoadingBeds = false, error = it.error ?: "No se pudieron cargar las camas") }
             }
         }
     }
