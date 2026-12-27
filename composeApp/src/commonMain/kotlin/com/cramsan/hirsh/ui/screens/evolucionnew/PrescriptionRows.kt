@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +25,7 @@ import com.cramsan.hirsh.model.Drug
 import com.cramsan.hirsh.model.RouteOfAdministration
 import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.ui.components.FieldFontSize
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -132,14 +132,11 @@ private fun PrescriptionCard(
 
 @Composable
 private fun DrugSearchField(index: Int, query: String, search: DrugSearch?, callbacks: PrescriptionCallbacks) {
-    OutlinedTextField(
+    FormTextField(
         value = query,
         onValueChange = { callbacks.onQueryChange(index, it) },
         label = { Text("Medicamento *", fontSize = 12.sp) },
-        placeholder = { Text("Buscar en el formulario", fontSize = FieldFontSize) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-        shape = fieldShape,
-        singleLine = true,
+        placeholder = "Buscar en el formulario",
         modifier = Modifier.fillMaxWidth().testTag("evo_new_rx_drug_field_$index"),
     )
     val results = search?.takeIf { it.query == query.trim() }?.results
@@ -213,14 +210,11 @@ private fun RxTextField(
     testTag: String,
     onValueChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    FormTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label, fontSize = 12.sp) },
-        placeholder = { Text(placeholder, fontSize = FieldFontSize) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-        shape = fieldShape,
-        singleLine = true,
+        placeholder = placeholder,
         modifier = modifier.testTag(testTag),
     )
 }

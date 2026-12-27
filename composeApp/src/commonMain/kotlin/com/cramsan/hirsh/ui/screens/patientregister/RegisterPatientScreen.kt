@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +41,7 @@ import com.cramsan.hirsh.ui.components.AllergyDraftForm
 import com.cramsan.hirsh.ui.components.AllergyList
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
@@ -149,74 +149,60 @@ internal fun RegisterPatientScreenContent(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 FormSectionCaption("Datos personales")
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.medicalRecordNumber,
                     onValueChange = onMedicalRecordNumberChange,
                     label = { RequiredFieldLabel("N° Historia Clinica") },
-                    placeholder = { Text("Ej: HC-2026-004312", fontSize = FieldFontSize) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
+                    placeholder = "Ej: HC-2026-004312",
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth().testTag("register_mrn_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.firstName,
                     onValueChange = onFirstNameChange,
                     label = { RequiredFieldLabel("Nombres") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                         .testTag("register_first_name_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.lastName,
                     onValueChange = onLastNameChange,
                     label = { RequiredFieldLabel("Apellido paterno") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                         .testTag("register_last_name_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.secondLastName,
                     onValueChange = onSecondLastNameChange,
                     label = { Text("Apellido materno", fontSize = 12.sp, color = optionalLabelColor) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth().testTag("register_second_last_name_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.documentNumber,
                     onValueChange = onNationalIdChange,
                     label = { RequiredFieldLabel("DNI") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth()
                         .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                         .testTag("register_dni_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.birthDate,
                     onValueChange = onDateOfBirthChange,
                     label = { RequiredFieldLabel("Fecha de nacimiento") },
-                    placeholder = { Text("DD/MM/AAAA", fontSize = FieldFontSize) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
+                    placeholder = "DD/MM/AAAA",
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth().testTag("register_dob_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.phone,
                     onValueChange = onPhoneChange,
                     label = { RequiredFieldLabel("Telefono de contacto") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     enabled = editable,
                     modifier = Modifier.fillMaxWidth().testTag("register_phone_field"),
                 )

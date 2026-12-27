@@ -16,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +38,8 @@ import com.cramsan.hirsh.model.serviceName
 import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextArea
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.SelectField
@@ -192,23 +193,18 @@ private fun DischargeForm(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 FormSectionCaption("Seguimiento")
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.nextAppointmentDate,
                     onValueChange = onNextAppointmentDateChange,
                     label = { Text("Proxima cita", fontSize = 12.sp) },
-                    placeholder = { Text("dd/mm/aaaa", fontSize = FieldFontSize) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
-                    singleLine = true,
+                    placeholder = "dd/mm/aaaa",
                     modifier = Modifier.fillMaxWidth().testTag("discharge_next_appointment_field"),
                 )
-                OutlinedTextField(
+                FormTextArea(
                     value = uiState.followUpPlan,
                     onValueChange = onFollowUpPlanChange,
                     label = { Text("Plan de seguimiento", fontSize = 12.sp) },
-                    placeholder = { Text("Ej: Control ambulatorio en 15 dias", fontSize = FieldFontSize) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
+                    placeholder = "Ej: Control ambulatorio en 15 dias",
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("discharge_follow_up_field"),
                 )
@@ -300,14 +296,11 @@ private fun DiagnosisPicker(
         return
     }
     Column {
-        OutlinedTextField(
+        FormTextField(
             value = query,
             onValueChange = onQueryChange,
             label = { RequiredFieldLabel("Diagnostico de alta (CIE-10)") },
-            placeholder = { Text("Buscar por codigo o descripcion", fontSize = FieldFontSize) },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-            shape = fieldShape,
-            singleLine = true,
+            placeholder = "Buscar por codigo o descripcion",
             modifier = Modifier.fillMaxWidth().testTag("discharge_diagnosis_field"),
         )
         if (results.isNotEmpty()) {

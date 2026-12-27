@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.ui.components.BadgeTone
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.KeyValueRow
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.theme.HissAccent
@@ -182,36 +182,30 @@ private fun PasswordCard(
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             FormSectionCaption("Cambiar contrasena")
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.currentPassword,
                 onValueChange = onCurrentPasswordChange,
                 label = { RequiredFieldLabel("Contrasena actual") },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                shape = fieldShape,
                 modifier = Modifier.fillMaxWidth().testTag("profile_current_password_field"),
             )
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.newPassword,
                 onValueChange = onNewPasswordChange,
                 label = { RequiredFieldLabel("Nueva contrasena") },
-                placeholder = { Text("minimo 8 caracteres", fontSize = FieldFontSize) },
+                placeholder = "minimo 8 caracteres",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                shape = fieldShape,
                 modifier = Modifier.fillMaxWidth().testTag("profile_new_password_field"),
             )
-            OutlinedTextField(
+            FormTextField(
                 value = uiState.confirmPassword,
                 onValueChange = onConfirmPasswordChange,
                 label = { RequiredFieldLabel("Confirmar nueva contrasena") },
-                placeholder = { Text("repetir nueva contrasena", fontSize = FieldFontSize) },
+                placeholder = "repetir nueva contrasena",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                shape = fieldShape,
                 modifier = Modifier.fillMaxWidth().testTag("profile_confirm_password_field"),
             )
             uiState.error?.let { error ->

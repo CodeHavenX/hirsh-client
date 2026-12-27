@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -83,13 +82,10 @@ fun AllergyDraftForm(draft: AllergyDraft, isBusy: Boolean, actions: AllergyActio
                 onSelect = { label -> allergyTypes.firstOrNull { it.toDisplayLabel() == label }?.let(actions.onTypeChange) },
                 testTag = "allergy_type_field",
             )
-            OutlinedTextField(
+            FormTextField(
                 value = draft.description,
                 onValueChange = actions.onDescriptionChange,
                 label = { RequiredFieldLabel("Agente (ej: Penicilina)") },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                shape = fieldShape,
-                singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("allergy_description_field"),
             )
         }
@@ -101,12 +97,10 @@ fun AllergyDraftForm(draft: AllergyDraft, isBusy: Boolean, actions: AllergyActio
             onSelect = { label -> actions.onSeverityChange(severityOptions.first { it.toDisplayLabel() == label }) },
             testTag = "allergy_severity_field",
         )
-        OutlinedTextField(
+        FormTextArea(
             value = draft.observations,
             onValueChange = actions.onObservationsChange,
             label = { Text("Observaciones", fontSize = 12.sp, color = HissInk2) },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-            shape = fieldShape,
             minLines = 2,
             modifier = Modifier.fillMaxWidth().testTag("allergy_observations_field"),
         )

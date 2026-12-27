@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,6 +29,7 @@ import com.cramsan.hirsh.model.ServiceRef
 import com.cramsan.hirsh.model.UserRef
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
@@ -139,18 +139,11 @@ private fun AdmisionForm(
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 FormSectionCaption("Motivo de ingreso")
-                OutlinedTextField(
+                FormTextArea(
                     value = uiState.motivo,
                     onValueChange = onMotivoChange,
                     label = { RequiredFieldLabel("Motivo") },
-                    placeholder = {
-                        Text(
-                            "Ej: Sintomas respiratorios, heteroagresividad, control de hipertension...",
-                            fontSize = FieldFontSize,
-                        )
-                    },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
+                    placeholder = "Ej: Sintomas respiratorios, heteroagresividad, control de hipertension...",
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("admision_motivo_field"),
                 )

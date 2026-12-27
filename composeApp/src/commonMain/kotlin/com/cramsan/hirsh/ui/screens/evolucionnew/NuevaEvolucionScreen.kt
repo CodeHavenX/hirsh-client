@@ -18,7 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +49,8 @@ import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextArea
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.SelectField
@@ -520,12 +521,10 @@ private fun SoapField(
     minLines: Int,
     testTag: String,
 ) {
-    OutlinedTextField(
+    FormTextArea(
         value = value,
         onValueChange = onValueChange,
         label = { if (required) RequiredFieldLabel(label) else FieldLabel(label) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-        shape = fieldShape,
         minLines = minLines,
         modifier = Modifier.fillMaxWidth().testTag(testTag),
     )
@@ -566,13 +565,10 @@ private fun VitalsGrid(
 
 @Composable
 private fun VitalField(label: String, value: String, onValueChange: (String) -> Unit, modifier: Modifier) {
-    OutlinedTextField(
+    FormTextField(
         value = value,
         onValueChange = onValueChange,
         label = { FieldLabel(label) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-        shape = fieldShape,
-        singleLine = true,
         modifier = modifier,
     )
 }
@@ -588,22 +584,16 @@ private fun DiagnosisRows(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEachIndexed { index, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
+                FormTextField(
                     value = row.codigoCie10,
                     onValueChange = { onCodigoChange(index, it) },
-                    placeholder = { Text("CIE-10", fontSize = FieldFontSize) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
-                    singleLine = true,
+                    placeholder = "CIE-10",
                     modifier = Modifier.width(96.dp).testTag("evo_new_dx_codigo_$index"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = row.descripcion,
                     onValueChange = { onDescripcionChange(index, it) },
-                    placeholder = { Text("Descripcion del diagnostico", fontSize = FieldFontSize) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
-                    singleLine = true,
+                    placeholder = "Descripcion del diagnostico",
                     modifier = Modifier.weight(1f).testTag("evo_new_dx_descripcion_$index"),
                 )
                 RemoveRowButton(onClick = { onRemoveRow(index) }, testTag = "evo_new_dx_remove_$index")
@@ -640,12 +630,10 @@ private fun ExamenesPanel(
             onRemoveRow = onRemoveExamRow,
             onAddRow = onAddExamRow,
         )
-        OutlinedTextField(
+        FormTextArea(
             value = uiState.examenesObs,
             onValueChange = onExamenesObsChange,
             label = { FieldLabel("Observaciones / informe") },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-            shape = fieldShape,
             minLines = 8,
             modifier = Modifier.fillMaxWidth().testTag("evo_new_examenes_obs_field"),
         )
@@ -727,13 +715,10 @@ private fun ExamRows(
 
 @Composable
 private fun ExamTextField(value: String, placeholder: String, modifier: Modifier, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
+    FormTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, fontSize = FieldFontSize) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-        shape = fieldShape,
-        singleLine = true,
+        placeholder = placeholder,
         modifier = modifier,
     )
 }

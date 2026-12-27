@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,8 +48,9 @@ import com.cramsan.hirsh.model.statusLabel
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
-import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextArea
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
@@ -352,23 +352,18 @@ private fun SectionForm(
                 testTag = "hc_field_${spec.key}",
                 enabled = enabled,
             )
-            HcFieldType.TEXTAREA -> OutlinedTextField(
+            HcFieldType.TEXTAREA -> FormTextArea(
                 value = value,
                 onValueChange = { onFieldChange(spec.key, it) },
                 label = { FieldLabel(spec.label) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                shape = fieldShape,
                 minLines = spec.rows,
                 readOnly = !enabled,
                 modifier = Modifier.fillMaxWidth().testTag("hc_field_${spec.key}"),
             )
-            HcFieldType.TEXT -> OutlinedTextField(
+            HcFieldType.TEXT -> FormTextField(
                 value = value,
                 onValueChange = { onFieldChange(spec.key, it) },
                 label = { FieldLabel(spec.label) },
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                shape = fieldShape,
-                singleLine = true,
                 readOnly = !enabled,
                 modifier = Modifier.fillMaxWidth().testTag("hc_field_${spec.key}"),
             )
@@ -394,13 +389,10 @@ private fun MotivoIngresoForm(
             FieldLabel("Motivos de ingreso (marcar los que correspondan)")
             FlowOfMotivoOptions(draft = draft, enabled = enabled, onOptionChange = onOptionChange)
         }
-        OutlinedTextField(
+        FormTextField(
             value = draft.otrosDetalle,
             onValueChange = { onOtrosDetalleChange(draft, it) },
             label = { FieldLabel("Detalle si \"Otros\"") },
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-            shape = fieldShape,
-            singleLine = true,
             readOnly = !enabled,
             modifier = Modifier.fillMaxWidth().testTag("hc_motivo_otros_detalle_field"),
         )

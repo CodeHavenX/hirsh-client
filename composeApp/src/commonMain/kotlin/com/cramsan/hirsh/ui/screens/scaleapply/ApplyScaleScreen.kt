@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,8 +40,8 @@ import com.cramsan.hirsh.model.ScaleSummary
 import com.cramsan.hirsh.model.totalLabel
 import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
-import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
 import com.cramsan.hirsh.ui.components.fieldShape
@@ -160,12 +159,10 @@ internal fun ApplyScaleScreenContent(
                                     onAnswer = { value -> onAnswer(question.id, value) },
                                 )
                             }
-                            OutlinedTextField(
+                            FormTextArea(
                                 value = uiState.observations,
                                 onValueChange = onObservationsChange,
                                 label = { Text("Observaciones clinicas", fontSize = 12.sp, color = HissInk2) },
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                                shape = fieldShape,
                                 minLines = 2,
                                 modifier = Modifier.fillMaxWidth().testTag("scale_observations_field"),
                             )

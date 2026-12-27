@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +28,7 @@ import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.ui.components.AllergyActions
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.ReadOnlyField
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
@@ -147,28 +147,22 @@ private fun EditPatientForm(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 FormSectionCaption("Datos personales")
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.firstName,
                     onValueChange = onFirstNameChange,
                     label = { RequiredFieldLabel("Nombres") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth().testTag("edit_first_name_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.lastName,
                     onValueChange = onLastNameChange,
                     label = { RequiredFieldLabel("Apellido paterno") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth().testTag("edit_last_name_field"),
                 )
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.secondLastName,
                     onValueChange = onSecondLastNameChange,
                     label = { Text("Apellido materno", fontSize = 12.sp, color = HissInk2) },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth().testTag("edit_second_last_name_field"),
                 )
                 // DNI/fecha de nacimiento/sexo are read-only: the real PATCH endpoint doesn't
@@ -177,12 +171,10 @@ private fun EditPatientForm(
                 ReadOnlyField("DNI", uiState.documentNumber)
                 ReadOnlyField("Fecha de nacimiento", uiState.birthDate)
                 ReadOnlyField("Sexo", uiState.sex?.toDisplayLabel().orEmpty())
-                OutlinedTextField(
+                FormTextField(
                     value = uiState.phone,
                     onValueChange = onPhoneChange,
                     label = { RequiredFieldLabel("Telefono de contacto") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth().testTag("edit_phone_field"),
                 )
             }

@@ -12,7 +12,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -142,12 +141,10 @@ fun SuspendTreatmentDialog(
         title = { Text("Suspender · ${suspension.treatment.drugName}", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+                FormTextArea(
                     value = suspension.reason,
                     onValueChange = onReasonChange,
                     label = { RequiredFieldLabel("Motivo de la suspension") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth().testTag("treatment_suspend_reason_field"),
                 )

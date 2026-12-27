@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +64,64 @@ fun RequiredFieldLabel(text: String) {
             withStyle(SpanStyle(color = HissAccent)) { append(" *") }
         },
         fontSize = 12.sp,
+    )
+}
+
+/**
+ * Standard single-line form input. Always single-line, so Enter/Tab can't put a line break into
+ * a value like a name or a DNI -- use [FormTextArea] for free text that may span lines.
+ */
+@Composable
+fun FormTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        label = label,
+        placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
+        shape = fieldShape,
+        singleLine = true,
+        visualTransformation = visualTransformation,
+        keyboardOptions = keyboardOptions,
+    )
+}
+
+/** Multi-line counterpart of [FormTextField], for free text. Grows past [minLines] as needed. */
+@Composable
+fun FormTextArea(
+    value: String,
+    onValueChange: (String) -> Unit,
+    minLines: Int,
+    modifier: Modifier = Modifier,
+    label: @Composable (() -> Unit)? = null,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        label = label,
+        placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
+        shape = fieldShape,
+        minLines = minLines,
     )
 }
 

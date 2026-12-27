@@ -17,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,11 +42,10 @@ import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
-import com.cramsan.hirsh.ui.components.FieldFontSize
+import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
-import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
@@ -297,14 +295,11 @@ private fun AddAccountDialog(
                     testTag = "account_add_role_field",
                 )
                 ProfileFields(form.profile, { onFormChange(form.copy(profile = it)) }, tagPrefix = "account_add")
-                OutlinedTextField(
+                FormTextField(
                     value = dialog.tempPassword,
                     onValueChange = {},
                     label = { RequiredFieldLabel("Contraseña temporal") },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                    shape = fieldShape,
                     readOnly = true,
-                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
@@ -402,13 +397,10 @@ private fun DialogField(
     required: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
-    OutlinedTextField(
+    FormTextField(
         value = value,
         onValueChange = onValueChange,
         label = { if (required) RequiredFieldLabel(label) else Text(label) },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-        shape = fieldShape,
-        singleLine = true,
         modifier = modifier.testTag(testTag),
     )
 }
@@ -432,14 +424,11 @@ private fun ResetPasswordDialog(
                         color = HissInk2,
                     )
                 } else {
-                    OutlinedTextField(
+                    FormTextField(
                         value = password,
                         onValueChange = {},
                         label = { Text("Nueva contraseña temporal") },
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
-                        shape = fieldShape,
                         readOnly = true,
-                        singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("account_reset_password_field"),
                     )
                     Text(
