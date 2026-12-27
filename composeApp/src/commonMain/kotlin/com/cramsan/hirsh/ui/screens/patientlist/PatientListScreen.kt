@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,11 +35,14 @@ import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
+import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.search
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
+import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
 private val CellFontSize = 13.sp
@@ -94,7 +99,7 @@ internal fun PatientListScreenContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
-                leadingIcon = { Text("⌕", color = HissInk2) },
+                leadingIcon = { Icon(painterResource(Res.drawable.search), contentDescription = null, tint = HissInk2, modifier = Modifier.size(18.dp)) },
                 shape = RoundedCornerShape(HissRadiusDefault),
                 singleLine = true,
                 modifier = Modifier.width(320.dp).padding(start = 24.dp).testTag("patient_search_field"),

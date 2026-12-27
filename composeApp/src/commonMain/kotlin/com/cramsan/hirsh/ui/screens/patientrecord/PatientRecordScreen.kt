@@ -56,12 +56,12 @@ import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.util.formatDate
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 @Composable
 fun PatientRecordScreen(
@@ -249,7 +249,7 @@ private fun ProfileCard(
                     modifier = Modifier.fillMaxWidth().dashedTopBorder(HissFaint).padding(top = 8.dp),
                 ) {
                     Text(
-                        "Ver registro de accesos →",
+                        "Ver registro de accesos ›",
                         fontFamily = FontFamily.Monospace,
                         fontSize = 10.sp,
                         color = HissAccent,
@@ -289,7 +289,7 @@ private fun HospitalizationsSection(
                 hospitalizations.forEachIndexed { index, hospitalization ->
                     VisitCard(
                         title = hospitalization.serviceName,
-                        meta = "${formatDate(hospitalization.startDate)} → " +
+                        meta = "${formatDate(hospitalization.startDate)} – " +
                             "${hospitalization.endDate?.let { formatDate(it) } ?: "En curso"} · ${hospitalization.physicianName}",
                         summary = hospitalization.admissionReason ?: "—",
                         active = index == 0,

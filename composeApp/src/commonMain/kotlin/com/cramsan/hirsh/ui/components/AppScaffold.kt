@@ -44,6 +44,9 @@ import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusNavIcon
+import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.menu
+import org.jetbrains.compose.resources.painterResource
 
 /** Width of the fixed sidebar rail, and of the slide-over panel when narrow-width collapses it. */
 private val SidebarWidth = 240.dp
@@ -147,7 +150,7 @@ private fun NavToggleBar(onToggle: () -> Unit) {
                 .testTag("nav_toggle_button"),
             contentAlignment = Alignment.Center,
         ) {
-            Text("☰", color = HissInk2, style = MaterialTheme.typography.bodyMedium)
+            Icon(painterResource(Res.drawable.menu), contentDescription = "Menu", tint = HissInk2, modifier = Modifier.size(18.dp))
         }
     }
 }

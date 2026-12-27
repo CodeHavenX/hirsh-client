@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +23,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
+import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.close
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * Top bar used by the 3 focused, no-sidebar "encounter" routes HISS-106
@@ -56,7 +60,7 @@ fun EncounterTopBar(
                     .testTag("encounter_close_button"),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("✕", color = HissInk2, style = MaterialTheme.typography.bodyMedium)
+                Icon(painterResource(Res.drawable.close), contentDescription = "Cerrar", tint = HissInk2, modifier = Modifier.size(16.dp))
             }
             Column {
                 Text(title, style = MaterialTheme.typography.titleSmall)

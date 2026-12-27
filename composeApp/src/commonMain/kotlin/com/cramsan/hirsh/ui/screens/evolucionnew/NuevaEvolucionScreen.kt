@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -62,6 +64,9 @@ import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissWarn
+import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.close
+import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -693,7 +698,7 @@ internal fun RemoveRowButton(onClick: () -> Unit, modifier: Modifier = Modifier,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
         modifier = modifier.testTag(testTag),
     ) {
-        Text("✕", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        Icon(painterResource(Res.drawable.close), contentDescription = "Quitar", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(14.dp))
     }
 }
 

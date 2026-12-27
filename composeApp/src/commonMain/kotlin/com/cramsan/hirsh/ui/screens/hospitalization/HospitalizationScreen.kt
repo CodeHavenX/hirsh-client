@@ -395,7 +395,7 @@ private fun ScaleSeries(scales: List<AppliedScale>, modifier: Modifier = Modifie
             ) {
                 Text(code, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = HissAccent, fontWeight = FontWeight.Medium)
                 results.sortedBy { it.appliedAt }.forEachIndexed { index, result ->
-                    if (index > 0) Text("→", fontSize = 12.sp, color = HissInk2)
+                    if (index > 0) Text("›", fontSize = 12.sp, color = HissInk2)
                     Text(
                         result.score.totalLabel(),
                         fontSize = 13.sp,

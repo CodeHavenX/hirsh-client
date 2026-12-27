@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -61,6 +63,10 @@ import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissSuccess
+import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.check
+import hirsh_client.composeapp.generated.resources.radio_button_unchecked
+import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -262,14 +268,14 @@ private fun HcNavItem(label: String, active: Boolean, complete: Boolean, onClick
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                if (complete) "✓" else "○",
-                fontSize = 11.sp,
+            Icon(
+                painterResource(if (complete) Res.drawable.check else Res.drawable.radio_button_unchecked),
+                contentDescription = null,
                 // .hc-nav-item.active .hc-nav-ico (3 classes) outranks .hc-nav-ico-done (1 class) in the
                 // mock's CSS cascade -- an active AND complete item shows the accent-colored icon, not
                 // the success-green one; success only wins when complete but not active.
-                color = if (!active && complete) HissSuccess else textColor,
-                modifier = Modifier.width(16.dp),
+                tint = if (!active && complete) HissSuccess else textColor,
+                modifier = Modifier.width(16.dp).height(12.dp),
             )
             Text(label, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, color = textColor)
         }
