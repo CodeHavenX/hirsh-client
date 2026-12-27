@@ -2,6 +2,7 @@ package com.cramsan.hirsh.ui.screens.accounts
 
 import app.cash.turbine.test
 import com.cramsan.hirsh.model.Account
+import com.cramsan.hirsh.model.AccountDocumentType
 import com.cramsan.hirsh.model.AccountProfile
 import com.cramsan.hirsh.model.AccountRole
 import com.cramsan.hirsh.model.AccountStatus
@@ -9,6 +10,9 @@ import com.cramsan.hirsh.model.NewAccount
 import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.AccountRepository
+import com.cramsan.hirsh.ui.forms.INVALID_DNI
+import com.cramsan.hirsh.ui.forms.INVALID_EMAIL
+import com.cramsan.hirsh.ui.forms.SERVER_REJECTED_VALUE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -187,21 +191,21 @@ class AccountsViewModelTest {
     fun `confirmAdd blocks when a required field or the role is missing`() = runTest(dispatcher) {
         val repository = FakeAccountRepository()
         val viewModel = viewModelWith(repository)
-        val incomplete = listOf(
-            filledForm.copy(firstName = " "),
-            filledForm.copy(lastName = ""),
-            filledForm.copy(username = ""),
-            filledForm.copy(documentNumber = ""),
-            filledForm.copy(role = null),
+        val incomplete = mapOf(
+            AccountField.FIRST_NAME to filledForm.copy(firstName = " "),
+            AccountField.LAST_NAME to filledForm.copy(lastName = ""),
+            AccountField.USERNAME to filledForm.copy(username = ""),
+            AccountField.DOCUMENT_NUMBER to filledForm.copy(documentNumber = ""),
+            AccountField.ROLE to filledForm.copy(role = null),
         )
 
-        for (form in incomplete) {
+        for ((field, form) in incomplete) {
             viewModel.openAddDialog()
             viewModel.onAddFormChange(form)
             viewModel.confirmAdd()
             dispatcher.scheduler.advanceUntilIdle()
 
-            assertEquals("Completa los campos requeridos", assertIs<AccountDialog.Add>(dialogOf(viewModel)).error)
+            assertEquals(setOf(field), assertIs<AccountDialog.Add>(dialogOf(viewModel)).fieldErrors.messages.keys)
         }
         assertNull(repository.lastNewAccount)
     }
@@ -374,5 +378,52 @@ class AccountsViewModelTest {
         viewModel.openAddDialog()
 
         assertEquals(AddAccountForm(), assertIs<AccountDialog.Add>(dialogOf(viewModel)).form)
+    }
+
+    @Test
+    fun `the document number is checked against the kind of document`() = runTest(dispatcher) {
+        val viewModel = viewModelWith(FakeAccountRepository())
+        viewModel.openAddDialog()
+        viewModel.onAddFormChange(filledForm.copy(documentNumber = "AB12345"))
+        viewModel.confirmAdd()
+        val refused = assertIs<AccountDialog.Add>(dialogOf(viewModel))
+        assertEquals(mapOf(AccountField.DOCUMENT_NUMBER to INVALID_DNI), refused.fieldErrors.messages)
+
+        viewModel.onAddFormChange(refused.form.copy(documentType = AccountDocumentType.PASSPORT))
+        assertTrue(assertIs<AccountDialog.Add>(dialogOf(viewModel)).fieldErrors.isEmpty)
+        viewModel.confirmAdd()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(AccountDialog.None, dialogOf(viewModel))
+    }
+
+    @Test
+    fun `confirmAdd marks the fields the backend refuses`() = runTest(dispatcher) {
+        val viewModel = viewModelWith(FakeAccountRepository(failWith = ApiError.Validation(mapOf("email" to "bad"))))
+        viewModel.openAddDialog()
+        viewModel.onAddFormChange(filledForm)
+        viewModel.confirmAdd()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val dialog = assertIs<AccountDialog.Add>(dialogOf(viewModel))
+        assertEquals(mapOf(AccountField.EMAIL to SERVER_REJECTED_VALUE), dialog.fieldErrors.messages)
+        assertNull(dialog.error)
+    }
+
+    @Test
+    fun `confirmEdit checks only what changed`() = runTest(dispatcher) {
+        val account = sampleAccount().copy(profile = AccountProfile(phone = "anexo", email = "a@b.pe"))
+        val viewModel = viewModelWith(FakeAccountRepository(listOf(account)))
+        viewModel.openEditDialog(account)
+        viewModel.onEditProfileChange(account.profile.copy(email = "ana"))
+        viewModel.confirmEdit()
+        assertEquals(
+            mapOf(AccountField.EMAIL to INVALID_EMAIL),
+            assertIs<AccountDialog.Edit>(dialogOf(viewModel)).fieldErrors.messages,
+        )
+
+        viewModel.onEditProfileChange(account.profile.copy(email = "ana@b.pe"))
+        viewModel.confirmEdit()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(AccountDialog.None, dialogOf(viewModel))
     }
 }

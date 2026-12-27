@@ -47,6 +47,9 @@ import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusTag
@@ -240,13 +243,15 @@ private fun AddAccountDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
-                DialogField(form.firstName, { onFormChange(form.copy(firstName = it)) }, "Nombres", "account_add_first_name_field", required = true)
+                DialogField(form.firstName, { onFormChange(form.copy(firstName = it)) }, "Nombres", "account_add_first_name_field", dialog.fieldErrors, AccountField.FIRST_NAME, required = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DialogField(
                         form.lastName,
                         { onFormChange(form.copy(lastName = it)) },
                         "Apellido paterno",
                         "account_add_last_name_field",
+                        dialog.fieldErrors,
+                        AccountField.LAST_NAME,
                         required = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -255,10 +260,12 @@ private fun AddAccountDialog(
                         { onFormChange(form.copy(secondLastName = it)) },
                         "Apellido materno",
                         "account_add_second_last_name_field",
+                        dialog.fieldErrors,
+                        AccountField.SECOND_LAST_NAME,
                         modifier = Modifier.weight(1f),
                     )
                 }
-                DialogField(form.username, { onFormChange(form.copy(username = it)) }, "Usuario", "account_add_username_field", required = true)
+                DialogField(form.username, { onFormChange(form.copy(username = it)) }, "Usuario", "account_add_username_field", dialog.fieldErrors, AccountField.USERNAME, required = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SelectField(
                         label = { Text("Tipo de documento") },
@@ -276,6 +283,8 @@ private fun AddAccountDialog(
                         { onFormChange(form.copy(documentNumber = it)) },
                         "Numero de documento",
                         "account_add_document_number_field",
+                        dialog.fieldErrors,
+                        AccountField.DOCUMENT_NUMBER,
                         required = true,
                         modifier = Modifier.weight(1f),
                     )
@@ -286,8 +295,10 @@ private fun AddAccountDialog(
                     selected = form.role?.name.orEmpty(),
                     onSelect = { name -> roles.firstOrNull { it.name == name }?.let { onFormChange(form.copy(role = it)) } },
                     testTag = "account_add_role_field",
+                    error = dialog.fieldErrors[AccountField.ROLE],
+                    modifier = Modifier.revealWhenInvalid(dialog.fieldErrors, AccountField.ROLE),
                 )
-                ProfileFields(form.profile, { onFormChange(form.copy(profile = it)) }, tagPrefix = "account_add")
+                ProfileFields(form.profile, { onFormChange(form.copy(profile = it)) }, dialog.fieldErrors, tagPrefix = "account_add")
                 FormTextField(
                     value = dialog.tempPassword,
                     onValueChange = {},
@@ -301,9 +312,7 @@ private fun AddAccountDialog(
                     fontSize = 10.sp,
                     color = HissInk2,
                 )
-                if (dialog.error != null) {
-                    Text(dialog.error, fontSize = 12.sp, color = HissWarn)
-                }
+                FormErrorSummary(dialog.fieldErrors, dialog.error)
             }
         },
         confirmButton = {
@@ -330,17 +339,18 @@ private fun EditAccountDialog(
         onDismissRequest = onCloseDialog,
         title = { Text("Editar cuenta · ${dialog.account.name}", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 Text(
                     "Usuario: ${dialog.account.username}. El nombre y el usuario no se pueden cambiar.",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     color = HissInk2,
                 )
-                ProfileFields(dialog.profile, onProfileChange, tagPrefix = "account_edit")
-                if (dialog.error != null) {
-                    Text(dialog.error, fontSize = 12.sp, color = HissWarn)
-                }
+                ProfileFields(dialog.profile, onProfileChange, dialog.fieldErrors, tagPrefix = "account_edit")
+                FormErrorSummary(dialog.fieldErrors, dialog.error)
             }
         },
         confirmButton = {
@@ -358,10 +368,31 @@ private fun EditAccountDialog(
 
 /** The optional contact and registry fields both dialogs share; see [AccountProfile]. */
 @Composable
-private fun ProfileFields(profile: AccountProfile, onChange: (AccountProfile) -> Unit, tagPrefix: String) {
+private fun ProfileFields(
+    profile: AccountProfile,
+    onChange: (AccountProfile) -> Unit,
+    errors: FormErrors<AccountField>,
+    tagPrefix: String,
+) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        DialogField(profile.email, { onChange(profile.copy(email = it)) }, "Correo", "${tagPrefix}_email_field", modifier = Modifier.weight(1f))
-        DialogField(profile.phone, { onChange(profile.copy(phone = it)) }, "Telefono", "${tagPrefix}_phone_field", modifier = Modifier.weight(1f))
+        DialogField(
+            profile.email,
+            { onChange(profile.copy(email = it)) },
+            "Correo",
+            "${tagPrefix}_email_field",
+            errors,
+            AccountField.EMAIL,
+            modifier = Modifier.weight(1f),
+        )
+        DialogField(
+            profile.phone,
+            { onChange(profile.copy(phone = it)) },
+            "Telefono",
+            "${tagPrefix}_phone_field",
+            errors,
+            AccountField.PHONE,
+            modifier = Modifier.weight(1f),
+        )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         DialogField(
@@ -369,6 +400,8 @@ private fun ProfileFields(profile: AccountProfile, onChange: (AccountProfile) ->
             { onChange(profile.copy(medicalLicense = it)) },
             "CMP",
             "${tagPrefix}_cmp_field",
+            errors,
+            AccountField.MEDICAL_LICENSE,
             modifier = Modifier.weight(1f),
         )
         DialogField(
@@ -376,6 +409,8 @@ private fun ProfileFields(profile: AccountProfile, onChange: (AccountProfile) ->
             { onChange(profile.copy(specialistRegistry = it)) },
             "RNE",
             "${tagPrefix}_rne_field",
+            errors,
+            AccountField.SPECIALIST_REGISTRY,
             modifier = Modifier.weight(1f),
         )
     }
@@ -387,6 +422,8 @@ private fun DialogField(
     onValueChange: (String) -> Unit,
     label: String,
     testTag: String,
+    errors: FormErrors<AccountField>,
+    field: AccountField,
     required: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth(),
 ) {
@@ -394,7 +431,8 @@ private fun DialogField(
         value = value,
         onValueChange = onValueChange,
         label = { if (required) RequiredFieldLabel(label) else Text(label) },
-        modifier = modifier.testTag(testTag),
+        error = errors[field],
+        modifier = modifier.revealWhenInvalid(errors, field).testTag(testTag),
     )
 }
 
