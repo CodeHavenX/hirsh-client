@@ -10,6 +10,9 @@ import com.cramsan.hirsh.model.Icd10Code
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.repository.PlaceholderCatalog
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.INVALID_DATE_FORMAT
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
 import kotlin.time.Instant
@@ -110,6 +113,25 @@ private fun DischargeScreenUnsignedNotesPreview() {
     Preview(
         loadedState.copy(
             unsignedNotes = listOf("Historia clinica", "Evolucion del 18/06/2026 · 22:30"),
+        ),
+    )
+}
+
+/** A refused submit: each invalid field says how to fix it. */
+@PreviewResponsive
+@Composable
+private fun DischargeScreenInvalidPreview() {
+    Preview(
+        loadedState.copy(
+            nextAppointmentDate = "17/07/26",
+            fieldErrors = FormErrors(
+                mapOf(
+                    DischargeField.TYPE to REQUIRED_CHOICE,
+                    DischargeField.CONDITION to REQUIRED_CHOICE,
+                    DischargeField.DIAGNOSIS to DIAGNOSIS_REQUIRED_ERROR,
+                    DischargeField.NEXT_APPOINTMENT to INVALID_DATE_FORMAT,
+                ),
+            ),
         ),
     )
 }

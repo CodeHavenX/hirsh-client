@@ -9,6 +9,8 @@ import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.ServiceRef
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.model.UserRef
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
 
@@ -68,3 +70,10 @@ private fun AdmisionScreenPreview() = AdmisionPreview(previewForm)
 @PreviewResponsive
 @Composable
 private fun AdmisionActiveStayPreview() = AdmisionPreview(previewForm.copy(hasActiveHospitalization = true))
+
+/** A refused submit: each invalid field says how to fix it. */
+@PreviewResponsive
+@Composable
+private fun AdmisionInvalidPreview() = AdmisionPreview(
+    previewForm.copy(fieldErrors = FormErrors(mapOf(AdmisionField.BED to REQUIRED_CHOICE, AdmisionField.PHYSICIAN to REQUIRED_CHOICE))),
+)

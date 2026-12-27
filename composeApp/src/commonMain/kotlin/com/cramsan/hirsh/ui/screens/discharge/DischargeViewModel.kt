@@ -18,6 +18,10 @@ import com.cramsan.hirsh.repository.Icd10Repository
 import com.cramsan.hirsh.repository.PatientRepository
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.toLoadError
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.date
+import com.cramsan.hirsh.ui.forms.failedChecks
+import com.cramsan.hirsh.ui.forms.requiredChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +32,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 data class DischargeUiState(
     val isLoading: Boolean = true,
@@ -49,12 +52,18 @@ data class DischargeUiState(
     val nextAppointmentDate: String = "",
     val followUpPlan: String = "",
     val error: String? = null,
+    val fieldErrors: FormErrors<DischargeField> = FormErrors(),
     val isSaving: Boolean = false,
     val discharged: Boolean = false,
     val loadError: LoadError? = null,
     /** The stay's clinical notes still awaiting a signature; discharge is blocked until it's empty. */
     val unsignedNotes: List<String> = emptyList(),
 )
+
+/** The fields of the discharge form that can be invalid, in screen order. */
+enum class DischargeField { TYPE, CONDITION, DIAGNOSIS, NEXT_APPOINTMENT }
+
+internal const val DIAGNOSIS_REQUIRED_ERROR = "Busca el diagnostico y eligelo de la lista"
 
 /** One-letter searches match most of the catalog; the debounce avoids a request per keystroke. */
 internal const val MIN_QUERY_LENGTH = 2
@@ -151,18 +160,23 @@ class DischargeViewModel(
             evoluciones.filter { it.status == NoteStatus.DRAFT }.map { "Evolucion del ${it.fecha} · ${it.hora}" }
     }
 
-    fun onTypeChange(value: DischargeType) = _uiState.update { it.copy(type = value, error = null) }
-    fun onConditionChange(value: DischargeCondition) = _uiState.update { it.copy(condition = value, error = null) }
-    fun onNextAppointmentDateChange(value: String) = _uiState.update { it.copy(nextAppointmentDate = value, error = null) }
+    fun onTypeChange(value: DischargeType) = edit(DischargeField.TYPE) { it.copy(type = value) }
+    fun onConditionChange(value: DischargeCondition) = edit(DischargeField.CONDITION) { it.copy(condition = value) }
+    fun onNextAppointmentDateChange(value: String) = edit(DischargeField.NEXT_APPOINTMENT) { it.copy(nextAppointmentDate = value) }
     fun onFollowUpPlanChange(value: String) = _uiState.update { it.copy(followUpPlan = value, error = null) }
 
+    private fun edit(field: DischargeField, transform: (DischargeUiState) -> DischargeUiState) =
+        _uiState.update { transform(it).copy(error = null, fieldErrors = it.fieldErrors.without(field)) }
+
     fun onDiagnosisQueryChange(value: String) {
-        _uiState.update { it.copy(diagnosisQuery = value, error = null) }
+        edit(DischargeField.DIAGNOSIS) { it.copy(diagnosisQuery = value) }
         diagnosisQuery.value = value
     }
 
     fun onDiagnosisSelected(code: Icd10Code) {
-        _uiState.update { it.copy(diagnosis = code, diagnosisQuery = "", diagnosisResults = emptyList(), diagnosisResultsQuery = null, error = null) }
+        edit(DischargeField.DIAGNOSIS) {
+            it.copy(diagnosis = code, diagnosisQuery = "", diagnosisResults = emptyList(), diagnosisResultsQuery = null)
+        }
         diagnosisQuery.value = ""
     }
 
@@ -185,17 +199,19 @@ class DischargeViewModel(
         val type = state.type
         val condition = state.condition
         val diagnosis = state.diagnosis
-        if (type == null || condition == null || diagnosis == null) {
-            _uiState.update { it.copy(error = "Completa los campos requeridos") }
+        val failed = failedChecks(
+            DischargeField.TYPE to requiredChoice(type),
+            DischargeField.CONDITION to requiredChoice(condition),
+            DischargeField.DIAGNOSIS to DIAGNOSIS_REQUIRED_ERROR.takeIf { diagnosis == null },
+            DischargeField.NEXT_APPOINTMENT to date(state.nextAppointmentDate),
+        )
+        if (failed.isNotEmpty() || type == null || condition == null || diagnosis == null) {
+            _uiState.update { it.copy(error = null, fieldErrors = it.fieldErrors.refused(failed)) }
             return
         }
         val nextAppointment = state.nextAppointmentDate.trim().ifEmpty { null }
-        if (nextAppointment != null && !nextAppointment.isDisplayDate()) {
-            _uiState.update { it.copy(error = "La proxima cita debe tener el formato dd/mm/aaaa") }
-            return
-        }
 
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = FormErrors()) }
         viewModelScope.launch {
             try {
                 val jpaVersion = episodeRepository.getHospitalization(patientId, hospId).first()?.jpaVersion
@@ -226,11 +242,4 @@ class DischargeViewModel(
             }
         }
     }
-}
-
-private fun String.isDisplayDate(): Boolean {
-    val parts = split("/")
-    if (parts.size != 3 || parts[2].length != 4) return false
-    val (day, month, year) = parts.map { it.toIntOrNull() ?: return false }
-    return runCatching { LocalDate(year, month, day) }.isSuccess
 }

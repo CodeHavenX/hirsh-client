@@ -12,6 +12,9 @@ import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.AdmissionCatalogRepository
 import com.cramsan.hirsh.repository.EpisodeRepository
 import com.cramsan.hirsh.repository.PatientRepository
+import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.failedChecks
+import com.cramsan.hirsh.ui.forms.requiredChoice
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -36,6 +39,7 @@ data class AdmisionUiState(
     val attendingPhysician: UserRef? = null,
     val motivo: String = "",
     val error: String? = null,
+    val fieldErrors: FormErrors<AdmisionField> = FormErrors(),
     val isSaving: Boolean = false,
     val createdHospitalizationId: String? = null,
     /**
@@ -45,6 +49,10 @@ data class AdmisionUiState(
     val hasActiveHospitalization: Boolean = false,
 )
 
+/** The fields of the admission form that can be invalid, in screen order. */
+enum class AdmisionField { SERVICE, BED, PHYSICIAN }
+
+internal const val NO_BEDS_ERROR = "No hay camas para elegir en este servicio. Elige otro servicio"
 private const val ACTIVE_HOSPITALIZATION_ERROR = "El paciente ya tiene una hospitalizacion activa"
 private const val BED_UNAVAILABLE_ERROR = "La cama elegida ya no esta disponible"
 
@@ -101,12 +109,26 @@ class AdmisionViewModel(
     /** Picking a service clears the bed: beds belong to one service, and the backend refuses a mismatch. */
     fun onServicioChange(value: ServiceRef) {
         if (value == _uiState.value.service) return
-        _uiState.update { it.copy(service = value, bed = null, beds = emptyList(), error = null) }
+        _uiState.update {
+            it.copy(
+                service = value,
+                bed = null,
+                beds = emptyList(),
+                error = null,
+                fieldErrors = it.fieldErrors.without(AdmisionField.SERVICE, AdmisionField.BED),
+            )
+        }
         loadBeds(value)
     }
 
-    fun onCamaChange(value: BedRef) = _uiState.update { it.copy(bed = value, error = null) }
-    fun onMedicoResponsableChange(value: UserRef) = _uiState.update { it.copy(attendingPhysician = value, error = null) }
+    fun onCamaChange(value: BedRef) = _uiState.update {
+        it.copy(bed = value, error = null, fieldErrors = it.fieldErrors.without(AdmisionField.BED))
+    }
+
+    fun onMedicoResponsableChange(value: UserRef) = _uiState.update {
+        it.copy(attendingPhysician = value, error = null, fieldErrors = it.fieldErrors.without(AdmisionField.PHYSICIAN))
+    }
+
     fun onMotivoChange(value: String) = _uiState.update { it.copy(motivo = value, error = null) }
 
     /**
@@ -132,11 +154,11 @@ class AdmisionViewModel(
         val bed = state.bed
         val physician = state.attendingPhysician
         if (service == null || bed == null || physician == null || id == null) {
-            _uiState.update { it.copy(error = "Completa los campos requeridos") }
+            _uiState.update { it.copy(error = null, fieldErrors = it.fieldErrors.refused(check(it))) }
             return
         }
 
-        _uiState.update { it.copy(isSaving = true, error = null) }
+        _uiState.update { it.copy(isSaving = true, error = null, fieldErrors = FormErrors()) }
         viewModelScope.launch {
             try {
                 val created = episodeRepository.addHospitalization(
@@ -168,6 +190,16 @@ class AdmisionViewModel(
                 _uiState.update { it.copy(isSaving = false, error = "No se pudo registrar la hospitalizacion") }
             }
         }
+    }
+
+    /** The bed picker is disabled until it has beds to offer, so until then the service is what needs fixing. */
+    private fun check(state: AdmisionUiState): Map<AdmisionField, String> {
+        val noBeds = state.service != null && state.beds.isEmpty() && !state.isLoadingBeds
+        return failedChecks(
+            AdmisionField.SERVICE to (requiredChoice(state.service) ?: NO_BEDS_ERROR.takeIf { noBeds }),
+            AdmisionField.BED to requiredChoice(state.bed).takeIf { state.service != null && !noBeds },
+            AdmisionField.PHYSICIAN to requiredChoice(state.attendingPhysician),
+        )
     }
 
     private fun loadBeds(service: ServiceRef, keepError: Boolean = false) {

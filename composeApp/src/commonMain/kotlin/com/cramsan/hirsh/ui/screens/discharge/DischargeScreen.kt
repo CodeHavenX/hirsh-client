@@ -45,6 +45,8 @@ import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk
 import com.cramsan.hirsh.ui.theme.HissInk2
@@ -161,6 +163,8 @@ private fun DischargeForm(
                     selected = uiState.type?.toDisplayLabel().orEmpty(),
                     onSelect = { label -> typeOptions.firstOrNull { it.toDisplayLabel() == label }?.let(onTypeChange) },
                     testTag = "discharge_type_field",
+                    error = uiState.fieldErrors[DischargeField.TYPE],
+                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, DischargeField.TYPE),
                 )
                 SelectField(
                     label = { RequiredFieldLabel("Condicion al alta") },
@@ -170,12 +174,16 @@ private fun DischargeForm(
                         conditionOptions.firstOrNull { it.toDisplayLabel() == label }?.let(onConditionChange)
                     },
                     testTag = "discharge_condition_field",
+                    error = uiState.fieldErrors[DischargeField.CONDITION],
+                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, DischargeField.CONDITION),
                 )
                 DiagnosisPicker(
                     query = uiState.diagnosisQuery,
                     results = uiState.diagnosisResults,
                     resultsQuery = uiState.diagnosisResultsQuery,
                     selected = uiState.diagnosis,
+                    error = uiState.fieldErrors[DischargeField.DIAGNOSIS],
+                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, DischargeField.DIAGNOSIS),
                     onQueryChange = onDiagnosisQueryChange,
                     onSelected = onDiagnosisSelected,
                     onCleared = onDiagnosisCleared,
@@ -188,7 +196,9 @@ private fun DischargeForm(
                     onValueChange = onNextAppointmentDateChange,
                     label = { Text("Proxima cita", fontSize = 12.sp) },
                     placeholder = "dd/mm/aaaa",
-                    modifier = Modifier.fillMaxWidth().testTag("discharge_next_appointment_field"),
+                    error = uiState.fieldErrors[DischargeField.NEXT_APPOINTMENT],
+                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, DischargeField.NEXT_APPOINTMENT)
+                        .testTag("discharge_next_appointment_field"),
                 )
                 FormTextArea(
                     value = uiState.followUpPlan,
@@ -201,9 +211,7 @@ private fun DischargeForm(
             }
         }
 
-        uiState.error?.let { error ->
-            Text(error, color = MaterialTheme.colorScheme.error)
-        }
+        FormErrorSummary(uiState.fieldErrors, uiState.error)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             SecondaryButton(
@@ -248,6 +256,8 @@ private fun DiagnosisPicker(
     results: List<Icd10Code>,
     resultsQuery: String?,
     selected: Icd10Code?,
+    error: String?,
+    modifier: Modifier,
     onQueryChange: (String) -> Unit,
     onSelected: (Icd10Code) -> Unit,
     onCleared: () -> Unit,
@@ -277,12 +287,13 @@ private fun DiagnosisPicker(
         }
         return
     }
-    Column {
+    Column(modifier = modifier) {
         FormTextField(
             value = query,
             onValueChange = onQueryChange,
             label = { RequiredFieldLabel("Diagnostico de alta (CIE-10)") },
             placeholder = "Buscar por codigo o descripcion",
+            error = error,
             modifier = Modifier.fillMaxWidth().testTag("discharge_diagnosis_field"),
         )
         if (results.isNotEmpty()) {

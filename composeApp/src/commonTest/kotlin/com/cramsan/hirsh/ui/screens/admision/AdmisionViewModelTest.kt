@@ -18,6 +18,7 @@ import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.AdmissionCatalogRepository
 import com.cramsan.hirsh.repository.EpisodeRepository
 import com.cramsan.hirsh.repository.PatientRepository
+import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -480,5 +481,37 @@ class AdmisionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(true, viewModel.uiState.value.hasActiveHospitalization)
+    }
+
+    @Test
+    fun `a refused admission marks what is missing, leaving the bed until a service is picked`() = runTest(dispatcher) {
+        val viewModel = newViewModel(episodes = FakeEpisodeRepository())
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.register()
+        assertEquals(
+            listOf(AdmisionField.SERVICE to REQUIRED_CHOICE, AdmisionField.PHYSICIAN to REQUIRED_CHOICE),
+            viewModel.uiState.value.fieldErrors.messages.toList(),
+        )
+
+        viewModel.onServicioChange(PSIQUIATRIA)
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.register()
+        assertEquals(setOf(AdmisionField.BED, AdmisionField.PHYSICIAN), viewModel.uiState.value.fieldErrors.messages.keys)
+    }
+
+    @Test
+    fun `a service without beds is what gets marked, since its bed picker is disabled`() = runTest(dispatcher) {
+        val viewModel = newViewModel(episodes = FakeEpisodeRepository())
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onServicioChange(ServiceRef("svc-empty", "Sin camas"))
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.register()
+
+        assertEquals(NO_BEDS_ERROR, viewModel.uiState.value.fieldErrors[AdmisionField.SERVICE])
+        assertEquals(null, viewModel.uiState.value.fieldErrors[AdmisionField.BED])
     }
 }

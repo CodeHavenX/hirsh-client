@@ -1,5 +1,7 @@
 package com.cramsan.hirsh.ui.screens.discharge
 
+import com.cramsan.hirsh.ui.forms.INVALID_DATE_FORMAT
+import com.cramsan.hirsh.ui.forms.NONEXISTENT_DATE
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.emitAll
@@ -347,7 +349,7 @@ class DischargeViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(0, repository.dischargeCallCount)
-        assertEquals("Completa los campos requeridos", viewModel.uiState.value.error)
+        assertEquals(mapOf(DischargeField.DIAGNOSIS to DIAGNOSIS_REQUIRED_ERROR), viewModel.uiState.value.fieldErrors.messages)
     }
 
     @Test
@@ -356,11 +358,16 @@ class DischargeViewModelTest {
         val viewModel = viewModel(repository)
         viewModel.fillRequired()
 
-        for (bad in listOf("2026-07-17", "31/02/2026", "17/07/26")) {
+        val expected = mapOf(
+            "2026-07-17" to INVALID_DATE_FORMAT,
+            "31/02/2026" to NONEXISTENT_DATE,
+            "17/07/26" to INVALID_DATE_FORMAT,
+        )
+        for ((bad, message) in expected) {
             viewModel.onNextAppointmentDateChange(bad)
             viewModel.discharge()
             dispatcher.scheduler.advanceUntilIdle()
-            assertEquals("La proxima cita debe tener el formato dd/mm/aaaa", viewModel.uiState.value.error, bad)
+            assertEquals(mapOf(DischargeField.NEXT_APPOINTMENT to message), viewModel.uiState.value.fieldErrors.messages, bad)
         }
         assertEquals(0, repository.dischargeCallCount)
     }

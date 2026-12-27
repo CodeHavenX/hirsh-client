@@ -30,6 +30,8 @@ import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -113,6 +115,8 @@ private fun AdmisionForm(
                     selected = uiState.service?.name.orEmpty(),
                     onSelect = { name -> uiState.services.firstOrNull { it.name == name }?.let(onServicioChange) },
                     testTag = "admision_servicio_field",
+                    error = uiState.fieldErrors[AdmisionField.SERVICE],
+                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, AdmisionField.SERVICE),
                 )
                 BedPicker(uiState = uiState, onCamaChange = onCamaChange)
                 SelectField(
@@ -121,6 +125,8 @@ private fun AdmisionForm(
                     selected = uiState.attendingPhysician?.fullName.orEmpty(),
                     onSelect = { name -> uiState.physicians.firstOrNull { it.fullName == name }?.let(onMedicoResponsableChange) },
                     testTag = "admision_medico_field",
+                    error = uiState.fieldErrors[AdmisionField.PHYSICIAN],
+                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, AdmisionField.PHYSICIAN),
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -143,13 +149,14 @@ private fun AdmisionForm(
             }
         }
 
-        when {
-            uiState.error != null -> Text(uiState.error, color = MaterialTheme.colorScheme.error)
-            uiState.hasActiveHospitalization -> Text(
+        if (uiState.error == null && uiState.hasActiveHospitalization) {
+            Text(
                 "El paciente ya tiene una hospitalizacion activa. Dale de alta antes de registrar otra.",
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.testTag("admision_active_stay_notice"),
             )
+        } else {
+            FormErrorSummary(uiState.fieldErrors, uiState.error)
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -182,6 +189,8 @@ private fun BedPicker(uiState: AdmisionUiState, onCamaChange: (BedRef) -> Unit) 
             selected = uiState.bed?.number.orEmpty(),
             onSelect = { number -> uiState.beds.firstOrNull { it.number == number }?.let(onCamaChange) },
             testTag = "admision_cama_field",
+            error = uiState.fieldErrors[AdmisionField.BED],
+            modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, AdmisionField.BED),
             enabled = uiState.beds.isNotEmpty(),
         )
         val hint = when {
