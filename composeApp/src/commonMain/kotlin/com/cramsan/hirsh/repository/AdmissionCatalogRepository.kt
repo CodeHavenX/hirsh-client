@@ -24,12 +24,17 @@ interface AdmissionCatalogRepository {
     /** Active clinical services of every type -- the backend admits into any of them. */
     suspend fun services(): List<ServiceRef>
 
-    /** [serviceId]'s beds that can take a patient now; occupied, reserved and maintenance beds are left out. */
-    suspend fun availableBeds(serviceId: String): List<BedRef>
+    suspend fun beds(serviceId: String): ServiceBeds
 
     /** Active accounts holding the attending-physician role. */
     suspend fun attendingPhysicians(): List<UserRef>
 }
+
+/**
+ * [available] can take a patient now; occupied, reserved and maintenance beds only count towards
+ * [total], which tells a service that is full from one with no beds registered.
+ */
+data class ServiceBeds(val available: List<BedRef>, val total: Int)
 
 /**
  * Real implementation over `GET /clinical-services`, its bed board and `GET /users`. No in-memory
@@ -44,11 +49,13 @@ class KtorAdmissionCatalogRepository(
             .filter { it.active }
             .map { it.toServiceRef() }
 
-    override suspend fun availableBeds(serviceId: String): List<BedRef> =
-        httpClient.get("/api/v1/clinical-services/$serviceId/beds").body<BedBoardResponse>()
-            .beds
-            .filter { it.status == BedStatusDto.AVAILABLE }
-            .map { it.toBedRef() }
+    override suspend fun beds(serviceId: String): ServiceBeds {
+        val beds = httpClient.get("/api/v1/clinical-services/$serviceId/beds").body<BedBoardResponse>().beds
+        return ServiceBeds(
+            available = beds.filter { it.status == BedStatusDto.AVAILABLE }.map { it.toBedRef() },
+            total = beds.size,
+        )
+    }
 
     override suspend fun attendingPhysicians(): List<UserRef> =
         httpClient.getAllPages<UserResponse>("/api/v1/users") {

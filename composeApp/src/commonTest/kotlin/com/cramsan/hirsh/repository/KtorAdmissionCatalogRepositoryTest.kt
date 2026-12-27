@@ -68,7 +68,7 @@ class KtorAdmissionCatalogRepositoryTest {
     }
 
     @Test
-    fun `availableBeds reads the service's bed board and keeps only AVAILABLE beds`() = runTest {
+    fun `beds offers only the available ones and counts them all`() = runTest {
         val recorded = mutableListOf<Url>()
         val repository = KtorAdmissionCatalogRepository(
             mockClient(recorded) {
@@ -83,7 +83,7 @@ class KtorAdmissionCatalogRepositoryTest {
             },
         )
 
-        assertEquals(listOf(BedRef("b1", "01"), BedRef("b5", "05")), repository.availableBeds("s1"))
+        assertEquals(ServiceBeds(available = listOf(BedRef("b1", "01"), BedRef("b5", "05")), total = 5), repository.beds("s1"))
         assertEquals("/api/v1/clinical-services/s1/beds", recorded.single().encodedPath)
     }
 

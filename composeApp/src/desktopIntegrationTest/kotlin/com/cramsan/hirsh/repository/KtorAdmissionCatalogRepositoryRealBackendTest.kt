@@ -146,7 +146,9 @@ class KtorAdmissionCatalogRepositoryRealBackendTest {
         val serviceIds = repository.services().map { it.id }
         assertTrue(serviceId in serviceIds)
         assertFalse(closedId in serviceIds, "a deactivated service must not be offered")
-        assertEquals(listOf(freeBed.string("id")), repository.availableBeds(serviceId).map { it.id })
+        val beds = repository.beds(serviceId)
+        assertEquals(listOf(freeBed.string("id")), beds.available.map { it.id })
+        assertEquals(2, beds.total)
         assertTrue(physician in repository.attendingPhysicians())
     }
 

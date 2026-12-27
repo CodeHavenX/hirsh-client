@@ -27,6 +27,8 @@ object Routes {
     const val EVOLUCION_VIEW = "evolucion_view/{patientId}/{hospId}/{evoId}"
     const val SCALE_APPLY = "scale_apply/{patientId}/{hospId}/{evoId}"
     const val ACCOUNTS = "accounts"
+    const val SERVICES = "services"
+    const val SERVICE_BEDS = "service_beds/{serviceId}"
 
     fun patientRecord(patientId: String) = "patient_record/${encodeRouteSegment(patientId)}"
     fun patientEdit(patientId: String) = "patient_edit/${encodeRouteSegment(patientId)}"
@@ -44,6 +46,7 @@ object Routes {
         "evolucion_view/${encodeRouteSegment(patientId)}/${encodeRouteSegment(hospId)}/${encodeRouteSegment(evoId)}"
     fun scaleApply(patientId: String, hospId: String, evoId: String) =
         "scale_apply/${encodeRouteSegment(patientId)}/${encodeRouteSegment(hospId)}/${encodeRouteSegment(evoId)}"
+    fun serviceBeds(serviceId: String) = "service_beds/${encodeRouteSegment(serviceId)}"
 }
 
 /**

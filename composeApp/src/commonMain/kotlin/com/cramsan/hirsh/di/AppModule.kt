@@ -14,6 +14,7 @@ import com.cramsan.hirsh.repository.ClinicalNoteRepository
 import com.cramsan.hirsh.repository.DefaultSessionRepository
 import com.cramsan.hirsh.repository.DrugRepository
 import com.cramsan.hirsh.repository.EpisodeRepository
+import com.cramsan.hirsh.repository.FacilityRepository
 import com.cramsan.hirsh.repository.Icd10Repository
 import com.cramsan.hirsh.repository.KtorAccessLogRepository
 import com.cramsan.hirsh.repository.KtorAccountRepository
@@ -22,6 +23,7 @@ import com.cramsan.hirsh.repository.KtorAuthRepository
 import com.cramsan.hirsh.repository.KtorClinicalNoteRepository
 import com.cramsan.hirsh.repository.KtorDrugRepository
 import com.cramsan.hirsh.repository.KtorEpisodeRepository
+import com.cramsan.hirsh.repository.KtorFacilityRepository
 import com.cramsan.hirsh.repository.KtorIcd10Repository
 import com.cramsan.hirsh.repository.KtorPatientRepository
 import com.cramsan.hirsh.repository.KtorPdfExportRepository
@@ -49,6 +51,8 @@ import com.cramsan.hirsh.ui.screens.patientregister.RegisterPatientViewModel
 import com.cramsan.hirsh.ui.screens.profile.ProfileViewModel
 import com.cramsan.hirsh.ui.screens.scaleapply.ApplyScaleViewModel
 import com.cramsan.hirsh.ui.screens.serversetup.ServerSetupViewModel
+import com.cramsan.hirsh.ui.screens.servicebeds.ServiceBedsViewModel
+import com.cramsan.hirsh.ui.screens.services.ServicesViewModel
 import com.cramsan.hirsh.util.Clock
 import com.cramsan.hirsh.util.DefaultClock
 import io.ktor.client.HttpClient
@@ -112,6 +116,7 @@ private val sharedModule = module {
     singleOf(::KtorAccountRepository) bind AccountRepository::class
     singleOf(::KtorEpisodeRepository) bind EpisodeRepository::class
     singleOf(::KtorAdmissionCatalogRepository) bind AdmissionCatalogRepository::class
+    singleOf(::KtorFacilityRepository) bind FacilityRepository::class
     singleOf(::KtorClinicalNoteRepository) bind ClinicalNoteRepository::class
     singleOf(::KtorIcd10Repository) bind Icd10Repository::class
     singleOf(::KtorScaleRepository) bind ScaleRepository::class
@@ -136,6 +141,8 @@ private val sharedModule = module {
     viewModelOf(::ApplyScaleViewModel)
     viewModelOf(::HistoriaClinicaViewModel)
     viewModelOf(::AccountsViewModel)
+    viewModelOf(::ServicesViewModel)
+    viewModelOf(::ServiceBedsViewModel)
 }
 
 fun initKoin(config: KoinAppDeclaration? = null) {

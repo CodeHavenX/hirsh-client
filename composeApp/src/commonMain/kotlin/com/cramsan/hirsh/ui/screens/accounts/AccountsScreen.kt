@@ -1,7 +1,5 @@
 package com.cramsan.hirsh.ui.screens.accounts
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,12 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,11 +19,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.Account
@@ -38,6 +32,7 @@ import com.cramsan.hirsh.model.AccountStatus
 import com.cramsan.hirsh.model.isAdmin
 import com.cramsan.hirsh.model.rolesLabel
 import com.cramsan.hirsh.model.toDisplayLabel
+import com.cramsan.hirsh.ui.components.AdminOnlyNote
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
@@ -47,12 +42,12 @@ import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
+import com.cramsan.hirsh.ui.components.TableAction
+import com.cramsan.hirsh.ui.components.TableActions
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
-import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissInk2
-import com.cramsan.hirsh.ui.theme.HissRadiusTag
 import com.cramsan.hirsh.ui.theme.HissWarn
 import com.cramsan.hirsh.util.formatDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -111,28 +106,7 @@ internal fun AccountsScreenContent(
             )
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
-        ) {
-            Text(
-                "ADMIN",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.sp,
-                letterSpacing = 0.48.sp,
-                color = HissAccent,
-                modifier = Modifier
-                    .border(1.dp, HissAccent, RoundedCornerShape(HissRadiusTag))
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
-            )
-            Text(
-                "Visible solo para administradores",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                color = HissAccent,
-            )
-        }
+        AdminOnlyNote(modifier = Modifier.padding(vertical = 4.dp))
 
         uiState.error?.let {
             Text(it, fontSize = 12.sp, color = HissWarn, modifier = Modifier.padding(top = 8.dp).testTag("accounts_error"))
@@ -199,31 +173,15 @@ private fun AccountActions(
 ) {
     when {
         account.isAdmin -> Text("—", fontSize = CellFontSize, color = HissInk2)
-        account.status == AccountStatus.ACTIVE -> Row(verticalAlignment = Alignment.CenterVertically) {
-            ActionLink("Editar", HissAccent, "account_edit_${account.username}") { onEdit(account) }
-            ActionSeparator()
-            ActionLink("Reset clave", HissAccent, "account_reset_${account.username}") { onReset(account) }
-            ActionSeparator()
-            ActionLink("Desactivar", HissWarn, "account_deactivate_${account.username}") { onDeactivate(account) }
-        }
-        else -> ActionLink("Reactivar", HissAccent, "account_reactivate_${account.username}") { onReactivate(account) }
+        account.status == AccountStatus.ACTIVE -> TableActions(
+            listOf(
+                TableAction("Editar", "account_edit_${account.username}") { onEdit(account) },
+                TableAction("Reset clave", "account_reset_${account.username}") { onReset(account) },
+                TableAction("Desactivar", "account_deactivate_${account.username}", HissWarn) { onDeactivate(account) },
+            ),
+        )
+        else -> TableActions(listOf(TableAction("Reactivar", "account_reactivate_${account.username}") { onReactivate(account) }))
     }
-}
-
-@Composable
-private fun ActionSeparator() {
-    Text(" · ", fontSize = CellFontSize, color = MaterialTheme.colorScheme.onSurface)
-}
-
-@Composable
-private fun ActionLink(text: String, color: Color, testTag: String, onClick: () -> Unit) {
-    Text(
-        text,
-        fontSize = CellFontSize,
-        color = color,
-        textDecoration = TextDecoration.Underline,
-        modifier = Modifier.clickable(onClick = onClick).testTag(testTag),
-    )
 }
 
 @Composable

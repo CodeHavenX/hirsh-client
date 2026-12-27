@@ -23,6 +23,7 @@ import com.cramsan.hirsh.model.BedRef
 import com.cramsan.hirsh.model.ServiceRef
 import com.cramsan.hirsh.model.UserRef
 import com.cramsan.hirsh.ui.components.FieldLabel
+import com.cramsan.hirsh.ui.components.FieldNotice
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.PrimaryButton
@@ -36,11 +37,15 @@ import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
 
+/** The onAdd callbacks lead to where the form's missing options are registered; null if this user can't do that. */
 @Composable
 fun AdmisionScreen(
     patientId: String,
     onAdmitted: (hospitalizationId: String) -> Unit,
     onCancel: () -> Unit,
+    onAddServices: (() -> Unit)?,
+    onAddBeds: ((serviceId: String) -> Unit)?,
+    onAddPhysicians: (() -> Unit)?,
     viewModel: AdmisionViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -60,6 +65,9 @@ fun AdmisionScreen(
         onMedicoResponsableChange = viewModel::onMedicoResponsableChange,
         onMotivoChange = viewModel::onMotivoChange,
         onRegister = viewModel::register,
+        onAddServices = onAddServices,
+        onAddBeds = onAddBeds,
+        onAddPhysicians = onAddPhysicians,
     )
 }
 
@@ -73,6 +81,9 @@ internal fun AdmisionScreenContent(
     onMedicoResponsableChange: (UserRef) -> Unit,
     onMotivoChange: (String) -> Unit,
     onRegister: () -> Unit,
+    onAddServices: (() -> Unit)?,
+    onAddBeds: ((serviceId: String) -> Unit)?,
+    onAddPhysicians: (() -> Unit)?,
 ) {
     val patient = uiState.patient
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container")) {
@@ -88,6 +99,9 @@ internal fun AdmisionScreenContent(
                 onMedicoResponsableChange = onMedicoResponsableChange,
                 onMotivoChange = onMotivoChange,
                 onRegister = onRegister,
+                onAddServices = onAddServices,
+                onAddBeds = onAddBeds,
+                onAddPhysicians = onAddPhysicians,
             )
         }
     }
@@ -103,6 +117,9 @@ private fun AdmisionForm(
     onMedicoResponsableChange: (UserRef) -> Unit,
     onMotivoChange: (String) -> Unit,
     onRegister: () -> Unit,
+    onAddServices: (() -> Unit)?,
+    onAddBeds: ((serviceId: String) -> Unit)?,
+    onAddPhysicians: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScreenHeader(breadcrumb = "PACIENTES › HOSPITALIZACIONES ›", title = "Nueva hospitalizacion · $patientName")
@@ -118,8 +135,18 @@ private fun AdmisionForm(
                     testTag = "admision_servicio_field",
                     error = uiState.fieldErrors[AdmisionField.SERVICE],
                     modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, AdmisionField.SERVICE),
+                    enabled = !uiState.hasNoServices,
                 )
-                BedPicker(uiState = uiState, onCamaChange = onCamaChange)
+                if (uiState.hasNoServices) {
+                    MissingOptionsNotice(
+                        text = "Todavia no hay servicios registrados.",
+                        request = "Pide a un administrador que los agregue.",
+                        linkText = "Agregar servicios",
+                        onFix = onAddServices,
+                        testTag = "admision_no_services",
+                    )
+                }
+                BedPicker(uiState = uiState, onCamaChange = onCamaChange, onAddBeds = onAddBeds)
                 SelectField(
                     label = { RequiredFieldLabel("Medico responsable") },
                     options = uiState.physicians.map { it.fullName },
@@ -128,7 +155,19 @@ private fun AdmisionForm(
                     testTag = "admision_medico_field",
                     error = uiState.fieldErrors[AdmisionField.PHYSICIAN],
                     modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, AdmisionField.PHYSICIAN),
+                    enabled = !uiState.hasNoPhysicians,
                 )
+                if (uiState.hasNoPhysicians) {
+                    MissingOptionsNotice(
+                        text = "Todavia no hay medicos registrados.",
+                        request = "Pide a un administrador que cree sus cuentas.",
+                        // The role is named as the accounts screen shows it.
+                        instructions = "Crea una cuenta con el rol Attending Physician.",
+                        linkText = "Ir a Cuentas",
+                        onFix = onAddPhysicians,
+                        testTag = "admision_no_physicians",
+                    )
+                }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 FormSectionCaption("Motivo de ingreso")
@@ -170,7 +209,8 @@ private fun AdmisionForm(
             PrimaryButton(
                 text = "Admitir paciente",
                 onClick = onRegister,
-                enabled = !uiState.isSaving && !uiState.hasActiveHospitalization,
+                enabled = !uiState.isSaving && !uiState.hasActiveHospitalization &&
+                    !uiState.hasNoServices && !uiState.hasNoPhysicians,
                 modifier = Modifier.padding(start = 10.dp).testTag("admision_submit_button"),
             )
         }
@@ -182,7 +222,7 @@ private fun AdmisionForm(
  * only into an available bed of the chosen service.
  */
 @Composable
-private fun BedPicker(uiState: AdmisionUiState, onCamaChange: (BedRef) -> Unit) {
+private fun BedPicker(uiState: AdmisionUiState, onCamaChange: (BedRef) -> Unit, onAddBeds: ((serviceId: String) -> Unit)?) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SelectField(
             label = { RequiredFieldLabel("Cama") },
@@ -194,12 +234,43 @@ private fun BedPicker(uiState: AdmisionUiState, onCamaChange: (BedRef) -> Unit) 
             modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, AdmisionField.BED),
             enabled = uiState.beds.isNotEmpty(),
         )
-        val hint = when {
-            uiState.service == null -> "Elige primero el servicio"
-            uiState.isLoadingBeds -> "Cargando camas..."
-            uiState.beds.isEmpty() -> "Sin camas disponibles en este servicio"
-            else -> null
+        val service = uiState.service
+        when {
+            service == null -> BedHint("Elige primero el servicio")
+            uiState.isLoadingBeds -> BedHint("Cargando camas...")
+            uiState.registeredBeds == 0 -> MissingOptionsNotice(
+                text = "Este servicio no tiene camas registradas.",
+                request = "Elige otro o pide a un administrador que las agregue.",
+                linkText = "Agregar camas",
+                onFix = onAddBeds?.let { { it(service.id) } },
+                testTag = "admision_no_beds",
+            )
+            uiState.registeredBeds != null && uiState.beds.isEmpty() -> FieldNotice(
+                text = "Todas las camas de este servicio estan ocupadas o fuera de uso. Elige otro servicio.",
+                testTag = "admision_beds_taken",
+            )
         }
-        hint?.let { Text(it, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = HissInk2) }
+    }
+}
+
+@Composable
+private fun BedHint(text: String) {
+    Text(text, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = HissInk2)
+}
+
+/** [onFix] is null for whoever can't fix it, who is told what to ask for instead. */
+@Composable
+private fun MissingOptionsNotice(
+    text: String,
+    request: String,
+    linkText: String,
+    onFix: (() -> Unit)?,
+    testTag: String,
+    instructions: String? = null,
+) {
+    if (onFix == null) {
+        FieldNotice(text = "$text $request", testTag = testTag)
+    } else {
+        FieldNotice(text = listOfNotNull(text, instructions).joinToString(" "), testTag = testTag, linkText = linkText, onLinkClick = onFix)
     }
 }

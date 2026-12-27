@@ -33,6 +33,8 @@ data class AdmisionUiState(
     val physicians: List<UserRef> = emptyList(),
     /** [service]'s available beds; empty until a service is picked. */
     val beds: List<BedRef> = emptyList(),
+    /** How many beds [service] has, taken or not; null until they're loaded. */
+    val registeredBeds: Int? = null,
     val isLoadingBeds: Boolean = false,
     val service: ServiceRef? = null,
     val bed: BedRef? = null,
@@ -47,7 +49,12 @@ data class AdmisionUiState(
      * one open inpatient episode and answers a second admission with `409` (HISS-632).
      */
     val hasActiveHospitalization: Boolean = false,
-)
+) {
+    /** Without these nobody can be admitted, whatever the user does on this form. */
+    val hasNoServices: Boolean get() = isLoaded && services.isEmpty()
+    val hasNoPhysicians: Boolean get() = isLoaded && physicians.isEmpty()
+    private val isLoaded get() = !isLoading && patient != null
+}
 
 /** The fields of the admission form that can be invalid, in screen order. */
 enum class AdmisionField { SERVICE, BED, PHYSICIAN }
@@ -75,9 +82,14 @@ class AdmisionViewModel(
     private var bedsJob: Job? = null
 
     fun load(patientId: String) {
-        if (this.patientId == patientId) return
+        val current = _uiState.value
+        // Coming back from registering what was missing, this form must offer it.
+        val wasMissingOptions = current.hasNoServices || current.hasNoPhysicians || current.registeredBeds == 0
+        if (this.patientId == patientId && !wasMissingOptions) return
+        val motivo = if (this.patientId == patientId) current.motivo else ""
         this.patientId = patientId
-        _uiState.value = AdmisionUiState(isLoading = true)
+        bedsJob?.cancel()
+        _uiState.value = AdmisionUiState(isLoading = true, motivo = motivo)
         viewModelScope.launch {
             try {
                 // coroutineScope, so a failed picker load surfaces in the catch below instead of
@@ -114,6 +126,7 @@ class AdmisionViewModel(
                 service = value,
                 bed = null,
                 beds = emptyList(),
+                registeredBeds = null,
                 error = null,
                 fieldErrors = it.fieldErrors.without(AdmisionField.SERVICE, AdmisionField.BED),
             )
@@ -207,8 +220,8 @@ class AdmisionViewModel(
         _uiState.update { it.copy(isLoadingBeds = true) }
         bedsJob = viewModelScope.launch {
             try {
-                val beds = catalogRepository.availableBeds(service.id)
-                _uiState.update { it.copy(beds = beds, isLoadingBeds = false) }
+                val beds = catalogRepository.beds(service.id)
+                _uiState.update { it.copy(beds = beds.available, registeredBeds = beds.total, isLoadingBeds = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

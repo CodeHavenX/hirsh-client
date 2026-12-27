@@ -48,7 +48,7 @@ private val previewForm = AdmisionUiState(
 )
 
 @Composable
-private fun AdmisionPreview(uiState: AdmisionUiState) {
+private fun AdmisionPreview(uiState: AdmisionUiState, isAdmin: Boolean = false) {
     HirshTheme {
         AdmisionScreenContent(
             uiState = uiState,
@@ -58,6 +58,9 @@ private fun AdmisionPreview(uiState: AdmisionUiState) {
             onMedicoResponsableChange = {},
             onMotivoChange = {},
             onRegister = {},
+            onAddServices = {}.takeIf { isAdmin },
+            onAddBeds = { _: String -> }.takeIf { isAdmin },
+            onAddPhysicians = {}.takeIf { isAdmin },
         )
     }
 }
@@ -77,3 +80,24 @@ private fun AdmisionActiveStayPreview() = AdmisionPreview(previewForm.copy(hasAc
 private fun AdmisionInvalidPreview() = AdmisionPreview(
     previewForm.copy(fieldErrors = FormErrors(mapOf(AdmisionField.BED to REQUIRED_CHOICE, AdmisionField.PHYSICIAN to REQUIRED_CHOICE))),
 )
+
+private val previewNothingRegistered =
+    previewForm.copy(services = emptyList(), physicians = emptyList(), service = null, beds = emptyList())
+
+/** Nothing registered yet: a doctor is told whom to ask. */
+@PreviewResponsive
+@Composable
+private fun AdmisionNothingRegisteredPreview() = AdmisionPreview(previewNothingRegistered)
+
+/** The same for an administrator, who gets links to register it. */
+@PreviewResponsive
+@Composable
+private fun AdmisionNothingRegisteredAdminPreview() = AdmisionPreview(previewNothingRegistered, isAdmin = true)
+
+@PreviewResponsive
+@Composable
+private fun AdmisionNoBedsPreview() = AdmisionPreview(previewForm.copy(beds = emptyList(), registeredBeds = 0), isAdmin = true)
+
+@PreviewResponsive
+@Composable
+private fun AdmisionBedsTakenPreview() = AdmisionPreview(previewForm.copy(beds = emptyList(), registeredBeds = 4))

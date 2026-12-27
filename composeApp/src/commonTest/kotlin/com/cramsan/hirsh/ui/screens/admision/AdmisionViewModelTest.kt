@@ -18,6 +18,7 @@ import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.AdmissionCatalogRepository
 import com.cramsan.hirsh.repository.EpisodeRepository
 import com.cramsan.hirsh.repository.PatientRepository
+import com.cramsan.hirsh.repository.ServiceBeds
 import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,15 +65,22 @@ private class FakeAdmissionCatalogRepository(
     /** Swapped by a test to change what a later bed-list reload returns. */
     var bedsOverride: List<BedRef>? = null
 
-    override suspend fun services(): List<ServiceRef> =
-        if (failServices) throw ApiException(ApiError.Unknown("boom")) else listOf(PSIQUIATRIA, MEDICINA)
+    var services = listOf(PSIQUIATRIA, MEDICINA)
+    var physicians = listOf(DR_PATEL)
 
-    override suspend fun availableBeds(serviceId: String): List<BedRef> {
+    /** Beds that exist but can't take a patient. */
+    var takenBeds = 0
+
+    override suspend fun services(): List<ServiceRef> =
+        if (failServices) throw ApiException(ApiError.Unknown("boom")) else services
+
+    override suspend fun beds(serviceId: String): ServiceBeds {
         bedRequests += serviceId
-        return bedsOverride ?: bedsByService[serviceId].orEmpty()
+        val available = bedsOverride ?: bedsByService[serviceId].orEmpty()
+        return ServiceBeds(available, available.size + takenBeds)
     }
 
-    override suspend fun attendingPhysicians(): List<UserRef> = listOf(DR_PATEL)
+    override suspend fun attendingPhysicians(): List<UserRef> = physicians
 }
 
 private class FakePatientRepository(patients: List<Patient> = listOf(samplePatient)) : PatientRepository {
@@ -513,5 +521,62 @@ class AdmisionViewModelTest {
 
         assertEquals(NO_BEDS_ERROR, viewModel.uiState.value.fieldErrors[AdmisionField.SERVICE])
         assertEquals(null, viewModel.uiState.value.fieldErrors[AdmisionField.BED])
+    }
+
+    @Test
+    fun `a full service is told apart from one with no beds registered`() = runTest(dispatcher) {
+        val catalog = FakeAdmissionCatalogRepository(bedsByService = emptyMap())
+        val viewModel = newViewModel(episodes = FakeEpisodeRepository(), catalog = catalog)
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onServicioChange(PSIQUIATRIA)
+        assertEquals(null, viewModel.uiState.value.registeredBeds)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, viewModel.uiState.value.registeredBeds)
+
+        catalog.takenBeds = 2
+        viewModel.onServicioChange(MEDICINA)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.registeredBeds)
+        assertEquals(emptyList(), viewModel.uiState.value.beds)
+    }
+
+    @Test
+    fun `reopening the form picks up what was missing and keeps the reason`() = runTest(dispatcher) {
+        val catalog = FakeAdmissionCatalogRepository().apply {
+            services = emptyList()
+            physicians = emptyList()
+        }
+        val viewModel = newViewModel(episodes = FakeEpisodeRepository(), catalog = catalog)
+        assertEquals(false, viewModel.uiState.value.hasNoServices)
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.hasNoServices)
+        assertEquals(true, viewModel.uiState.value.hasNoPhysicians)
+        viewModel.onMotivoChange("Agitacion")
+
+        catalog.services = listOf(PSIQUIATRIA)
+        catalog.physicians = listOf(DR_PATEL)
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(PSIQUIATRIA), viewModel.uiState.value.services)
+        assertEquals(false, viewModel.uiState.value.hasNoPhysicians)
+        assertEquals("Agitacion", viewModel.uiState.value.motivo)
+    }
+
+    @Test
+    fun `reopening a form that has its options keeps the choices made`() = runTest(dispatcher) {
+        val viewModel = newViewModel(episodes = FakeEpisodeRepository())
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onServicioChange(PSIQUIATRIA)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(PSIQUIATRIA, viewModel.uiState.value.service)
     }
 }

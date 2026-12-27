@@ -34,7 +34,6 @@ import com.cramsan.hirsh.ui.screens.admision.AdmisionScreen
 import com.cramsan.hirsh.ui.screens.discharge.DischargeScreen
 import com.cramsan.hirsh.ui.screens.evolucionnew.NuevaEvolucionScreen
 import com.cramsan.hirsh.ui.screens.evolucionview.EvolucionViewScreen
-import com.cramsan.hirsh.ui.screens.scaleapply.ApplyScaleScreen
 import com.cramsan.hirsh.ui.screens.historiaclinica.HistoriaClinicaScreen
 import com.cramsan.hirsh.ui.screens.hospitalization.HospitalizationScreen
 import com.cramsan.hirsh.ui.screens.login.LoginScreen
@@ -44,6 +43,9 @@ import com.cramsan.hirsh.ui.screens.patientlist.PatientListScreen
 import com.cramsan.hirsh.ui.screens.patientrecord.PatientRecordScreen
 import com.cramsan.hirsh.ui.screens.patientregister.RegisterPatientScreen
 import com.cramsan.hirsh.ui.screens.profile.ProfileScreen
+import com.cramsan.hirsh.ui.screens.scaleapply.ApplyScaleScreen
+import com.cramsan.hirsh.ui.screens.servicebeds.ServiceBedsScreen
+import com.cramsan.hirsh.ui.screens.services.ServicesScreen
 import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 
@@ -52,6 +54,9 @@ private fun sidebarItems(session: Session?): List<NavItem> = buildList {
     add(NavItem(label = "Perfil", destination = Routes.PROFILE))
     if (session?.can(Permission.USER_MANAGE) == true) {
         add(NavItem(label = "Cuentas", destination = Routes.ACCOUNTS))
+    }
+    if (session?.can(Permission.CATALOG_MANAGE) == true) {
+        add(NavItem(label = "Servicios", destination = Routes.SERVICES))
     }
 }
 
@@ -257,6 +262,12 @@ fun AppNavHost(
                             }
                         },
                         onCancel = { navController.popBackStack() },
+                        onAddServices = { navController.navigate(Routes.SERVICES) }
+                            .takeIf { session?.can(Permission.CATALOG_MANAGE) == true },
+                        onAddBeds = { serviceId: String -> navController.navigate(Routes.serviceBeds(serviceId)) }
+                            .takeIf { session?.can(Permission.CATALOG_MANAGE) == true },
+                        onAddPhysicians = { navController.navigate(Routes.ACCOUNTS) }
+                            .takeIf { session?.can(Permission.USER_MANAGE) == true },
                     )
                 }
             }
@@ -397,6 +408,36 @@ fun AppNavHost(
                 )
             }
         }
+        composable(Routes.SERVICES) {
+            RequireSession(session, navController) {
+                RequirePermission(session, Permission.CATALOG_MANAGE, navController) {
+                    AppScaffold(
+                        items = items,
+                        selectedDestination = Routes.SERVICES,
+                        onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    ) {
+                        ServicesScreen(onOpenBeds = { serviceId -> navController.navigate(Routes.serviceBeds(serviceId)) })
+                    }
+                }
+            }
+        }
+        composable(
+            route = Routes.SERVICE_BEDS,
+            arguments = listOf(navArgument("serviceId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val serviceId = decodeRouteSegment(backStackEntry.arguments?.read { getString("serviceId") }.orEmpty())
+            RequireSession(session, navController) {
+                RequirePermission(session, Permission.CATALOG_MANAGE, navController) {
+                    AppScaffold(
+                        items = items,
+                        selectedDestination = Routes.SERVICES,
+                        onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    ) {
+                        ServiceBedsScreen(serviceId = serviceId, onBack = { navController.popBackStack() })
+                    }
+                }
+            }
+        }
         composable(Routes.ACCOUNTS) {
             RequireSession(session, navController) {
                 if (session?.can(Permission.USER_MANAGE) != true) {
@@ -453,6 +494,25 @@ private fun RequireSession(
         }
     } else {
         content()
+    }
+}
+
+/** Sends a signed-in user without [permission] to the patient list instead of showing [content]. */
+@Composable
+private fun RequirePermission(
+    session: Session?,
+    permission: Permission,
+    navController: NavHostController,
+    content: @Composable () -> Unit,
+) {
+    if (session?.can(permission) == true) {
+        content()
+    } else {
+        LaunchedEffect(Unit) {
+            navController.navigate(Routes.PATIENTS) {
+                popUpTo(0)
+            }
+        }
     }
 }
 
