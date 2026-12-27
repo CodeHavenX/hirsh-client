@@ -216,13 +216,14 @@ the real app, on desktop and in a browser, and check the network layer against t
 [docs/user-journeys.md](docs/user-journeys.md) lists what they cover.
 
 ```
-scripts/live-tests.sh                                 # every live test, about 16 minutes
+scripts/live-tests.sh                                 # every live test, over 20 minutes
 scripts/live-tests.sh --tests '*DesktopRolesTest'     # only some
 ```
 
 The script starts a clean database and backend of its own and removes them afterwards, so it leaves
 the ones you have running alone. It needs Docker, and the backend's repository next to this one or
 at `$HIRSH_DIR`. Without `xvfb-run` installed, the desktop app's windows open on your screen.
+Screenshots of failed tests are saved in `composeApp/build/reports/liveTestFailures`.
 
 To use a backend that is already running, which the tests fill with patients and accounts, start it
 with `CORS_ALLOWED_ORIGIN=http://localhost:3000` and run:
@@ -232,5 +233,6 @@ HIRSH_ADMIN_USERNAME=<admin username> HIRSH_ADMIN_PASSWORD=<admin password> \
   ./gradlew :composeApp:desktopIntegrationTest
 ```
 
-`E2E_SERVER_URL` and `E2E_WEB_PORT` change the backend's address (`http://localhost:8080`) and the
-port the web app is served from (3000).
+`E2E_SERVER_URL` changes the backend's address (`http://localhost:8080`), `E2E_WEB_PORT` the port the
+web app is served from (3000), and `E2E_CONNECTION_PORT` the one the app reaches the backend
+through (8081), so that tests can cut the connection.

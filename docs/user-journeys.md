@@ -17,8 +17,9 @@ a real backend and database (see "Running the test suite against a real backend"
 | ⛔ | Can't be tested yet; the reason is given. |
 
 A test is done when it passes on desktop and in a browser. If it only makes sense on one, it says so.
-Names such as `test05` are in `HissE2EScenarios.kt`, and those of the roles in `RoleScenarios.kt`.
-Tests that start from the server's side are named in full.
+Names such as `test05` are in `HissE2EScenarios.kt`, and the others in `RoleScenarios.kt`,
+`NavigationScenarios.kt` and `FailureScenarios.kt`. Tests that start from the server's side are named
+in full.
 
 ## Order of work
 
@@ -37,7 +38,7 @@ Tests that start from the server's side are named in full.
 | SETUP-1 | One command that starts a clean database and backend, runs the live tests, and stops them | ✅ `scripts/live-tests.sh` |
 | SETUP-2 | A helper that creates an account with a given role and signs in as it | ✅ `ServerFixtures.account`, `login` |
 | SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ✅ `ServerFixtures`, except discharges |
-| SETUP-4 | A way to cut the connection to the server in the middle of a test | ⬜ |
+| SETUP-4 | A way to cut the connection to the server in the middle of a test | ✅ `ServerConnection` |
 | SETUP-5 | The live tests run on GitHub for every push to `main` ([#68](https://github.com/CodeHavenX/hirsh-client/issues/68)) | ⬜ |
 
 ## 2. Roles
@@ -85,30 +86,30 @@ the server would refuse should not be there.
 
 | ID | Test | Status |
 |---|---|---|
-| NAV-1 | Each menu entry opens its page and is marked as the current one | ⬜ |
+| NAV-1 | Each menu entry opens its page and is marked as the current one | ✅ `everyMenuEntry…`; the screenshots of `AppScaffoldPreview` show the mark |
 | NAV-2 | Patients → record → access history → back to the record | ✅ `test08` |
-| NAV-3 | Patients → record → an existing stay → an existing note, each found by clicking its card | ⬜ |
-| NAV-4 | A stay → a scale already applied opens the note it was applied on | ⬜ |
-| NAV-5 | Services → a service's beds → back to services | ⬜ |
-| NAV-6 | From a half-filled admission form, the links to add services, beds or physicians open the right page | ⬜ |
-| NAV-7 | After NAV-6, the user can get back to the admission form | ❌ D2: there is no way back from Servicios or Cuentas |
-| NAV-8 | On a narrow window, the menu opens, goes to a page and closes, also by clicking outside it | ⬜ |
+| NAV-3 | Patients → record → an existing stay → an existing note, each found by clicking its card | ✅ `aNoteIsFound…` |
+| NAV-4 | A stay → a scale already applied opens the note it was applied on | ✅ `anAppliedScale…` |
+| NAV-5 | Services → a service's beds → back to services | ✅ `aServicesBeds…` |
+| NAV-6 | From a half-filled admission form, the links to add services, beds or physicians open the right page | ⬜ `bedsCanBeAdded…` covers beds. The links for services and physicians only show on a server without any, so they need a test without a server |
+| NAV-7 | After NAV-6, the user can get back to the admission form | ❌ D2: `bedsCanBeAdded…`: the form comes back without the service. From Servicios and Cuentas there is no way back (not confirmed) |
+| NAV-8 | On a narrow window, the menu opens, goes to a page and closes, also by clicking outside it | ✅ `NarrowWindowTest`, on desktop only |
 
 ### Leaving every page
 
 | ID | Test | Status |
 |---|---|---|
-| EXIT-1 | Register a patient: cancel goes back to the list and saves nothing | ⬜ |
-| EXIT-2 | Edit a patient: cancel goes back to the record and leaves the data as it was | ⬜ `test12b` uses it, without checking the data |
-| EXIT-3 | Admission: cancel goes back to the record without a stay | ⬜ |
-| EXIT-4 | Discharge: cancel goes back to the stay, still active | ⬜ |
+| EXIT-1 | Register a patient: cancel goes back to the list and saves nothing | ✅ `cancellingARegistration…` |
+| EXIT-2 | Edit a patient: cancel goes back to the record and leaves the data as it was | ✅ `cancellingAnEdit…` |
+| EXIT-3 | Admission: cancel goes back to the record without a stay | ✅ `cancellingAnAdmission…` |
+| EXIT-4 | Discharge: cancel goes back to the stay, still active | ✅ `cancellingADischarge…` |
 | EXIT-5 | Historia Clinica: close goes back to the stay | ✅ `test13b` |
-| EXIT-6 | New note: close goes back to the stay | ⬜ |
-| EXIT-7 | New note: "Descartar" asks first; cancelling keeps what was typed, confirming loses it | ⬜ |
-| EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ⬜ |
-| EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ⬜ |
+| EXIT-6 | New note: close goes back to the stay | ✅ `closingAnEmptyNote…` |
+| EXIT-7 | New note: "Descartar" asks first; cancelling keeps what was typed, confirming loses it | ✅ `discardingANote…` |
+| EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ✅ `closingAScale…` |
+| EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ✅ `cancellingAnAccountDialog…`, `cancellingAServiceOrBedDialog…`, `cancellingASuspension…` |
 | EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
-| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ❌ D3: nothing warns |
+| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ❌ D3: `closingAHalfWritten…` and `leavingAHalfFilled…`: nothing warns |
 
 ## 4. Features
 
@@ -254,8 +255,8 @@ the server would refuse should not be there.
 
 | ID | Test | Status |
 |---|---|---|
-| FAIL-1 | A page that can't load says so, and "Reintentar" loads it once the server is back | ⬜ needs SETUP-4 |
-| FAIL-2 | Saving without a connection explains it and keeps what was typed | ⬜ needs SETUP-4 |
+| FAIL-1 | A page that can't load says so, and "Reintentar" loads it once the server is back | ✅ `aPageThatCannotLoad…` |
+| FAIL-2 | Saving without a connection explains it and keeps what was typed | ✅ `aNoteThatCannotBeSaved…` |
 | FAIL-3 | An expired session leads to the sign-in page | ⬜ |
 | FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ⬜ |
 | FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ⬜ |

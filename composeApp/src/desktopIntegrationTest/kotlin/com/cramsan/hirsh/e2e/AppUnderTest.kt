@@ -6,8 +6,9 @@ import com.cramsan.cmpbridge.driver.DesktopBridgeDriver
 import com.cramsan.cmpbridge.driver.ManagedBridgeDriver
 import com.cramsan.cmpbridge.driver.WebBridgeDriver
 import kotlinx.coroutines.runBlocking
-import org.junit.After
-import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TestRule
+import org.junit.runners.model.Statement
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.io.File
@@ -35,11 +36,29 @@ abstract class LiveScenarios(protected val app: AppUnderTest) {
 
     protected val driver: BridgeDriver get() = app.driver
 
-    @Before
-    fun startApp() = app.start()
-
-    @After
-    fun stopApp() = app.stop()
+    /** Runs the app around each test, and saves what was on screen when one fails. */
+    @get:Rule
+    val runningApp = TestRule { test, description ->
+        object : Statement() {
+            override fun evaluate() {
+                ServerConnection.connect()
+                try {
+                    app.start()
+                    test.evaluate()
+                } catch (e: Throwable) {
+                    try {
+                        val directory = File(System.getProperty("e2e.failures")).apply { mkdirs() }
+                        File(directory, "${description.testClass.simpleName}.${description.methodName}.png").writeBytes(driver.screenshot())
+                    } catch (noScreenshot: Exception) {
+                        e.addSuppressed(noScreenshot)
+                    }
+                    throw e
+                } finally {
+                    app.stop()
+                }
+            }
+        }
+    }
 
     protected fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String) =
         scrollUntilVisible(tag, containerTag, step = 2 * app.wheelNotch)
@@ -65,7 +84,7 @@ abstract class LiveScenarios(protected val app: AppUnderTest) {
 }
 
 /** The real desktop app, in a process and a home directory of its own. */
-class DesktopApp : AppUnderTest {
+class DesktopApp(private val mainClass: String = "com.cramsan.hirsh.e2e.DesktopAppMainKt") : AppUnderTest {
 
     private var process: DesktopAppProcess? = null
     private var managedDriver: ManagedBridgeDriver? = null
@@ -75,7 +94,7 @@ class DesktopApp : AppUnderTest {
     override val wheelNotch = 1
 
     override fun start() = runBlocking {
-        val started = DesktopAppProcess.launch("com.cramsan.hirsh.e2e.DesktopAppMainKt")
+        val started = DesktopAppProcess.launch(mainClass)
         process = started
         managedDriver = ManagedBridgeDriver(started, DesktopBridgeDriver.connect(started.host, started.port))
     }

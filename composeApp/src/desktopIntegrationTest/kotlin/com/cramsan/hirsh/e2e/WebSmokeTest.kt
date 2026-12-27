@@ -86,7 +86,7 @@ class WebSmokeTest {
 
     @Test
     fun saysSoWhenTheServerCannotBeReached() = inBrowser("unreachable") {
-        route("$TEST_SERVER/**") { it.abort() }
+        route("${ServerConnection.ADDRESS}/**") { it.abort() }
         navigate(WebAppServer.ORIGIN)
         await("connection_failed", START_TIMEOUT_MS)
     }
@@ -106,6 +106,7 @@ class WebSmokeTest {
 
     /** Runs [steps] in a fresh browser session, and fails if the app crashed at any point. */
     private fun inBrowser(name: String, steps: Page.() -> Unit) {
+        ServerConnection.connect()
         browser.newContext().use { context ->
             // Chromium can't tell that a page it was handed directly is local, and by default keeps
             // other pages from calling this machine.
@@ -140,7 +141,7 @@ class WebSmokeTest {
 
     /** [action] must send a change to the backend, which must accept it. */
     private fun Page.assertSaves(action: () -> Unit) {
-        val response = waitForResponse({ it.url().startsWith(TEST_SERVER) && it.request().method() in WRITES }, action)
+        val response = waitForResponse({ it.url().startsWith(ServerConnection.ADDRESS) && it.request().method() in WRITES }, action)
         assertTrue(response.ok(), "${response.request().method()} ${response.url()} answered ${response.status()}")
     }
 

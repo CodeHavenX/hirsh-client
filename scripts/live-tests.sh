@@ -50,6 +50,7 @@ wait_for "The database" 60 docker exec "$database" psql -h 127.0.0.1 -U postgres
 
 export E2E_SERVER_URL="http://localhost:$(free_port)"
 export E2E_WEB_PORT=$(free_port)
+export E2E_CONNECTION_PORT=$(free_port)
 export HIRSH_ADMIN_USERNAME=admin HIRSH_ADMIN_PASSWORD=live-tests-only
 DB_PORT=$(docker port "$database" 5432/tcp | head -n 1 | sed 's/.*://') DB_PASSWORD=live-tests \
     SERVER_PORT=${E2E_SERVER_URL##*:} CORS_ALLOWED_ORIGIN="http://localhost:$E2E_WEB_PORT" STORAGE_BASE_PATH="$work/storage" \

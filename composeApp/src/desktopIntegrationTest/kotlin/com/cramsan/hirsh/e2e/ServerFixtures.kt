@@ -13,6 +13,7 @@ import com.cramsan.hirsh.model.ServiceRef
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.model.UserRef
 import com.cramsan.hirsh.model.Vitals
+import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
 import com.cramsan.hirsh.network.dto.LoginRequest
 import com.cramsan.hirsh.network.installApiErrorValidator
@@ -21,6 +22,7 @@ import com.cramsan.hirsh.repository.KtorClinicalNoteRepository
 import com.cramsan.hirsh.repository.KtorDrugRepository
 import com.cramsan.hirsh.repository.KtorEpisodeRepository
 import com.cramsan.hirsh.repository.KtorPatientRepository
+import com.cramsan.hirsh.repository.KtorScaleRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -49,6 +51,8 @@ enum class StaffRole { SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSY
 data class StaffAccount(val id: String, val username: String, val password: String)
 
 data class PatientOnServer(val id: String, val fullName: String, val medicalRecordNumber: String)
+
+data class ServiceOnServer(val id: String, val code: String, val name: String)
 
 data class StayOnServer(val id: String, val patient: PatientOnServer, val serviceName: String, val bedNumber: String)
 
@@ -85,29 +89,30 @@ object ServerFixtures {
 
     fun patient(): PatientOnServer = runBlocking { asAdmin { newPatient(it) } }
 
-    /** An active stay of a new patient, in a new service with that one bed. */
+    /** One for all stays: the app only lists the first 100 services. */
+    private val sharedService by lazy { runBlocking { asAdmin { newService(it) } } }
+
+    /** A service with no beds. */
+    fun emptyService(): ServiceOnServer = runBlocking { asAdmin { newService(it) } }
+
+    /** An active stay of a new patient, in a bed of its own. */
     fun stay(): StayOnServer = runBlocking {
         asAdmin { client ->
             val patient = newPatient(client)
-            val number = uniqueNumber()
-            val service = client.postJson(
-                "/api/v1/clinical-services",
-                buildJsonObject {
-                    put("code", "E2E-$number")
-                    put("name", "Servicio $number")
-                    put("type", "INPATIENT")
-                },
+            val service = sharedService
+            val bed = client.postJson(
+                "/api/v1/clinical-services/${service.id}/beds",
+                buildJsonObject { put("number", uniqueNumber()) },
             )
-            val bed = client.postJson("/api/v1/clinical-services/${service.string("id")}/beds", buildJsonObject { put("number", "01") })
             val me = client.get("/api/v1/auth/me").body<JsonObject>()
             val stay = KtorEpisodeRepository(client).addHospitalization(
                 patient.id,
-                ServiceRef(service.string("id"), service.string("name")),
+                ServiceRef(service.id, service.name),
                 BedRef(bed.string("id"), bed.string("number")),
                 UserRef(me.string("id"), me.string("username")),
                 "Ingreso de prueba",
             )
-            StayOnServer(stay.id, patient, service.string("name"), bed.string("number"))
+            StayOnServer(stay.id, patient, service.name, bed.string("number"))
         }
     }
 
@@ -126,6 +131,36 @@ object ServerFixtures {
             val prescribed = drug?.let { KtorDrugRepository(client).search(it).first() }
             notes.addEvolucion(stay.id, note(subjective, prescribed)).id.also { notes.signEvolucion(stay.id, it) }
         }
+    }
+
+    /** The PHQ-9, applied by the administrator on [noteId]. */
+    fun appliedScale(stay: StayOnServer, noteId: String) = runBlocking {
+        asAdmin { client ->
+            val scales = KtorScaleRepository(client)
+            val phq9 = scales.getScales().single { it.code == "PHQ-9" }
+            scales.applyScale(stay.id, noteId, phq9.id, (1..9).associate { "q$it" to 1 }, null).id
+        }
+    }
+
+    fun canSignIn(username: String, password: String): Boolean = runBlocking {
+        try {
+            signedIn(username, password) { true }
+        } catch (e: ApiException) {
+            false
+        }
+    }
+
+    private suspend fun newService(client: HttpClient): ServiceOnServer {
+        val number = uniqueNumber()
+        val service = client.postJson(
+            "/api/v1/clinical-services",
+            buildJsonObject {
+                put("code", "E2E-$number")
+                put("name", "Servicio $number")
+                put("type", "INPATIENT")
+            },
+        )
+        return ServiceOnServer(service.string("id"), service.string("code"), service.string("name"))
     }
 
     private suspend fun newPatient(client: HttpClient): PatientOnServer {

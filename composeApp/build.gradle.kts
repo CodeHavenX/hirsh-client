@@ -192,6 +192,7 @@ tasks.register<Test>("desktopIntegrationTest") {
     dependsOn("wasmJsBrowserDevelopmentExecutableDistribution")
     systemProperty("e2e.webApp", layout.buildDirectory.dir("dist/wasmJs/developmentExecutable").get().asFile.absolutePath)
     systemProperty("e2e.webReports", layout.buildDirectory.dir("reports/webSmokeTest").get().asFile.absolutePath)
+    systemProperty("e2e.failures", layout.buildDirectory.dir("reports/liveTestFailures").get().asFile.absolutePath)
 }
 
 // CI has no OS-level Playwright dependencies preinstalled (WebE2ETest's headless browser

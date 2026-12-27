@@ -1,6 +1,5 @@
 package com.cramsan.hirsh.e2e
 
-import com.cramsan.hirsh.TEST_SERVER
 import com.sun.net.httpserver.HttpServer
 import java.io.File
 import java.net.InetSocketAddress
@@ -12,7 +11,7 @@ import java.util.concurrent.Executors
  */
 private val PORT = System.getenv("E2E_WEB_PORT")?.toInt() ?: 3000
 
-/** Serves the built web app, pointed at [TEST_SERVER] the way a deployed one is: in its page. */
+/** Serves the built web app, pointed at [ServerConnection] the way a deployed one is: in its page. */
 object WebAppServer {
 
     val ORIGIN = "http://localhost:$PORT"
@@ -51,7 +50,7 @@ object WebAppServer {
         return when {
             !file.isFile -> null
             name == INDEX ->
-                file.readText().replace("<head>", "<head><meta name=\"hiss-api-base-url\" content=\"$TEST_SERVER\">").encodeToByteArray()
+                file.readText().replace("<head>", "<head><meta name=\"hiss-api-base-url\" content=\"${ServerConnection.ADDRESS}\">").encodeToByteArray()
             else -> file.readBytes()
         }
     }
