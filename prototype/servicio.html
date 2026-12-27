@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HISS — Camas del servicio</title>
+<link rel="stylesheet" href="shared/styles.css">
+</head>
+<body>
+
+<div id="app"></div>
+
+<!-- Add beds modal -->
+<div class="modal-scrim hidden" id="modal-beds">
+  <div class="modal">
+    <h2>Agregar camas</h2>
+    <div class="field">
+      <label>Numeros de cama <span class="req">*</span></label>
+      <input type="text" id="bed-numbers" placeholder="Ej: 01-12" oninput="previewBeds()">
+      <div class="error"></div>
+      <div class="hint">Una cama (A-12), varias (01, 02, 05) o un rango (01-12).</div>
+    </div>
+    <div style="font-size:13px" id="bed-preview"></div>
+    <div class="hint" style="font-size:12px;color:var(--ink2);line-height:1.5">Revisa los numeros: una cama no se puede borrar ni renombrar despues.</div>
+    <div class="form-foot">
+      <button class="btn btn-ghost" onclick="hideEl('modal-beds')">Cancelar</button>
+      <button class="btn btn-primary" id="bed-submit" onclick="saveBeds()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared/data.js"></script>
+<script src="shared/components.js"></script>
+<script>
+// servicio.html?servicio=s3 is a service with no beds yet.
+// One just added on servicios.html arrives whole in ?nuevo=, since it isn't in the sample data.
+const service = getParam('nuevo') ? JSON.parse(getParam('nuevo')) : SERVICES.find(s => s.id === getParam('servicio')) || SERVICES[0];
+
+document.getElementById('app').outerHTML = renderAppShell('services', {
+  title: service.name,
+  crumb: '<a href="servicios.html" style="color:inherit">Servicios y camas</a> ›',
+  actions: `<button class="btn btn-primary" onclick="openBedsModal()">+ Agregar camas</button>`
+}, `
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <span class="chip">${service.code}</span>
+    <span class="chip">${SERVICE_TYPES[service.type]}</span>
+    ${service.location ? `<span class="chip">${service.location}</span>` : ''}
+    ${service.capacity ? `<span class="chip">${service.capacity} camas autorizadas</span>` : ''}
+  </div>
+  <div id="beds"></div>
+`);
+
+const bedAction = (i, status, label) => `<a href="#" onclick="setBedStatus(${i}, '${status}');return false">${label}</a>`;
+
+// An occupied bed is only released by discharging or moving its patient, so it has no actions here.
+const BED_ACTIONS = {
+  AVAILABLE: i => `${bedAction(i, 'RESERVED', 'Reservar')} · ${bedAction(i, 'MAINTENANCE', 'Poner en mantenimiento')}`,
+  RESERVED: i => `${bedAction(i, 'AVAILABLE', 'Quitar reserva')} · ${bedAction(i, 'MAINTENANCE', 'Poner en mantenimiento')}`,
+  MAINTENANCE: i => bedAction(i, 'AVAILABLE', 'Habilitar'),
+  OCCUPIED: () => '<span style="color:var(--ink2)">Se libera con el alta</span>',
+};
+
+const BED_COLUMNS = [
+  { label: 'Cama', width: '0 0 90px', style: 'font-weight:600', render: b => b.number },
+  { label: 'Estado', width: '0 0 140px', render: b => `<span class="badge ${BED_STATUSES[b.status].badge}">${BED_STATUSES[b.status].label}</span>` },
+  { label: 'Paciente', width: 1, render: b => b.patient ? `${b.patient} <span class="count">desde ${b.since}</span>` : '—' },
+  { label: 'Acciones', width: '0 0 280px', style: 'font-size:12px', render: (b, i) => BED_ACTIONS[b.status](i) },
+];
+
+function render() {
+  const count = status => service.beds.filter(b => b.status === status).length;
+  document.getElementById('beds').innerHTML = service.beds.length ? `
+    <div class="count" style="margin-bottom:10px">
+      Total ${service.beds.length} · Disponibles ${count('AVAILABLE')} · Ocupadas ${count('OCCUPIED')} · Reservadas ${count('RESERVED')} · Mantenimiento ${count('MAINTENANCE')}
+    </div>
+    <div class="table">${renderDataTable(BED_COLUMNS, service.beds)}</div>` : `
+    <div class="empty-state" style="padding:36px 20px">
+      <div style="font-weight:600;color:var(--ink);margin-bottom:6px">Este servicio no tiene camas</div>
+      <div style="margin-bottom:16px">Agrega al menos una para poder hospitalizar pacientes aqui.</div>
+      <button class="btn btn-primary" onclick="openBedsModal()">+ Agregar camas</button>
+    </div>`;
+}
+
+function setBedStatus(idx, status) {
+  service.beds[idx].status = status;
+  render();
+}
+
+function openBedsModal() {
+  document.getElementById('bed-numbers').value = '';
+  previewBeds();
+  showEl('modal-beds');
+}
+
+function previewBeds() {
+  const numbers = parseBedNumbers(document.getElementById('bed-numbers').value) || [];
+  setFieldError('bed-numbers', null);
+  document.getElementById('bed-preview').textContent = numbers.length > 1
+    ? `Se agregaran ${numbers.length} camas: ${numbers.length > 6 ? `${numbers.slice(0, 3).join(', ')} ... ${numbers.at(-1)}` : numbers.join(', ')}`
+    : '';
+}
+
+function saveBeds() {
+  const numbers = parseBedNumbers(document.getElementById('bed-numbers').value);
+  const taken = (numbers || []).filter(n => service.beds.some(b => b.number === n));
+  const error = !numbers ? 'Escribe el rango de menor a mayor, con 100 camas como maximo'
+    : !numbers.length ? 'Completa este campo'
+    : taken.length ? `Ya existe en este servicio: ${taken.join(', ')}`
+    : numbers.some(n => n.length > 20) ? 'Usa 20 caracteres como maximo' : null;
+  if (setFieldError('bed-numbers', error)) {
+    document.getElementById('bed-preview').textContent = '';
+    return;
+  }
+  service.beds.push(...numbers.map(number => ({ number, status: 'AVAILABLE' })));
+  service.beds.sort((a, b) => a.number.localeCompare(b.number, 'es', { numeric: true }));
+  hideEl('modal-beds');
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>

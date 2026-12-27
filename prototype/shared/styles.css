@@ -70,6 +70,7 @@ body { font-family: var(--font); font-size: 14px; color: var(--ink); background:
 .btn:hover { background: var(--paper); }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: #256a75; }
+.btn:disabled { opacity: .5; pointer-events: none; }
 .btn-ghost { border-style: dashed; background: transparent; }
 .btn-ghost:hover { background: var(--paper); }
 .btn-danger { border-color: var(--warn); color: var(--warn); border-style: dashed; background: transparent; }
@@ -107,6 +108,12 @@ body { font-family: var(--font); font-size: 14px; color: var(--ink); background:
 .field input[readonly] { background: var(--accent-wash); }
 .field textarea { resize: vertical; min-height: 60px; }
 .field .hint { font-family: var(--mono); font-size: 10px; color: var(--ink2); }
+.field select:disabled { background: transparent; color: var(--ink2); opacity: 1; }
+.field.invalid input, .field.invalid select { border-color: var(--warn); }
+.field .error { font-size: 11px; color: var(--warn); line-height: 1.4; }
+.field .error:empty { display: none; }
+.field .notice { font-size: 12px; line-height: 1.5; color: var(--ink2); background: var(--accent-wash); border-radius: var(--radius); padding: 8px 12px; }
+.field .notice a { color: var(--accent); }
 .form-foot { display: flex; justify-content: flex-end; gap: 10px; max-width: 860px; margin-top: 8px; }
 .modal .form-foot, .profile-card .form-foot { max-width: none; }
 

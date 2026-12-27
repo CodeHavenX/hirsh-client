@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HISS — Servicios y camas</title>
+<link rel="stylesheet" href="shared/styles.css">
+</head>
+<body>
+
+<div id="app"></div>
+
+<!-- Add / edit service modal: one form, since only the code differs -->
+<div class="modal-scrim hidden" id="modal-service">
+  <div class="modal">
+    <h2 id="svc-title"></h2>
+    <div class="field">
+      <label>Nombre <span class="req">*</span></label>
+      <input type="text" id="svc-name" maxlength="150" placeholder="Ej: Hospitalizacion Varones">
+      <div class="error"></div>
+    </div>
+    <div class="field">
+      <label>Codigo <span class="req">*</span></label>
+      <input type="text" id="svc-code" maxlength="20" placeholder="Ej: HOSP-A">
+      <div class="error"></div>
+      <div class="hint" id="svc-code-hint"></div>
+    </div>
+    <div class="field">
+      <label>Tipo <span class="req">*</span></label>
+      <select id="svc-type"></select>
+      <div class="error"></div>
+    </div>
+    <div class="field">
+      <label>Ubicacion (opcional)</label>
+      <input type="text" id="svc-location" maxlength="100" placeholder="Ej: Pabellon 2, segundo piso">
+    </div>
+    <div class="field">
+      <label>Camas autorizadas (opcional)</label>
+      <input type="text" id="svc-capacity" inputmode="numeric" placeholder="Ej: 24">
+      <div class="error"></div>
+      <div class="hint">Solo informativo. Las camas se agregan en "Ver camas".</div>
+    </div>
+    <div class="form-foot">
+      <button class="btn btn-ghost" onclick="hideEl('modal-service')">Cancelar</button>
+      <button class="btn btn-primary" id="svc-submit" onclick="saveService()"></button>
+    </div>
+  </div>
+</div>
+
+<!-- Deactivate confirm modal -->
+<div class="modal-scrim hidden" id="modal-deactivate">
+  <div class="modal">
+    <h2>Desactivar servicio</h2>
+    <p style="font-size:13px;color:var(--ink2);line-height:1.5">¿Desactivar <b id="deactivate-name"></b>? Ya no se podra elegir al hospitalizar un paciente. Las hospitalizaciones actuales y anteriores se mantienen. Un administrador puede reactivarlo en cualquier momento.</p>
+    <div class="form-foot">
+      <button class="btn btn-ghost" onclick="hideEl('modal-deactivate')">Cancelar</button>
+      <button class="btn btn-danger" onclick="setActive(selected, false); hideEl('modal-deactivate')">Desactivar</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared/data.js"></script>
+<script src="shared/components.js"></script>
+<script>
+// servicios.html?estado=vacio shows a hospital that has not been set up yet.
+const services = getParam('estado') === 'vacio' ? [] : SERVICES;
+let selected = null;
+
+document.getElementById('app').outerHTML = renderAppShell('services', {
+  title: 'Servicios y camas',
+  actions: `<button class="btn btn-primary" onclick="openServiceModal(null)">+ Agregar servicio</button>`
+}, `
+  <div style="display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10px;color:var(--accent);margin-bottom:4px">
+    <span class="tag">ADMIN</span>
+    Visible solo para administradores
+  </div>
+  <div id="services-list"></div>
+`);
+
+// Without an available bed nobody can be admitted, so that is what stands out.
+function renderBedCount(s) {
+  if (!s.beds.length) return '<span class="badge badge-warn">Sin camas</span>';
+  const free = availableBeds(s).length;
+  return `<span style="${free ? '' : 'color:var(--warn)'}">${free} de ${s.beds.length} libres</span>`;
+}
+
+const SERVICE_COLUMNS = [
+  { label: 'Servicio', width: 2, style: 'font-weight:600', render: s => s.name },
+  { label: 'Codigo', width: '0 0 80px', style: 'font-family:var(--mono);font-size:11px', render: s => s.code },
+  { label: 'Tipo', width: '0 0 130px', render: s => SERVICE_TYPES[s.type] },
+  { label: 'Camas', width: '0 0 115px', render: renderBedCount },
+  { label: 'Estado', width: '0 0 95px', render: s => `<span class="badge ${s.active ? 'badge-done' : 'badge-off'}">${s.active ? 'Activo' : 'Inactivo'}</span>` },
+  { label: 'Acciones', width: '0 0 200px', style: 'font-size:12px', render: (s, i) => s.active ?
+    `<a href="${buildUrl('servicio.html', s.id === 'new' ? { nuevo: JSON.stringify(s) } : { servicio: s.id })}">Ver camas</a> · <a href="#" onclick="openServiceModal(${i});return false">Editar</a> · <a href="#" style="color:var(--warn)" onclick="openDeactivateModal(${i});return false">Desactivar</a>` :
+    `<a href="#" onclick="setActive(${i}, true);return false">Reactivar</a>` },
+];
+
+function render() {
+  document.getElementById('services-list').innerHTML = services.length
+    ? `<div class="table">${renderDataTable(SERVICE_COLUMNS, services, { rowClass: s => s.active ? '' : 'tr-off' })}</div>`
+    : `<div class="empty-state" style="padding:36px 20px">
+         <div style="font-weight:600;color:var(--ink);margin-bottom:6px">Todavia no hay servicios</div>
+         <div style="margin-bottom:16px">Agrega los servicios del hospital y sus camas para poder hospitalizar pacientes.</div>
+         <button class="btn btn-primary" onclick="openServiceModal(null)">+ Agregar servicio</button>
+       </div>`;
+}
+
+function openServiceModal(idx) {
+  selected = idx;
+  const s = idx === null ? null : services[idx];
+  document.getElementById('svc-title').textContent = s ? `Editar servicio · ${s.name}` : 'Agregar servicio';
+  document.getElementById('svc-submit').textContent = s ? 'Guardar cambios' : 'Crear servicio';
+  document.getElementById('svc-code-hint').textContent = s ? 'El codigo no se puede cambiar.' : 'Corto y unico. No se podra cambiar despues.';
+  document.getElementById('svc-type').innerHTML = '<option value="">Seleccionar...</option>' +
+    Object.entries(SERVICE_TYPES).map(([k, label]) => `<option value="${k}">${label}</option>`).join('');
+  document.getElementById('svc-name').value = s ? s.name : '';
+  document.getElementById('svc-code').value = s ? s.code : '';
+  document.getElementById('svc-code').readOnly = !!s;
+  document.getElementById('svc-type').value = s ? s.type : '';
+  document.getElementById('svc-location').value = s ? s.location : '';
+  document.getElementById('svc-capacity').value = s && s.capacity ? s.capacity : '';
+  ['svc-name', 'svc-code', 'svc-type', 'svc-capacity'].forEach(id => setFieldError(id, null));
+  showEl('modal-service');
+}
+
+function saveService() {
+  const value = id => document.getElementById(id).value.trim();
+  const code = value('svc-code').toUpperCase();
+  const taken = selected === null && services.some(s => s.code === code);
+  const errors = [
+    setFieldError('svc-name', value('svc-name') ? null : 'Completa este campo'),
+    setFieldError('svc-code', !code ? 'Completa este campo' : taken ? 'Ya existe un servicio con ese codigo' : null),
+    setFieldError('svc-type', value('svc-type') ? null : 'Selecciona una opcion'),
+    setFieldError('svc-capacity', /^\d*$/.test(value('svc-capacity')) ? null : 'Escribe un numero, por ejemplo 24'),
+  ];
+  if (errors.some(Boolean)) return;
+  const data = { name: value('svc-name'), code, type: value('svc-type'), location: value('svc-location'), capacity: Number(value('svc-capacity')) || null };
+  if (selected === null) services.push({ id: 'new', active: true, beds: [], ...data });
+  else Object.assign(services[selected], data);
+  hideEl('modal-service');
+  render();
+}
+
+function openDeactivateModal(idx) {
+  selected = idx;
+  document.getElementById('deactivate-name').textContent = services[idx].name;
+  showEl('modal-deactivate');
+}
+
+function setActive(idx, active) {
+  services[idx].active = active;
+  render();
+}
+
+render();
+</script>
+
+</body>
+</html>

@@ -24,29 +24,18 @@ document.getElementById('app').outerHTML = renderAppShell('patients', {
       <div class="form-cap">Datos de ingreso</div>
       <div class="field">
         <label>Servicio <span class="req">*</span></label>
-        <select id="adm-servicio">
-          <option value="">Seleccionar...</option>
-          <option>Emergencia - Topico de Medicina</option>
-          <option>Medicina General</option>
-          <option>Psiquiatria (UHSMA)</option>
-          <option>Pediatria</option>
-          <option>Gineco-Obstetricia</option>
-          <option>Cirugia</option>
-        </select>
+        <select id="adm-servicio" onchange="renderBeds()"></select>
+        <div id="adm-servicio-notice"></div>
       </div>
       <div class="field">
         <label>Cama <span class="req">*</span></label>
-        <input type="text" placeholder="Ej: 12" id="adm-cama">
+        <select id="adm-cama"></select>
+        <div id="adm-cama-notice"></div>
       </div>
       <div class="field">
         <label>Medico responsable <span class="req">*</span></label>
-        <select id="adm-medico">
-          <option value="">Seleccionar medico...</option>
-          <option>Dr. Patel</option>
-          <option>Dr. Reyes</option>
-          <option>Dr. Lin</option>
-          <option>Dr. Hirsh</option>
-        </select>
+        <select id="adm-medico"></select>
+        <div id="adm-medico-notice"></div>
       </div>
       <div class="field">
         <label>Fecha de ingreso <span class="req">*</span></label>
@@ -61,7 +50,7 @@ document.getElementById('app').outerHTML = renderAppShell('patients', {
     <div class="form-col">
       <div class="form-cap">Motivo de ingreso</div>
       <div class="field">
-        <label>Motivo <span class="req">*</span></label>
+        <label>Motivo (opcional)</label>
         <textarea placeholder="Ej: Sintomas respiratorios, heteroagresividad, control de hipertension..." rows="4" id="adm-motivo"></textarea>
         <div class="hint">El detalle completo (antecedentes, examen, diagnostico) se documenta en la Historia Clinica de la hospitalizacion.</div>
       </div>
@@ -70,9 +59,45 @@ document.getElementById('app').outerHTML = renderAppShell('patients', {
 
   <div class="form-foot">
     <a class="btn btn-ghost" href="${buildUrl('record.html', { patient: patient.id })}">Cancelar</a>
-    <button class="btn btn-primary" onclick="registerHospitalization()">Admitir paciente</button>
+    <button class="btn btn-primary" id="adm-submit" onclick="registerHospitalization()">Admitir paciente</button>
   </div>
 `);
+
+// Nothing to choose from is explained in place, with a link for whoever can fix it.
+//   admision.html?estado=vacio            no services and no physicians, as a doctor sees it
+//   admision.html?estado=vacio&rol=admin  the same, as an administrator sees it
+// Medicina General has every bed taken, and Emergencia has none.
+const isEmpty = getParam('estado') === 'vacio';
+const isAdmin = getParam('rol') === 'admin';
+const services = isEmpty ? [] : SERVICES.filter(s => s.active);
+const physicians = isEmpty ? [] : ACCOUNTS.filter(a => a.role === 'Medico' && a.status === 'active');
+
+function fillSelect(id, options, placeholder, notice) {
+  const select = document.getElementById(id);
+  select.disabled = !options.length;
+  select.innerHTML = `<option value="">${placeholder}</option>` + options.map(o => `<option>${o}</option>`).join('');
+  document.getElementById(id + '-notice').innerHTML = notice ? `<div class="notice">${notice}</div>` : '';
+}
+
+const fixIt = (href, label, request) => isAdmin ? `<a href="${href}">${label}</a>` : request;
+
+function renderBeds() {
+  const service = services.find(s => s.name === document.getElementById('adm-servicio').value);
+  const beds = service ? availableBeds(service).map(b => b.number) : [];
+  const notice = !service || beds.length ? null
+    : service.beds.length ? 'Todas las camas de este servicio estan ocupadas o fuera de uso. Elige otro servicio.'
+    : 'Este servicio no tiene camas registradas. ' +
+      fixIt(buildUrl('servicio.html', { servicio: service.id }), 'Agregar camas', 'Elige otro o pide a un administrador que las agregue.');
+  fillSelect('adm-cama', beds, service ? (beds.length ? 'Seleccionar...' : 'Sin camas disponibles') : 'Elige primero el servicio', notice);
+}
+
+fillSelect('adm-servicio', services.map(s => s.name), services.length ? 'Seleccionar...' : 'Sin servicios',
+  services.length ? null : 'Todavia no hay servicios registrados. ' + fixIt('servicios.html?estado=vacio', 'Agregar servicios', 'Pide a un administrador que los agregue.'));
+fillSelect('adm-medico', physicians.map(a => a.name), physicians.length ? 'Seleccionar medico...' : 'Sin medicos',
+  physicians.length ? null : 'Todavia no hay medicos registrados. ' + (isAdmin ? 'Crea una cuenta con el rol Attending Physician. ' : '') +
+    fixIt('accounts.html', 'Ir a Cuentas', 'Pide a un administrador que cree sus cuentas.'));
+renderBeds();
+document.getElementById('adm-submit').disabled = !services.length || !physicians.length;
 
 const now = new Date();
 document.getElementById('adm-fecha').value = now.toISOString().slice(0, 10);

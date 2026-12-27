@@ -16,6 +16,10 @@ function renderSidebar(activePage) {
           <span class="ico ico-round"></span> Cuentas
           <span class="tag">admin</span>
         </a>
+        <a class="nav-item ${activePage === 'services' ? 'active' : ''}" href="servicios.html">
+          <span class="ico"></span> Servicios
+          <span class="tag">admin</span>
+        </a>
       </div>
       <div class="nav-divider">Fase 2</div>
       <div class="nav">

@@ -604,6 +604,58 @@ const ACCOUNTS = [
   { name: 'Dr. Tom Veer', username: 'tveer', role: 'Medico', status: 'off', lastLogin: '—' },
 ];
 
+// Clinical services and their beds. `type` and bed `status` are the backend's own enum values.
+const SERVICE_TYPES = {
+  INPATIENT: 'Hospitalizacion', EMERGENCY: 'Emergencia', ICU: 'Cuidados intensivos',
+  OUTPATIENT: 'Consulta externa', OTHER: 'Otro',
+};
+const BED_STATUSES = {
+  AVAILABLE: { label: 'Disponible', badge: 'badge-done' },
+  OCCUPIED: { label: 'Ocupada', badge: '' },
+  RESERVED: { label: 'Reservada', badge: 'badge-prog' },
+  MAINTENANCE: { label: 'Mantenimiento', badge: 'badge-off' },
+};
+const SERVICES = [
+  { id: 's1', code: 'UHSMA', name: 'Psiquiatria (UHSMA)', type: 'INPATIENT', location: 'Pabellon 2, segundo piso', capacity: 8, active: true,
+    beds: [
+      { number: '01', status: 'OCCUPIED', patient: PATIENTS[0].name, since: '28 May 2026' },
+      { number: '02', status: 'AVAILABLE' }, { number: '03', status: 'AVAILABLE' },
+      { number: '04', status: 'RESERVED' }, { number: '05', status: 'MAINTENANCE' }, { number: '06', status: 'AVAILABLE' },
+    ] },
+  { id: 's2', code: 'MED-GEN', name: 'Medicina General', type: 'INPATIENT', location: 'Pabellon 1, primer piso', capacity: 24, active: true,
+    beds: [
+      { number: '08', status: 'OCCUPIED', patient: PATIENTS[1].name, since: '30 May 2026' },
+      { number: '12', status: 'OCCUPIED', patient: PATIENTS[2].name, since: '01 Jun 2026' },
+    ] },
+  { id: 's3', code: 'EMERG', name: 'Emergencia - Topico de Medicina', type: 'EMERGENCY', location: 'Primer piso', capacity: null, active: true, beds: [] },
+  { id: 's4', code: 'PED', name: 'Pediatria', type: 'INPATIENT', location: '', capacity: 10, active: false,
+    beds: [{ number: '01', status: 'AVAILABLE' }] },
+];
+
+function availableBeds(service) { return service.beds.filter(b => b.status === 'AVAILABLE'); }
+
+// "01-12, 15" -> ['01', ..., '12', '15']. Only number-number is a range, so "A-12" stays one bed.
+// Null for a backwards or oversized range: taken literally it would create one bed nobody can delete.
+function parseBedNumbers(text) {
+  let valid = true;
+  const numbers = text.split(',').map(t => t.trim()).filter(Boolean).flatMap(token => {
+    const range = token.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (!range) return [token];
+    const from = Number(range[1]), to = Number(range[2]);
+    if (to < from || to - from >= 100) { valid = false; return []; }
+    return Array.from({ length: to - from + 1 }, (_, i) => String(from + i).padStart(range[1].length, '0'));
+  });
+  return valid ? [...new Set(numbers)] : null;
+}
+
+// Marks a .field as invalid with a message, or clears it when there is none.
+function setFieldError(id, message) {
+  const field = document.getElementById(id).closest('.field');
+  field.classList.toggle('invalid', !!message);
+  field.querySelector('.error').textContent = message || '';
+  return !!message;
+}
+
 // State helpers using localStorage
 const Store = {
   get(key) { try { return JSON.parse(localStorage.getItem('hiss_' + key)); } catch { return null; } },
