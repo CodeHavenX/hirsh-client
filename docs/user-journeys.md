@@ -1,0 +1,283 @@
+# User journeys and their tests
+
+What people can do in HISS, and the test that proves each thing works. We work test first: write the
+tests in a section, watch them fail or pass, then fix the app until all of them pass.
+
+These are live tests. They click and type through the real app, on desktop and in a browser, against
+a real backend and database (see "Running the test suite against a real backend" in the
+[README](../README.md)). Details such as each validation message stay in the unit tests.
+
+## How to read the lists
+
+| Status | Meaning |
+|---|---|
+| ✅ | Written and passing. The scenario's name is given. |
+| ⬜ | To write. We expect the app to pass. |
+| ❌ | To write. From reading the code, we expect the app to **fail**. Not confirmed by running it. D1 to D5 refer to the [decisions](#decisions). |
+| ⛔ | Can't be tested yet; the reason is given. |
+
+A test is done when it passes on desktop and in a browser. If it only makes sense on one, it says so.
+Names such as `test05` are in `HissE2EScenarios.kt`. Tests that start from the server's side are
+named in full.
+
+## Order of work
+
+1. **Groundwork**: what the other tests need.
+2. **Roles**: every test so far signs in as the administrator, so this is the biggest unknown.
+3. **Navigation**: every page can be reached, and left by each of its exits.
+4. **Features**, section by section, clinical work first.
+5. **When things go wrong**: lost connection, expired session, two people at once.
+
+---
+
+## 1. Groundwork
+
+| ID | Needed for | Status |
+|---|---|---|
+| SETUP-1 | One command that starts a clean database and backend, runs the live tests, and stops them | ⬜ |
+| SETUP-2 | A helper that creates an account with a given role and signs in as it | ⬜ |
+| SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ⬜ |
+| SETUP-4 | A way to cut the connection to the server in the middle of a test | ⬜ |
+| SETUP-5 | The live tests run on GitHub for every push to `main` ([#68](https://github.com/CodeHavenX/hirsh-client/issues/68)) | ⬜ |
+
+## 2. Roles
+
+What the server allows each role, from its own seed data. The app should offer exactly this: a button
+the server would refuse should not be there.
+
+| Action | Admin | Attending | Resident | Nursing | Psychologist | Auditor |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| See patients, records and stays | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Register a patient | ✓ | ✓ | ✓ | – | – | – |
+| Edit a patient and their allergies | ✓ | ✓ | ✓ | ✓ | – | – |
+| Admit a patient | ✓ | ✓ | ✓ | – | – | – |
+| Discharge a patient | ✓ | ✓ | – | – | – | – |
+| Read notes | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Write notes | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Sign notes (also takes a CMP number) | ✓ | ✓ | – | ✓ | ✓ | – |
+| Suspend a treatment | ✓ | ✓ | – | – | – | – |
+| See applied scales | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| Apply a scale | ✓ | ✓ | ✓ | – | ✓ | – |
+| Download a PDF | ✓ | ✓ | – | – | ✓ | – |
+| See who accessed a record | ✓ | – | – | – | – | ✓ |
+| Manage accounts | ✓ | – | – | – | – | – |
+| Manage services and beds | ✓ | – | – | – | – | – |
+
+| ID | Test | Status |
+|---|---|---|
+| ROLE-1 | The administrator sees Pacientes, Perfil, Cuentas and Servicios | ✅ `test04` (checks Cuentas only) |
+| ROLE-2 | Every other role signs in and sees neither Cuentas nor Servicios | ⬜ replaces `test03` |
+| ROLE-3 | An attending physician admits a patient, writes and signs a note, and discharges the patient | ⬜ |
+| ROLE-4 | A resident admits a patient and writes a note, which stays "Pendiente de firma" | ⬜ |
+| ROLE-5 | A resident is not offered: sign, discharge, suspend a treatment, download a PDF | ❌ discharge is offered |
+| ROLE-6 | An attending physician signs the note a resident left pending | ⬜ |
+| ROLE-7 | A nurse edits a patient and writes a note | ⬜ |
+| ROLE-8 | A nurse is not offered: register, admit, discharge, suspend, apply a scale, download a PDF | ❌ register, admit and discharge are offered |
+| ROLE-9 | A psychologist applies a scale and downloads a signed note | ⬜ |
+| ROLE-10 | A psychologist is not offered: register, edit, admit, discharge, suspend | ❌ all but suspend are offered |
+| ROLE-11 | An auditor signs in and reaches the access history | ❌ D1: lands on a patient list the server refuses |
+| ROLE-12 | A role allowed to sign, on an account with no CMP number, is told why a note was not signed | ❌ only shows "Pendiente de firma" |
+| ROLE-13 | Only the administrator and the auditor are offered "Registro de accesos" | ⬜ |
+
+## 3. Navigation
+
+### Reaching every page
+
+| ID | Test | Status |
+|---|---|---|
+| NAV-1 | Each menu entry opens its page and is marked as the current one | ⬜ |
+| NAV-2 | Patients → record → access history → back to the record | ✅ `test08` |
+| NAV-3 | Patients → record → an existing stay → an existing note, each found by clicking its card | ⬜ |
+| NAV-4 | A stay → a scale already applied opens the note it was applied on | ⬜ |
+| NAV-5 | Services → a service's beds → back to services | ⬜ |
+| NAV-6 | From a half-filled admission form, the links to add services, beds or physicians open the right page | ⬜ |
+| NAV-7 | After NAV-6, the user can get back to the admission form | ❌ D2: there is no way back from Servicios or Cuentas |
+| NAV-8 | On a narrow window, the menu opens, goes to a page and closes, also by clicking outside it | ⬜ |
+
+### Leaving every page
+
+| ID | Test | Status |
+|---|---|---|
+| EXIT-1 | Register a patient: cancel goes back to the list and saves nothing | ⬜ |
+| EXIT-2 | Edit a patient: cancel goes back to the record and leaves the data as it was | ⬜ `test12b` uses it, without checking the data |
+| EXIT-3 | Admission: cancel goes back to the record without a stay | ⬜ |
+| EXIT-4 | Discharge: cancel goes back to the stay, still active | ⬜ |
+| EXIT-5 | Historia Clinica: close goes back to the stay | ✅ `test13b` |
+| EXIT-6 | New note: close goes back to the stay | ⬜ |
+| EXIT-7 | New note: "Descartar" asks first; cancelling keeps what was typed, confirming loses it | ⬜ |
+| EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ⬜ |
+| EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ⬜ |
+| EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
+| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ❌ D3: nothing warns |
+
+## 4. Features
+
+### 4.1 Signing in and the account
+
+| ID | Test | Status |
+|---|---|---|
+| AUTH-1 | Blank user and password are rejected | ✅ `test01` |
+| AUTH-2 | A wrong password is rejected with a message | ⬜ |
+| AUTH-3 | A deactivated account cannot sign in | ⬜ replaces `test02` |
+| AUTH-4 | Enter in the password field signs in | ⬜ |
+| AUTH-5 | The password can be shown and hidden | ⬜ |
+| AUTH-6 | Closing and reopening the app, or reloading the page, keeps the session | ⬜ `WebSmokeTest` covers the reload |
+| AUTH-7 | Signing out goes to the sign-in page, and reopening the app stays there | ✅ `test20` (without reopening) |
+| AUTH-8 | A blank password change shows which fields are missing | ✅ `test15` |
+| AUTH-9 | A password change works: the new password signs in and the old one doesn't | ⛔ desktop: `cmp-bridge` can't type into password fields ([cmp-bridge#32](https://github.com/CRamsan/cmp-bridge/issues/32)); replaces `test15b` |
+| AUTH-10 | A wrong current password is explained | ⛔ desktop, as AUTH-9 |
+| AUTH-11 | Whoever signs in with a temporary password must choose a new one | ❌ D4: nothing asks for it |
+
+### 4.2 Connecting to a server
+
+| ID | Test | Status |
+|---|---|---|
+| SERVER-1 | The first launch asks for the server; a valid address leads to the sign-in page | ⬜ `FirstLaunchRealBackendTest` covers it without the screen |
+| SERVER-2 | An invalid address, a server that doesn't answer and one that isn't HISS are each explained | ⬜ |
+| SERVER-3 | An unencrypted address warns, and connects only once accepted | ⬜ |
+| SERVER-4 | "Opciones avanzadas" → "Cambiar servidor" changes it, and cancelling keeps the old one | ⬜ |
+| SERVER-5 | If the server can't be reached at launch, the user can retry or change it | ⬜ `WebSmokeTest` covers the message |
+
+### 4.3 Patients
+
+| ID | Test | Status |
+|---|---|---|
+| PAT-1 | The list shows a newly registered patient | ✅ `test05` |
+| PAT-2 | Searching keeps matches and drops the rest | ✅ `test14b` |
+| PAT-3 | A search with no results says so | ⬜ |
+| PAT-4 | Registering with blank fields marks each one that is missing | ✅ `test09` |
+| PAT-5 | A registered patient opens with the data that was typed | ✅ `test11` |
+| PAT-6 | Registering with allergies saves each one | ✅ `test11b` |
+| PAT-7 | A possible duplicate is warned about, with a link to the existing patient | ✅ `test10` |
+| PAT-8 | A record number or document already in use is explained | ⬜ |
+| PAT-9 | Editing the phone saves it | ✅ `test12` |
+| PAT-10 | Editing the name and blood type saves them | ⬜ |
+| PAT-11 | An allergy can be added, changed and removed | ✅ `test12b` |
+| PAT-12 | A record without stays says so | ✅ `test07` |
+| PAT-13 | A record with an open stay shows it and doesn't offer another admission | ✅ `test06` |
+| PAT-14 | After a discharge, the record offers a new admission and keeps the old stay | ⬜ |
+| PAT-15 | The access history lists real visits to that patient | ✅ `test08` |
+
+### 4.4 Admission and stay
+
+| ID | Test | Status |
+|---|---|---|
+| STAY-1 | Admitting with blank fields shows what is missing | ✅ `test14` |
+| STAY-2 | Admitting opens the new stay, and its bed shows as occupied | ✅ `test14` (without the bed) |
+| STAY-3 | A service without beds, or with all of them taken, says so | ⬜ |
+| STAY-4 | A stay without notes says so | ✅ `test13` |
+| STAY-5 | A new stay's complete record downloads as a PDF once its notes are signed | ✅ `test13f` |
+| STAY-6 | Discharging is refused while a note is unsigned, and lists which | ✅ `test13b` |
+| STAY-7 | Discharging with blank fields shows what is missing | ⬜ |
+| STAY-8 | Discharging closes the stay | ✅ `test14` |
+| STAY-9 | Discharging frees the bed | ⬜ |
+| STAY-10 | The chosen discharge diagnosis can be changed, and the next appointment and follow-up plan are saved | ⬜ |
+| STAY-11 | A discharged stay can be read but doesn't offer a new note | ❌ D5: "+ Nueva evolucion" is still offered |
+
+### 4.5 Historia Clinica
+
+| ID | Test | Status |
+|---|---|---|
+| HC-1 | Saving a section makes it a draft pending signature | ✅ `test13b` |
+| HC-2 | It can be signed once its 6 sections are saved | ✅ `test14` |
+| HC-3 | Until then, "Firmar" can't be used | ⬜ |
+| HC-4 | Every field of the 6 sections is still there after closing and reopening | ⬜ |
+| HC-5 | Once signed, it can be read but not changed | ⬜ |
+| HC-6 | The print preview opens and closes | ⬜ |
+| HC-7 | Once signed, it downloads as a PDF | ⬜ |
+
+### 4.6 Notes (evoluciones)
+
+| ID | Test | Status |
+|---|---|---|
+| NOTE-1 | Saving with blank fields shows what is missing | ✅ `test14` |
+| NOTE-2 | A signer's note is signed when saved, and shows as read only | ✅ `test13c` |
+| NOTE-3 | Assessment, plan and other treatments are saved and shown | ⬜ |
+| NOTE-4 | The six vital signs are saved and shown | ⬜ |
+| NOTE-5 | Several diagnoses, with their codes, can be added and removed | ⬜ |
+| NOTE-6 | Exams can be added and removed, and show in the "Examenes" tab with their observations | ⬜ |
+| NOTE-7 | The plain text for SIS is copied | ✅ `test13c` |
+| NOTE-8 | The print preview opens and closes | ✅ `test14` |
+| NOTE-9 | A signed note downloads as a PDF | ✅ `test13f` |
+| NOTE-10 | A pending note can be signed later from its own page | ⬜ with ROLE-6 |
+
+### 4.7 Prescriptions and treatments
+
+| ID | Test | Status |
+|---|---|---|
+| RX-1 | A prescribed drug becomes an active treatment of the stay | ✅ `test13e` |
+| RX-2 | A treatment can be suspended, giving a reason | ✅ `test13e` |
+| RX-3 | An active treatment also shows on the patient's record | ⬜ |
+| RX-4 | Prescribing a drug the patient is allergic to warns about it | ⬜ |
+| RX-5 | The chosen drug can be changed, and a prescription removed | ⬜ |
+| RX-6 | Route, duration and instructions are saved and shown | ⬜ |
+| RX-7 | A drug that isn't in the formulary says there are no results | ⬜ |
+
+### 4.8 Scales
+
+| ID | Test | Status |
+|---|---|---|
+| SCALE-1 | A PHQ-9 is scored as it is answered, and shows on the stay | ✅ `test13d` |
+| SCALE-2 | A suicide risk answer warns, asks for confirmation and marks the stay | ✅ `test13d` |
+| SCALE-3 | "Revisar respuestas" goes back to the answers without saving | ⬜ |
+| SCALE-4 | Saving with unanswered items marks them | ⬜ |
+| SCALE-5 | Applying a scale twice shows how the score changed | ⬜ |
+
+### 4.9 Staff accounts
+
+| ID | Test | Status |
+|---|---|---|
+| ACC-1 | A new account shows in the list | ✅ `test16` |
+| ACC-2 | The new account signs in with its temporary password | ⬜ |
+| ACC-3 | Creating an account with blank fields, or a username already in use, is explained | ⬜ |
+| ACC-4 | Editing an account saves it | ✅ `test17` |
+| ACC-5 | Resetting a password shows the new one | ✅ `test18` |
+| ACC-6 | The reset password signs in, and the old one doesn't | ⬜ |
+| ACC-7 | An account can be deactivated and reactivated | ✅ `test19` |
+
+### 4.10 Services and beds
+
+| ID | Test | Status |
+|---|---|---|
+| SVC-1 | A service can be added and deactivated | ✅ `WebSmokeTest` (browser only) |
+| SVC-2 | The same on desktop, and a deactivated service can be reactivated | ⬜ |
+| SVC-3 | A service can be edited; its code can't be changed | ⬜ |
+| SVC-4 | A code already in use is explained | ⬜ |
+| SVC-5 | A deactivated service is not offered when admitting | ⬜ |
+| BED-1 | Beds can be added one at a time and as a range | ⬜ |
+| BED-2 | An invalid range, or a bed number already in use, is explained | ⬜ |
+| BED-3 | A bed can be reserved, put under maintenance and made available again | ⬜ |
+| BED-4 | Only available beds are offered when admitting | ⬜ |
+| BED-5 | An occupied bed shows its patient and can't be changed | ⬜ |
+
+## 5. When things go wrong
+
+| ID | Test | Status |
+|---|---|---|
+| FAIL-1 | A page that can't load says so, and "Reintentar" loads it once the server is back | ⬜ needs SETUP-4 |
+| FAIL-2 | Saving without a connection explains it and keeps what was typed | ⬜ needs SETUP-4 |
+| FAIL-3 | An expired session leads to the sign-in page | ⬜ |
+| FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ⬜ |
+| FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ⬜ |
+
+## Decisions
+
+What the app should do where its code didn't settle it. Agreed on 2026-12-27.
+
+| | Decision |
+|---|---|
+| D1 | An auditor gets a page of their own, listing accesses across all patients |
+| D2 | The pages opened from a half-filled admission have a back button, and the form is kept as it was |
+| D3 | Leaving a half-filled new note, Historia Clinica, admission or discharge asks first |
+| D4 | A temporary password must be changed before anything else can be opened |
+| D5 | A note can't be added after discharge: the button is hidden |
+| D6 | The role table is used as it is, but **someone from the hospital still has to confirm it**. Nursing can sign but not admit, for example, and signing takes a CMP number, which nurses don't normally have |
+
+## Not covered here
+
+The server supports these, but the app has no page for them, so there is nothing to test yet:
+transfers between beds, interconsultas, reports, attachments, notifications, the list of notes pending
+signature, and managing drugs and scales. The menu's Agenda, Reportes and Interconsultas are
+placeholders.
+
+Android and iOS have no live tests. Both always use `http://localhost:8080` for now.
