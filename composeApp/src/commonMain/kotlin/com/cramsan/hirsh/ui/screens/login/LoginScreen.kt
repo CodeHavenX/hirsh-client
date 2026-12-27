@@ -6,7 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,7 +24,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import hirsh_client.composeapp.generated.resources.Res
+import hirsh_client.composeapp.generated.resources.visibility
+import hirsh_client.composeapp.generated.resources.visibility_off
+import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -68,12 +79,32 @@ internal fun LoginScreenContent(
                 value = username,
                 onValueChange = onUsernameChange,
                 label = { Text("Usuario") },
+                singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("login_username_field"),
             )
+
+            var showPassword by remember { mutableStateOf(false) }
+
             OutlinedTextField(
                 value = password,
                 onValueChange = onPasswordChange,
                 label = { Text("Contrasena") },
+                singleLine = true,
+                trailingIcon = {
+                    IconToggleButton(
+                        checked = showPassword,
+                        onCheckedChange = { showPassword = it },
+                    ) {
+                        Icon(
+                            painter = painterResource(
+                                if (showPassword) Res.drawable.visibility_off else Res.drawable.visibility
+                            ),
+                            contentDescription = null,
+                        )
+                    }
+                },
+                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth().testTag("login_password_field"),
             )
             if (uiState.error != null) {
