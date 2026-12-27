@@ -58,6 +58,7 @@ abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
         ServerFixtures.patient()
         driver.login(ServerFixtures.account(AUDITOR))
         driver.waitUntil { it.tagsWithPrefix("history_row_").isNotEmpty() }
+        driver.openMenu()
         val page = driver.getHierarchy()
         assertFalse(page.containsTag("load_error"), "an auditor must not land on a page the server refuses")
         assertFalse(page.containsTag("nav_patients"), "an auditor can't read patients")
@@ -157,6 +158,7 @@ abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.login(ServerFixtures.account(role, canSign = true))
         val offered = mutableSetOf<Action>()
         driver.waitForTag("patient_search_field")
+        driver.openMenu()
         offered += driver.getHierarchy().offered(
             "patient_register_button" to Action.REGISTER_PATIENT,
             "nav_accounts" to Action.MANAGE_ACCOUNTS,

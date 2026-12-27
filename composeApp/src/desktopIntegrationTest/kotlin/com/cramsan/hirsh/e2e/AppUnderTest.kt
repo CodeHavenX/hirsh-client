@@ -5,6 +5,8 @@ import com.cramsan.cmpbridge.driver.DesktopAppProcess
 import com.cramsan.cmpbridge.driver.DesktopBridgeDriver
 import com.cramsan.cmpbridge.driver.ManagedBridgeDriver
 import com.cramsan.cmpbridge.driver.WebBridgeDriver
+import com.cramsan.cmpbridge.flatten
+import com.microsoft.playwright.Page
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.rules.TestRule
@@ -13,12 +15,16 @@ import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.io.File
 
-/** The app on one platform, started anew for each test and always signed out. */
+/** The sizes the app must work at: those of the `PreviewResponsive` screenshots. */
+enum class ScreenSize(val width: Int, val height: Int) {
+    PHONE(400, 800),
+    TABLET(820, 1024),
+    DESKTOP(1280, 800),
+}
+
+/** The app on one platform and at one size, started anew for each test and always signed out. */
 interface AppUnderTest {
     val driver: BridgeDriver
-
-    /** How many wheel units one notch of the mouse wheel is. */
-    val wheelNotch: Int
 
     fun start()
 
@@ -61,7 +67,7 @@ abstract class LiveScenarios(protected val app: AppUnderTest) {
     }
 
     protected fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String) =
-        scrollUntilVisible(tag, containerTag, step = 2 * app.wheelNotch)
+        scrollUntilVisible(tag, containerTag, step = scrollStep)
 
     /** Answers every question of the open PHQ-9: 16 points, or 17 and the suicide alert with [suicidalThoughts]. */
     protected fun answerPhq9(suicidalThoughts: Boolean) {
@@ -84,19 +90,19 @@ abstract class LiveScenarios(protected val app: AppUnderTest) {
 }
 
 /** The real desktop app, in a process and a home directory of its own. */
-class DesktopApp(private val mainClass: String = "com.cramsan.hirsh.e2e.DesktopAppMainKt") : AppUnderTest {
+class DesktopApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
 
     private var process: DesktopAppProcess? = null
     private var managedDriver: ManagedBridgeDriver? = null
 
     override val driver: BridgeDriver get() = checkNotNull(managedDriver) { "The app is not running" }
 
-    override val wheelNotch = 1
-
     override fun start() = runBlocking {
-        val started = DesktopAppProcess.launch(mainClass)
+        val started = DesktopAppProcess.launch(mainClassFor(size))
         process = started
         managedDriver = ManagedBridgeDriver(started, DesktopBridgeDriver.connect(started.host, started.port))
+        // The window opens at its usual size, wider than tall, and what is typed while it changes is lost.
+        if (size != ScreenSize.DESKTOP) driver.waitUntil { it.height > it.width }
     }
 
     override fun stop() {
@@ -114,21 +120,28 @@ class DesktopApp(private val mainClass: String = "com.cramsan.hirsh.e2e.DesktopA
 }
 
 /** The built web app in a headless Chromium. Its accessibility tree is all the driver reads. */
-class WebApp : AppUnderTest {
+class WebApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
 
     private var webDriver: WebBridgeDriver? = null
 
     override val driver: BridgeDriver get() = checkNotNull(webDriver) { "The app is not running" }
 
-    /** A browser counts pixels. */
-    override val wheelNotch = 100
-
     override fun start() = runBlocking {
-        webDriver = WebBridgeDriver.connect(WebAppServer.start())
+        val connected = WebBridgeDriver.connect(WebAppServer.start())
+        webDriver = connected
+        connected.resize()
     }
 
     override fun stop() {
         webDriver?.close()
         webDriver = null
+    }
+
+    /** cmp-bridge can't resize yet (its issue 18), so this reaches for the page it keeps to itself. */
+    private fun WebBridgeDriver.resize() {
+        val page = WebBridgeDriver::class.java.getDeclaredField("page").apply { isAccessible = true }.get(this) as Page
+        page.setViewportSize(size.width, size.height)
+        // Until the page has been laid out again, a click would land where things used to be.
+        waitUntil { page -> page.flatten().let { nodes -> nodes.any { it.width > 0 } && nodes.all { it.x + it.width <= size.width } } }
     }
 }

@@ -52,6 +52,7 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
     @Test
     fun test04_login_adminAccount_success_showsAccountsNav() {
         driver.loginAsAdmin()
+        driver.openMenu()
         assertTrue(driver.getHierarchy().containsTag("nav_accounts"), "ADMIN-role session must see the Cuentas nav item")
     }
 

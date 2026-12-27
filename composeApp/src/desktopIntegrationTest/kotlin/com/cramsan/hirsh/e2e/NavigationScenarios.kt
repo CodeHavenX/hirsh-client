@@ -327,16 +327,12 @@ class DesktopNavigationTest : NavigationScenarios(DesktopApp())
 
 class WebNavigationTest : NavigationScenarios(WebApp())
 
-/** NAV-8. On desktop only: the page is laid out by the same code in a browser, whose window the driver can't resize. */
-class NarrowWindowTest : LiveScenarios(DesktopApp("com.cramsan.hirsh.e2e.narrow.NarrowDesktopAppMainKt")) {
+/** NAV-8: at sizes where the menu isn't always open. */
+abstract class CollapsedMenuScenarios(app: AppUnderTest) : LiveScenarios(app) {
 
     @Test
     fun theMenuOpensAndClosesOverThePage() {
-        // Typing while the window is still being resized is lost.
-        driver.waitUntil { it.width in 1f..700f }
-        driver.type("login_username_field", System.getenv("HIRSH_ADMIN_USERNAME"))
-        driver.type("login_password_field", System.getenv("HIRSH_ADMIN_PASSWORD"))
-        driver.clickTag("login_submit_button")
+        driver.loginAsAdmin()
         driver.waitForTag("nav_toggle_button")
         assertFalse(driver.getHierarchy().containsTag("nav_profile"), "the menu must start closed")
 
@@ -345,8 +341,11 @@ class NarrowWindowTest : LiveScenarios(DesktopApp("com.cramsan.hirsh.e2e.narrow.
         driver.waitForTag("profile_current_password_field")
         driver.waitUntil { !it.containsTag("nav_profile") }
 
-        driver.clickTag("nav_toggle_button")
-        driver.waitForTag("nav_profile")
+        driver.openMenu()
+        val page = driver.getHierarchy()
+        val menuEnd = checkNotNull(page.find("nav_profile")).let { it.x + it.width }
+        // The driver clicks the middle of what is beside the menu, which on a phone is under the menu.
+        if (checkNotNull(page.find("nav_scrim")).let { it.x + it.width / 2 } < menuEnd) return
         driver.clickTag("nav_scrim")
         driver.waitUntil { !it.containsTag("nav_profile") }
         assertTrue(driver.getHierarchy().containsTag("profile_current_password_field"), "closing the menu must not change the page")

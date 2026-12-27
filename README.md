@@ -212,12 +212,13 @@ Android and iOS always use that address for now.
 
 `:composeApp:desktopTest` (part of `verifyLocal`/`verifyCi`) needs no backend or display. The live
 tests in `composeApp/src/desktopIntegrationTest` do, so they are not part of it. They click through
-the real app, on desktop and in a browser, and check the network layer against the real backend.
+the real app, on desktop and in a browser, at phone, tablet and desktop size, and check the network layer against the real backend.
 [docs/user-journeys.md](docs/user-journeys.md) lists what they cover.
 
 ```
 scripts/live-tests.sh                                 # every live test, over 20 minutes
 scripts/live-tests.sh --tests '*DesktopRolesTest'     # only some
+scripts/live-tests.sh --tests '*Phone*'               # one screen size: Phone or Tablet
 ```
 
 The script starts a clean database and backend of its own and removes them afterwards, so it leaves

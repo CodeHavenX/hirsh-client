@@ -16,10 +16,30 @@ a real backend and database (see "Running the test suite against a real backend"
 | ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D5 refer to the [decisions](#decisions). |
 | ⛔ | Can't be tested yet; the reason is given. |
 
-A test is done when it passes on desktop and in a browser. If it only makes sense on one, it says so.
+A test is done when it passes everywhere it runs; see the next section. If it only makes sense in some
+places, it says so.
+
 Names such as `test05` are in `HissE2EScenarios.kt`, and the others in `RoleScenarios.kt`,
 `NavigationScenarios.kt` and `FailureScenarios.kt`. Tests that start from the server's side are named
 in full.
+
+## Where every test runs
+
+The app runs installed on a computer and in a browser, on screens of any size, so every test runs on
+both, at the three sizes of the `PreviewResponsive` screenshots:
+
+| Size | Pixels | What the app does differently |
+|---|---|---|
+| Phone | 400 × 800 | The menu is behind a button; the record and the stay put everything in one column |
+| Tablet | 820 × 1024 | The menu is behind a button |
+| Desktop | 1280 × 800 | The menu is always open |
+
+The names of the test classes say where they run: `WebPhoneRolesTest` is the roles, in a browser the
+size of a phone, and `DesktopRolesTest` the roles in the installed app at its usual size. To run one
+size, use for example `scripts/live-tests.sh --tests '*Phone*'`.
+
+A new group of tests goes into a `…Scenarios` class, with a class for each of the six places. The
+statuses below are for the desktop size.
 
 ## Order of work
 
@@ -40,6 +60,7 @@ in full.
 | SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ✅ `ServerFixtures`, except discharges |
 | SETUP-4 | A way to cut the connection to the server in the middle of a test | ✅ `ServerConnection` |
 | SETUP-5 | The live tests run on GitHub for every push to `main` ([#68](https://github.com/CodeHavenX/hirsh-client/issues/68)) | ⬜ |
+| SETUP-6 | Every test runs at phone, tablet and desktop size, on both platforms | ✅ `ScreenSize`, `SmallerScreens.kt` |
 
 ## 2. Roles
 
@@ -93,7 +114,7 @@ the server would refuse should not be there.
 | NAV-5 | Services → a service's beds → back to services | ✅ `aServicesBeds…` |
 | NAV-6 | From a half-filled admission form, the links to add services, beds or physicians open the right page | ⬜ `bedsCanBeAdded…` covers beds. The links for services and physicians only show on a server without any, so they need a test without a server |
 | NAV-7 | After NAV-6, the user can get back to the admission form | ❌ D2: `bedsCanBeAdded…`: the form comes back without the service. From Servicios and Cuentas there is no way back (not confirmed) |
-| NAV-8 | On a narrow window, the menu opens, goes to a page and closes, also by clicking outside it | ✅ `NarrowWindowTest`, on desktop only |
+| NAV-8 | On a narrow window, the menu opens, goes to a page and closes, also by clicking outside it | ✅ `CollapsedMenuScenarios`, at phone and tablet size. On a phone, clicking outside it is not checked: the driver can't click there |
 
 ### Leaving every page
 

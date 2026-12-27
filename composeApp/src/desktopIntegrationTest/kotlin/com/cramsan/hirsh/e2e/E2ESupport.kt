@@ -4,6 +4,8 @@ import com.cramsan.cmpbridge.HierarchyNode
 import com.cramsan.cmpbridge.driver.BridgeDriver
 import com.cramsan.cmpbridge.driver.BridgeTimeoutException
 import com.cramsan.cmpbridge.driver.TagVisibility
+import com.cramsan.cmpbridge.driver.WebBridgeDriver
+import com.cramsan.cmpbridge.find
 import kotlinx.coroutines.runBlocking
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -15,15 +17,50 @@ import kotlin.time.Duration.Companion.milliseconds
  * back for assertions regardless of whether a node has a tag.
  */
 
-/**
- * Restores cmp-bridge-driver 0.1.0.3's synchronous `waitForTag` -- removed in 0.2.0.0 in favor of
- * the suspend `waitForTagVisibility`/`waitForText`. JUnit4 test methods (and this whole call chain
- * below) are plain synchronous functions, so this bridges via [runBlocking] rather than converting
- * every scenario to suspend. Safe to non-null-assert: every caller here only ever waits for
- * [TagVisibility.VISIBLE], which [BridgeDriver.waitForTagVisibility] always returns non-null for.
- */
-fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNode =
-    runBlocking { checkNotNull(waitForTagVisibility(tag, TagVisibility.VISIBLE, timeoutMs.milliseconds)) }
+/** Waits for [tag] to be on screen, scrolling to it if it is further up or down the page. */
+fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNode {
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000
+    var outOfView = 0
+    while (System.nanoTime() < deadline) {
+        getBounds(tag)?.let { return it }
+        // There, but not on screen: scrolled away, as more of a page is on a smaller screen.
+        if (getHierarchy().containsTag(tag)) outOfView++
+        if (outOfView == 3) scrollTo(tag)
+        Thread.sleep(200)
+    }
+    val where = if (getHierarchy().containsTag(tag)) "is on the page but can't be scrolled to" else "is not on the page"
+    throw BridgeTimeoutException("Tag \"$tag\" $where after ${timeoutMs}ms")
+}
+
+private val SCROLL_CONTAINERS = listOf("screen_scroll_container", "profile_scroll_container")
+
+/** Two notches of the mouse wheel, which a browser counts in pixels. */
+val BridgeDriver.scrollStep: Int get() = if (this is WebBridgeDriver) 200 else 2
+
+/** Looks for [tag] down the page and then up, as someone would. Does nothing if it can't be found. */
+private fun BridgeDriver.scrollTo(tag: String) {
+    val container = SCROLL_CONTAINERS.firstOrNull { getBounds(it) != null } ?: return
+    listOf(scrollStep, -scrollStep).forEach { step ->
+        do {
+            val before = getHierarchy()
+            scroll(container, step)
+            Thread.sleep(200)
+            if (getBounds(tag) != null) return
+        } while (getHierarchy() != before)
+    }
+}
+
+/** Opens the menu, unless it is always open at this size. */
+fun BridgeDriver.openMenu() {
+    waitUntil { it.containsTag("nav_profile") || it.containsTag("nav_toggle_button") }
+    if (getHierarchy().containsTag("nav_profile")) return
+    click("nav_toggle_button")
+    waitForTag("nav_profile")
+    // It slides in.
+    waitUntil { getBounds("nav_profile")?.x == it.find("nav_profile")?.x }
+}
+
+private fun String.isMenuEntry() = startsWith("nav_") && this != "nav_toggle_button" && this != "nav_scrim"
 
 /** Depth-first collection of every non-blank [HierarchyNode.text] in the tree. */
 fun HierarchyNode.allTexts(): List<String> = buildList {
@@ -61,9 +98,12 @@ fun HierarchyNode.tagOfNodeContaining(text: String, tagPrefix: String): String? 
  * on the next screen isn't there to absorb the race the way it is for a navigating click).
  */
 fun BridgeDriver.clickTag(tag: String, timeoutMs: Long = 10_000) {
+    if (tag.isMenuEntry()) openMenu()
     waitForTag(tag, timeoutMs)
     click(tag)
     Thread.sleep(300)
+    // Where the menu covers the page, it takes a moment to slide away.
+    if (tag.isMenuEntry()) waitUntil { !it.containsTag("nav_scrim") }
 }
 
 /**
@@ -116,8 +156,7 @@ fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int
 }
 
 /**
- * Logs in as the real backend's seeded admin account and waits for `nav_accounts`, confirming
- * the ADMIN-only nav item rendered. Every scenario below calls this itself as its first step
+ * Logs in as the real backend's seeded admin account and waits for the app to open. Every scenario below calls this itself as its first step
  * rather than relying on an earlier test's login: each test starts signed out.
  *
  * Credentials come from the `HIRSH_ADMIN_USERNAME`/`HIRSH_ADMIN_PASSWORD` env vars (the same
@@ -133,16 +172,19 @@ fun BridgeDriver.loginAsAdmin() {
         "HIRSH_ADMIN_PASSWORD is not set -- required to log in against the real backend (HISS-611)",
     ))
     clickTag("login_submit_button")
-    waitForTag("nav_accounts")
+    waitUntilSignedIn()
 }
 
-/** Signs in as [account], whatever its role, and waits for the app's menu. */
+/** Signs in as [account], whatever its role, and waits for the app to open. */
 fun BridgeDriver.login(account: StaffAccount) {
     type("login_username_field", account.username)
     type("login_password_field", account.password)
     clickTag("login_submit_button")
-    waitForTag("nav_profile")
+    waitUntilSignedIn()
 }
+
+private fun BridgeDriver.waitUntilSignedIn() =
+    waitUntil(timeoutMs = 15_000) { it.containsTag("nav_profile") || it.containsTag("nav_toggle_button") }
 
 /** Finds [patient] in the list and opens their record. */
 fun BridgeDriver.openRecord(patient: PatientOnServer) {
