@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.EvolucionResultado
@@ -47,20 +43,21 @@ import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
-import com.cramsan.hirsh.ui.components.FieldFontSize
+import com.cramsan.hirsh.ui.components.EvoTab
+import com.cramsan.hirsh.ui.components.FieldLabel
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.fieldShape
-import com.cramsan.hirsh.ui.theme.HissAccent
-import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
-import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissWarn
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -190,22 +187,10 @@ internal fun NuevaEvolucionScreenContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         when {
-            uiState.isLoading -> Text(
-                "Cargando...",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Text(
-                "Paciente no encontrado",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            hospitalizacion == null -> Text(
-                "Hospitalizacion no encontrada",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
+            uiState.isLoading -> ScreenMessage("Cargando...", modifier = Modifier.padding(24.dp))
+            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry, modifier = Modifier.padding(24.dp))
+            patient == null -> ScreenMessage("Paciente no encontrado", modifier = Modifier.padding(24.dp))
+            hospitalizacion == null -> ScreenMessage("Hospitalizacion no encontrada", modifier = Modifier.padding(24.dp))
             else -> {
                 EncounterTopBar(
                     title = "Nueva evolucion · ${patient.fullName} ${patient.medicalRecordNumber}",
@@ -217,25 +202,19 @@ internal fun NuevaEvolucionScreenContent(
                         StatusBadge(text = "En progreso", tone = BadgeTone.Progress)
                     },
                     actions = {
-                        OutlinedButton(
+                        SecondaryButton(
+                            text = "Descartar",
                             onClick = onRequestDiscard,
                             enabled = !uiState.isSaving,
-                            shape = fieldShape,
-                            border = BorderStroke(1.5.dp, HissWarn),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("evo_new_discard_button"),
-                        ) {
-                            Text("Descartar", fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = HissWarn)
-                        }
-                        Button(
+                            color = HissWarn,
+                        )
+                        PrimaryButton(
+                            text = "Guardar evolucion",
                             onClick = onSave,
                             enabled = !uiState.isSaving,
-                            shape = fieldShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("evo_new_save_button"),
-                        ) {
-                            Text("Guardar evolucion", fontSize = FieldFontSize, fontWeight = FontWeight.Medium)
-                        }
+                        )
                     },
                 )
                 EvoTabBar(
@@ -340,50 +319,6 @@ private fun EvoTabBar(
             badgeCount = examCount.takeIf { it > 0 },
             testTag = "evo_new_tab_examenes",
         ) { onSelectTab(EvolucionTab.EXAMENES) }
-    }
-}
-
-@Composable
-private fun EvoTab(
-    label: String,
-    active: Boolean,
-    badgeCount: Int? = null,
-    testTag: String,
-    onClick: () -> Unit,
-) {
-    val containerColor = if (active) HissAccentWash else Color.Transparent
-    val borderColor = if (active) HissAccent else Color.Transparent
-    val textColor = if (active) HissAccent else HissInk2
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = containerColor,
-        border = BorderStroke(1.5.dp, borderColor),
-        modifier = Modifier.testTag(testTag),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                label,
-                fontSize = 13.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                color = textColor,
-            )
-            if (badgeCount != null) {
-                Text(
-                    badgeCount.toString(),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    color = Color.White,
-                    modifier = Modifier
-                        .background(HissAccent, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-            }
-        }
     }
 }
 
@@ -528,12 +463,6 @@ private fun SoapField(
         minLines = minLines,
         modifier = Modifier.fillMaxWidth().testTag(testTag),
     )
-}
-
-/** Mirrors `.field label`'s resolved style (`font-size:12px; color: var(--ink2); font-weight:500`). */
-@Composable
-private fun FieldLabel(text: String) {
-    Text(text, fontSize = 12.sp, color = HissInk2, fontWeight = FontWeight.Medium)
 }
 
 @Composable

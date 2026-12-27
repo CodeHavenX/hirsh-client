@@ -2,24 +2,17 @@ package com.cramsan.hirsh.ui.screens.hospitalization
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,8 +27,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.ActiveTreatment
@@ -47,28 +38,33 @@ import com.cramsan.hirsh.model.Hospitalizacion
 import com.cramsan.hirsh.model.NoteStatus
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.bedNumber
-import com.cramsan.hirsh.model.completionCount
 import com.cramsan.hirsh.model.physicianName
 import com.cramsan.hirsh.model.serviceName
-import com.cramsan.hirsh.model.statusLabel
 import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.model.totalLabel
 import com.cramsan.hirsh.ui.components.ActiveTreatmentsPanel
 import com.cramsan.hirsh.ui.components.BadgeTone
+import com.cramsan.hirsh.ui.components.EmptyBox
 import com.cramsan.hirsh.ui.components.EpisodeStatusBadge
+import com.cramsan.hirsh.ui.components.HcStatusBadge
+import com.cramsan.hirsh.ui.components.HissCard
+import com.cramsan.hirsh.ui.components.InitialsAvatar
 import com.cramsan.hirsh.ui.components.KeyValueRow
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
 import com.cramsan.hirsh.ui.components.PdfDownload
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.ScreenTitle
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.SuicideAlertBadge
 import com.cramsan.hirsh.ui.components.SuspendTreatmentDialog
 import com.cramsan.hirsh.ui.components.VisitCard
 import com.cramsan.hirsh.ui.theme.HissAccent
-import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
@@ -76,7 +72,6 @@ import com.cramsan.hirsh.ui.theme.HissWarn
 import com.cramsan.hirsh.util.formatDateTime
 import org.koin.compose.viewmodel.koinViewModel
 
-private val ButtonShape = RoundedCornerShape(HissRadiusDefault)
 private val NARROW_HEADER_WIDTH = 600.dp
 
 @Composable
@@ -130,11 +125,11 @@ internal fun HospitalizationScreenContent(
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
         when {
-            uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
+            uiState.isLoading -> ScreenMessage("Cargando...")
             uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Text("Paciente no encontrado", style = MaterialTheme.typography.bodyMedium)
+            patient == null -> ScreenMessage("Paciente no encontrado")
             hospitalizacion == null ->
-                Text("Hospitalizacion no encontrada", style = MaterialTheme.typography.bodyMedium)
+                ScreenMessage("Hospitalizacion no encontrada")
             else -> {
                 HospitalizationHeader(
                     title = "${hospitalizacion.serviceName} · ${patient.fullName}",
@@ -194,13 +189,7 @@ private fun HospitalizationHeader(
     onDownloadPdf: (() -> Unit)?,
 ) {
     val titleText: @Composable (Modifier) -> Unit = { modifier ->
-        Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = modifier,
-        )
+        ScreenTitle(title, singleLine = true, modifier = modifier)
     }
     val actions: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -208,24 +197,17 @@ private fun HospitalizationHeader(
                 PdfDownloadButton(pdfDownload, onClick = onDownloadPdf)
             }
             if (canDischarge) {
-                OutlinedButton(
+                SecondaryButton(
+                    text = "Dar de alta",
                     onClick = onDischarge,
-                    shape = ButtonShape,
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     modifier = Modifier.testTag("hosp_discharge_button"),
-                ) {
-                    Text("Dar de alta", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                }
+                )
             }
-            Button(
+            PrimaryButton(
+                text = "+ Nueva evolucion",
                 onClick = onNewEvolucion,
-                shape = ButtonShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("hosp_new_evolucion_button"),
-            ) {
-                Text("+ Nueva evolucion", fontWeight = FontWeight.Medium)
-            }
+            )
         }
     }
     // Three actions leave a phone no room for the title beside them, so it goes above.
@@ -246,29 +228,10 @@ private fun HospitalizationHeader(
 
 @Composable
 private fun InfoCard(patient: Patient, hospitalizacion: Hospitalizacion, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, HissFaint),
-        modifier = modifier.fillMaxWidth(),
-    ) {
+    HissCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = HissAccentWash,
-                    border = BorderStroke(1.5.dp, HissAccent),
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Text(
-                            text = initialsOf(patient.fullName),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = HissAccent,
-                        )
-                    }
-                }
+                InitialsAvatar(patient.fullName)
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(patient.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(patient.medicalRecordNumber, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = HissInk2)
@@ -305,53 +268,49 @@ private fun HistoriaClinicaStrip(
     onOpenHistoriaClinica: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, HissFaint),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    "HISTORIA CLINICA",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.8.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HissAccent,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HcStatusBadge(historiaClinica)
-                    historiaClinica.status?.let { NoteStatusBadge(it, historiaClinica.draftDeadline) }
-                }
-            }
-            Button(
-                onClick = onOpenHistoriaClinica,
-                shape = ButtonShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                modifier = Modifier.testTag("hosp_open_hc_button"),
-            ) {
-                Text("Abrir Historia Clinica", fontWeight = FontWeight.Medium)
+    val status = @Composable {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                "HISTORIA CLINICA",
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                letterSpacing = 0.8.sp,
+                fontWeight = FontWeight.Medium,
+                color = HissAccent,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HcStatusBadge(historiaClinica)
+                historiaClinica.status?.let { NoteStatusBadge(it, historiaClinica.draftDeadline) }
             }
         }
     }
-}
-
-@Composable
-private fun HcStatusBadge(historiaClinica: HistoriaClinica) {
-    val (done, total) = historiaClinica.completionCount()
-    val label = historiaClinica.statusLabel()
-    val tone = when (label) {
-        "Completa" -> BadgeTone.Done
-        "Borrador" -> BadgeTone.Off
-        else -> BadgeTone.Progress
+    val action = @Composable {
+        PrimaryButton(
+            text = "Abrir Historia Clinica",
+            onClick = onOpenHistoriaClinica,
+            modifier = Modifier.testTag("hosp_open_hc_button"),
+        )
     }
-    StatusBadge(text = "$label · $done/$total secciones", tone = tone)
+    HissCard(modifier = modifier.fillMaxWidth()) {
+        // On a phone the badges leave the button too little width to fit its label, so it goes below.
+        BoxWithConstraints(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+            if (maxWidth < NARROW_HEADER_WIDTH) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    status()
+                    action()
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    status()
+                    action()
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -371,20 +330,7 @@ private fun EvolucionesSection(
             )
         }
         if (evoluciones.isEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(HissRadiusDefault),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, HissFaint),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            ) {
-                Text(
-                    "Sin evoluciones registradas. Inicie una nueva evolucion.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HissInk2,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                )
-            }
+            EmptyBox("Sin evoluciones registradas. Inicie una nueva evolucion.")
         } else {
             Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 evoluciones.forEachIndexed { index, evolucion ->
@@ -435,24 +381,6 @@ internal fun AppliedScalesList(
     }
 }
 
-@Composable
-private fun EmptyBox(text: String) {
-    Surface(
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, HissFaint),
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = HissInk2,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-        )
-    }
-}
-
 /** How each scale applied more than once moved during the stay, oldest first. */
 @Composable
 private fun ScaleSeries(scales: List<AppliedScale>, modifier: Modifier = Modifier) {
@@ -482,10 +410,8 @@ private fun ScaleSeries(scales: List<AppliedScale>, modifier: Modifier = Modifie
 
 @Composable
 private fun AppliedScaleRow(scale: AppliedScale, onClick: () -> Unit) {
-    Surface(
+    HissCard(
         onClick = onClick,
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(if (scale.score.raisesSuicideAlert) 1.5.dp else 1.dp, if (scale.score.raisesSuicideAlert) HissWarn else HissFaint),
         modifier = Modifier.fillMaxWidth().testTag("hosp_scale_${scale.id}"),
     ) {
@@ -512,8 +438,6 @@ private fun AppliedScaleRow(scale: AppliedScale, onClick: () -> Unit) {
         }
     }
 }
-
-private fun initialsOf(name: String): String = name.split(' ').mapNotNull { it.firstOrNull() }.take(2).joinToString("")
 
 /** Mirrors the dashed-stroke technique in [StatusBadge] -- `.audit`'s `border-top: 1px dashed var(--faint)`. */
 private fun Modifier.dashedTopBorder(color: Color): Modifier = drawBehind {

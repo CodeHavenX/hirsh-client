@@ -18,6 +18,7 @@ import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.ui.preview.PreviewComponent
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
+import com.cramsan.hirsh.ui.theme.HissWarn
 
 private data class SamplePatientRow(
     val id: String,
@@ -208,6 +209,71 @@ private fun LoadErrorMessagePreview() {
             LoadErrorMessage(LoadError.UNREACHABLE, onRetry = {})
             Spacer(Modifier.height(16.dp))
             LoadErrorMessage(LoadError.FORBIDDEN, onRetry = {})
+        }
+    }
+}
+
+@PreviewComponent
+@Composable
+private fun FormTextFieldPreview() {
+    HirshTheme {
+        Column {
+            FormTextField(value = "Karla Sofia", onValueChange = {}, label = { RequiredFieldLabel("Nombres") })
+            Spacer(Modifier.height(12.dp))
+            FormTextArea(value = "", onValueChange = {}, minLines = 3, label = { FieldLabel("Observaciones") })
+        }
+    }
+}
+
+@PreviewComponent
+@Composable
+private fun ButtonsPreview() {
+    HirshTheme {
+        Column {
+            PrimaryButton("Guardar cambios", onClick = {})
+            Spacer(Modifier.height(4.dp))
+            PrimaryButton("Guardar cambios", onClick = {}, enabled = false)
+            Spacer(Modifier.height(4.dp))
+            SecondaryButton("Cancelar", onClick = {})
+            Spacer(Modifier.height(4.dp))
+            SecondaryButton("Descartar", onClick = {}, color = HissWarn)
+        }
+    }
+}
+
+@PreviewComponent
+@Composable
+private fun ScreenHeaderPreview() {
+    HirshTheme {
+        ScreenHeader(breadcrumb = "PACIENTES ›", title = "Registrar nuevo paciente")
+    }
+}
+
+@PreviewComponent
+@Composable
+private fun HissCardPreview() {
+    HirshTheme {
+        HissCard {
+            InitialsAvatar("Karla Ricaldi", modifier = Modifier.padding(18.dp))
+        }
+    }
+}
+
+@PreviewComponent
+@Composable
+private fun EmptyBoxPreview() {
+    HirshTheme {
+        EmptyBox("Sin evoluciones registradas.")
+    }
+}
+
+@PreviewComponent
+@Composable
+private fun EvoTabPreview() {
+    HirshTheme {
+        Column {
+            EvoTab("Evolucion", active = true, testTag = "tab_a") {}
+            EvoTab("Examenes", active = false, badgeCount = 2, testTag = "tab_b") {}
         }
     }
 }

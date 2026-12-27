@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,23 +39,22 @@ import com.cramsan.hirsh.model.HcSectionKey
 import com.cramsan.hirsh.model.HistoriaClinica
 import com.cramsan.hirsh.model.MotivoIngreso
 import com.cramsan.hirsh.model.bedNumber
-import com.cramsan.hirsh.model.completionCount
 import com.cramsan.hirsh.model.isReadyToSign
 import com.cramsan.hirsh.model.serviceName
-import com.cramsan.hirsh.model.statusLabel
-import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
+import com.cramsan.hirsh.ui.components.FieldLabel
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.HcStatusBadge
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
+import com.cramsan.hirsh.ui.components.PrimaryButton
+import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SelectField
-import com.cramsan.hirsh.ui.components.StatusBadge
-import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -116,22 +113,10 @@ internal fun HistoriaClinicaScreenContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         when {
-            uiState.isLoading -> Text(
-                "Cargando...",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Text(
-                "Paciente no encontrado",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            hospitalizacion == null -> Text(
-                "Hospitalizacion no encontrada",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
+            uiState.isLoading -> ScreenMessage("Cargando...", modifier = Modifier.padding(24.dp))
+            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry, modifier = Modifier.padding(24.dp))
+            patient == null -> ScreenMessage("Paciente no encontrado", modifier = Modifier.padding(24.dp))
+            hospitalizacion == null -> ScreenMessage("Hospitalizacion no encontrada", modifier = Modifier.padding(24.dp))
             else -> {
                 val historiaClinica = uiState.historiaClinica
                 EncounterTopBar(
@@ -145,27 +130,21 @@ internal fun HistoriaClinicaScreenContent(
                     },
                     actions = {
                         if (uiState.canSign) {
-                            Button(
+                            PrimaryButton(
+                                text = "Firmar",
                                 onClick = onSign,
                                 enabled = !uiState.isSigning && historiaClinica.isReadyToSign(),
-                                shape = fieldShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                 modifier = Modifier.testTag("hc_sign_button"),
-                            ) {
-                                Text("Firmar", fontWeight = FontWeight.Medium)
-                            }
+                            )
                         }
                         if (uiState.canDownloadPdf) {
                             PdfDownloadButton(uiState.pdfDownload, onClick = onDownloadPdf)
                         }
-                        Button(
+                        PrimaryButton(
+                            text = "Imprimir",
                             onClick = onOpenPrintPreview,
-                            shape = fieldShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("hc_print_button"),
-                        ) {
-                            Text("Imprimir", fontWeight = FontWeight.Medium)
-                        }
+                        )
                     },
                 )
                 PdfDownloadStatus(uiState.pdfDownload, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
@@ -223,15 +202,12 @@ internal fun HistoriaClinicaScreenContent(
                                 )
                             }
                             if (!uiState.isReadOnly) {
-                                Button(
+                                PrimaryButton(
+                                    text = "Guardar seccion",
                                     onClick = onSave,
                                     enabled = !uiState.isSaving,
-                                    shape = fieldShape,
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                     modifier = Modifier.testTag("hc_save_section_button"),
-                                ) {
-                                    Text("Guardar seccion", fontWeight = FontWeight.Medium)
-                                }
+                                )
                             }
                         }
                     }
@@ -239,18 +215,6 @@ internal fun HistoriaClinicaScreenContent(
             }
         }
     }
-}
-
-@Composable
-private fun HcStatusBadge(historiaClinica: HistoriaClinica) {
-    val (done, total) = historiaClinica.completionCount()
-    val label = historiaClinica.statusLabel()
-    val tone = when (label) {
-        "Completa" -> BadgeTone.Done
-        "Borrador" -> BadgeTone.Off
-        else -> BadgeTone.Progress
-    }
-    StatusBadge(text = "$label · $done/$total secciones", tone = tone)
 }
 
 private fun sectionLabel(key: HcSectionKey): String = key.label
@@ -369,12 +333,6 @@ private fun SectionForm(
             )
         }
     }
-}
-
-/** Mirrors `.field label`'s resolved style (`font-size:12px; color: var(--ink2); font-weight:500`). */
-@Composable
-private fun FieldLabel(text: String) {
-    Text(text, fontSize = 12.sp, color = HissInk2, fontWeight = FontWeight.Medium)
 }
 
 @Composable

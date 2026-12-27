@@ -1,18 +1,14 @@
 package com.cramsan.hirsh.ui.screens.admision
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,18 +17,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.BedRef
 import com.cramsan.hirsh.model.ServiceRef
 import com.cramsan.hirsh.model.UserRef
-import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
+import com.cramsan.hirsh.ui.components.ScreenHeader
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
-import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -77,8 +74,8 @@ internal fun AdmisionScreenContent(
     val patient = uiState.patient
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container")) {
         when {
-            uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
-            patient == null -> Text("Paciente no encontrado", style = MaterialTheme.typography.bodyMedium)
+            uiState.isLoading -> ScreenMessage("Cargando...")
+            patient == null -> ScreenMessage("Paciente no encontrado")
             else -> AdmisionForm(
                 uiState = uiState,
                 patientName = patient.fullName,
@@ -105,18 +102,7 @@ private fun AdmisionForm(
     onRegister: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column {
-            Text(
-                "PACIENTES › HOSPITALIZACIONES ›",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                color = HissInk2,
-            )
-            Text(
-                "Nueva hospitalizacion · $patientName",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-            )
-        }
+        ScreenHeader(breadcrumb = "PACIENTES › HOSPITALIZACIONES ›", title = "Nueva hospitalizacion · $patientName")
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -167,25 +153,18 @@ private fun AdmisionForm(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Cancelar",
                 onClick = onCancel,
                 enabled = !uiState.isSaving,
-                shape = fieldShape,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("admision_cancel_button"),
-            ) {
-                Text("Cancelar", fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
-            Button(
+            )
+            PrimaryButton(
+                text = "Admitir paciente",
                 onClick = onRegister,
                 enabled = !uiState.isSaving && !uiState.hasActiveHospitalization,
-                shape = fieldShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.padding(start = 10.dp).testTag("admision_submit_button"),
-            ) {
-                Text("Admitir paciente", fontSize = FieldFontSize, fontWeight = FontWeight.Medium)
-            }
+            )
         }
     }
 }

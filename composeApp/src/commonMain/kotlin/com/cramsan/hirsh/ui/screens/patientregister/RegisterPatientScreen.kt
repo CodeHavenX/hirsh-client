@@ -1,22 +1,18 @@
 package com.cramsan.hirsh.ui.screens.patientregister
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -42,9 +37,11 @@ import com.cramsan.hirsh.ui.components.AllergyList
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
+import com.cramsan.hirsh.ui.components.ScreenHeader
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
-import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissWarn
@@ -129,18 +126,7 @@ internal fun RegisterPatientScreenContent(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Column {
-            Text(
-                "PACIENTES ›",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                color = HissInk2,
-            )
-            Text(
-                "Registrar nuevo paciente",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-            )
-        }
+        ScreenHeader(breadcrumb = "PACIENTES ›", title = "Registrar nuevo paciente")
 
         uiState.duplicateWarning?.let { duplicate ->
             DuplicateWarningBanner(duplicate = duplicate, onViewExisting = { onViewExistingPatient(duplicate.id) })
@@ -273,25 +259,18 @@ private fun RegisterAllergySection(uiState: RegisterPatientUiState, actions: All
 @Composable
 private fun RegisterFooter(isSaving: Boolean, onCancel: () -> Unit, onRegister: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        OutlinedButton(
+        SecondaryButton(
+            text = "Cancelar",
             onClick = onCancel,
             enabled = !isSaving,
-            shape = fieldShape,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             modifier = Modifier.testTag("register_cancel_button"),
-        ) {
-            Text("Cancelar", fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-        }
-        Button(
+        )
+        PrimaryButton(
+            text = "Registrar paciente",
             onClick = onRegister,
             enabled = !isSaving,
-            shape = fieldShape,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             modifier = Modifier.padding(start = 10.dp).testTag("register_submit_button"),
-        ) {
-            Text("Registrar paciente", fontSize = FieldFontSize, fontWeight = FontWeight.Medium)
-        }
+        )
     }
 }
 
@@ -299,25 +278,18 @@ private fun RegisterFooter(isSaving: Boolean, onCancel: () -> Unit, onRegister: 
 @Composable
 private fun AllergyRetryFooter(isSaving: Boolean, onGoToRecord: () -> Unit, onRetry: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        OutlinedButton(
+        SecondaryButton(
+            text = "Ir al registro",
             onClick = onGoToRecord,
             enabled = !isSaving,
-            shape = fieldShape,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             modifier = Modifier.testTag("register_go_to_record_button"),
-        ) {
-            Text("Ir al registro", fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-        }
-        Button(
+        )
+        PrimaryButton(
+            text = "Reintentar",
             onClick = onRetry,
             enabled = !isSaving,
-            shape = fieldShape,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             modifier = Modifier.padding(start = 10.dp).testTag("register_retry_allergies_button"),
-        ) {
-            Text("Reintentar", fontSize = FieldFontSize, fontWeight = FontWeight.Medium)
-        }
+        )
     }
 }
 

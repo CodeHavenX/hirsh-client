@@ -2,7 +2,6 @@ package com.cramsan.hirsh.ui.screens.patientlist
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,8 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,9 @@ import com.cramsan.hirsh.model.calculateAge
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PrimaryButton
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import kotlinx.datetime.LocalDate
@@ -75,10 +75,7 @@ internal fun PatientListScreenContent(
     Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column {
-                Text(
-                    "Pacientes",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                )
+                ScreenTitle("Pacientes")
                 Text(
                     "${uiState.patients.size} activos",
                     fontFamily = FontFamily.Monospace,
@@ -103,14 +100,11 @@ internal fun PatientListScreenContent(
                 modifier = Modifier.width(320.dp).padding(start = 24.dp).testTag("patient_search_field"),
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(
+                PrimaryButton(
+                    text = "+ Registrar paciente",
                     onClick = onRegisterPatient,
-                    shape = RoundedCornerShape(HissRadiusDefault),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     modifier = Modifier.testTag("patient_register_button"),
-                ) {
-                    Text("+ Registrar paciente", fontSize = CellFontSize, fontWeight = FontWeight.Medium)
-                }
+                )
             }
         }
 
@@ -120,7 +114,7 @@ internal fun PatientListScreenContent(
         ) {
             when {
                 uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-                uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
+                uiState.isLoading -> ScreenMessage("Cargando...")
                 else -> DataTable(
                     columns = patientColumns(today = today),
                     rows = uiState.patients,

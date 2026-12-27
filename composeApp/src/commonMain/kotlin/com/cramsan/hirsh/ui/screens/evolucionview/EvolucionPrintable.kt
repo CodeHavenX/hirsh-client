@@ -59,7 +59,7 @@ private fun evolucionPrintableSections(evolucion: Evolucion): List<PrintableSect
     add(PrintableSection("Objetivo") { PrintableSectionText(evolucion.objective.ifBlank { "—" }) })
     add(PrintableSection("Analisis") { PrintableSectionText(evolucion.assessment.ifBlank { "—" }) })
     add(PrintableSection("Plan") { PrintableSectionText(evolucion.plan.ifBlank { "—" }) })
-    add(PrintableSection("Prescripcion") { PrintableRxBox(evolucion.treatmentText().ifBlank { "—" }) })
+    add(PrintableSection("Prescripcion") { RxTextBox(evolucion.treatmentText().ifBlank { "—" }) })
     add(PrintableSection("Examenes y resultados") { PrintableSectionText(examenesText(evolucion)) })
     if (evolucion.examenesObs.isNotBlank()) {
         add(PrintableSection("Observaciones / informe") { PrintableSectionText(evolucion.examenesObs) })
@@ -84,12 +84,12 @@ private fun examenesText(evolucion: Evolucion): String {
 }
 
 @Composable
-private fun PrintableRxBox(text: String) {
+internal fun RxTextBox(text: String, modifier: Modifier = Modifier) {
     Surface(
         shape = RoundedCornerShape(HissRadiusDefault),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.5.dp, HissFaint),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
     }

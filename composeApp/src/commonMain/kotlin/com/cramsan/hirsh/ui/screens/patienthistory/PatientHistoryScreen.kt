@@ -1,16 +1,13 @@
 package com.cramsan.hirsh.ui.screens.patienthistory
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +26,9 @@ import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.repository.ACCESS_LOG_PAGE_SIZE
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
+import com.cramsan.hirsh.ui.components.ScreenHeader
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import org.koin.compose.viewmodel.koinViewModel
@@ -63,35 +63,20 @@ internal fun PatientHistoryScreenContent(
     val patient = uiState.patient
     Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when {
-            uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
-            patient == null -> Text("Paciente no encontrado", style = MaterialTheme.typography.bodyMedium)
+            uiState.isLoading -> ScreenMessage("Cargando...")
+            patient == null -> ScreenMessage("Paciente no encontrado")
             else -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
-                        Text(
-                            "PACIENTES ›",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            color = HissInk2,
-                        )
-                        Text(
-                            "Registro de accesos · ${patient.fullName}",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                        )
-                    }
-                    OutlinedButton(
+                    ScreenHeader(breadcrumb = "PACIENTES ›", title = "Registro de accesos · ${patient.fullName}")
+                    SecondaryButton(
+                        text = "‹ Volver al perfil",
                         onClick = onBack,
-                        shape = fieldShape,
-                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         modifier = Modifier.testTag("history_back_button"),
-                    ) {
-                        Text("‹ Volver al perfil", fontSize = CellFontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                    }
+                    )
                 }
 
                 Text("Accesos registrados", fontSize = 16.sp, fontWeight = FontWeight.Bold)

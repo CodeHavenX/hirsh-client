@@ -1,18 +1,14 @@
 package com.cramsan.hirsh.ui.screens.patientedit
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,20 +16,20 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.ui.components.AllergyActions
-import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ReadOnlyField
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
+import com.cramsan.hirsh.ui.components.ScreenHeader
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
-import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -98,9 +94,9 @@ internal fun EditPatientScreenContent(
     val patient = uiState.patient
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container")) {
         when {
-            uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
+            uiState.isLoading -> ScreenMessage("Cargando...")
             uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Text("Paciente no encontrado", style = MaterialTheme.typography.bodyMedium)
+            patient == null -> ScreenMessage("Paciente no encontrado")
             else -> EditPatientForm(
                 uiState = uiState,
                 patientName = patient.fullName,
@@ -131,18 +127,7 @@ private fun EditPatientForm(
     allergyActions: AllergyActions,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column {
-            Text(
-                "PACIENTES ›",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                color = HissInk2,
-            )
-            Text(
-                "Editar paciente · $patientName",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-            )
-        }
+        ScreenHeader(breadcrumb = "PACIENTES ›", title = "Editar paciente · $patientName")
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -195,25 +180,18 @@ private fun EditPatientForm(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Cancelar",
                 onClick = onCancel,
                 enabled = !uiState.isSaving,
-                shape = fieldShape,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("edit_cancel_button"),
-            ) {
-                Text("Cancelar", fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
-            Button(
+            )
+            PrimaryButton(
+                text = "Guardar cambios",
                 onClick = onSave,
                 enabled = !uiState.isSaving,
-                shape = fieldShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.padding(start = 10.dp).testTag("edit_save_button"),
-            ) {
-                Text("Guardar cambios", fontSize = FieldFontSize, fontWeight = FontWeight.Medium)
-            }
+            )
         }
     }
 }

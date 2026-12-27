@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -47,18 +46,20 @@ import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
 import com.cramsan.hirsh.ui.components.EncounterTopBar
+import com.cramsan.hirsh.ui.components.EvoTab
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.KeyValueRow
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ReadOnlyField
+import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.components.plainTextClipEntry
 import com.cramsan.hirsh.ui.theme.HissAccent
-import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
@@ -121,27 +122,11 @@ internal fun EvolucionViewScreenContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         when {
-            uiState.isLoading -> Text(
-                "Cargando...",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Text(
-                "Paciente no encontrado",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            hospitalizacion == null -> Text(
-                "Hospitalizacion no encontrada",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
-            evolucion == null -> Text(
-                "Evolucion no encontrada",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(24.dp),
-            )
+            uiState.isLoading -> ScreenMessage("Cargando...", modifier = Modifier.padding(24.dp))
+            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry, modifier = Modifier.padding(24.dp))
+            patient == null -> ScreenMessage("Paciente no encontrado", modifier = Modifier.padding(24.dp))
+            hospitalizacion == null -> ScreenMessage("Hospitalizacion no encontrada", modifier = Modifier.padding(24.dp))
+            evolucion == null -> ScreenMessage("Evolucion no encontrada", modifier = Modifier.padding(24.dp))
             else -> {
                 EncounterTopBar(
                     title = "Evolucion · ${patient.fullName} ${patient.medicalRecordNumber}",
@@ -157,27 +142,21 @@ internal fun EvolucionViewScreenContent(
                     },
                     actions = {
                         if (uiState.canSign) {
-                            Button(
+                            PrimaryButton(
+                                text = "Firmar",
                                 onClick = onSign,
                                 enabled = !uiState.isSigning,
-                                shape = fieldShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                 modifier = Modifier.testTag("evo_view_sign_button"),
-                            ) {
-                                Text("Firmar", fontWeight = FontWeight.Medium)
-                            }
+                            )
                         }
                         if (uiState.canDownloadPdf) {
                             PdfDownloadButton(uiState.pdfDownload, onClick = onDownloadPdf)
                         }
-                        Button(
+                        PrimaryButton(
+                            text = "Imprimir",
                             onClick = onOpenPrintPreview,
-                            shape = fieldShape,
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                             modifier = Modifier.testTag("evo_view_print_button"),
-                        ) {
-                            Text("Imprimir", fontWeight = FontWeight.Medium)
-                        }
+                        )
                     },
                 )
                 PdfDownloadStatus(uiState.pdfDownload, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
@@ -302,50 +281,6 @@ private fun EvoTabBar(
 }
 
 @Composable
-private fun EvoTab(
-    label: String,
-    active: Boolean,
-    badgeCount: Int? = null,
-    testTag: String,
-    onClick: () -> Unit,
-) {
-    val containerColor = if (active) HissAccentWash else Color.Transparent
-    val borderColor = if (active) HissAccent else Color.Transparent
-    val textColor = if (active) HissAccent else HissInk2
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = containerColor,
-        border = BorderStroke(1.5.dp, borderColor),
-        modifier = Modifier.testTag(testTag),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                label,
-                fontSize = 13.sp,
-                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                color = textColor,
-            )
-            if (badgeCount != null) {
-                Text(
-                    badgeCount.toString(),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    color = Color.White,
-                    modifier = Modifier
-                        .background(HissAccent, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 6.dp, vertical = 1.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun EvolucionReadOnlyPanel(evolucion: Evolucion) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         Column(modifier = Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -384,14 +319,7 @@ private fun RxBox(text: String) {
             fontSize = 10.sp,
             color = HissInk2,
         )
-        Surface(
-            shape = RoundedCornerShape(HissRadiusDefault),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.5.dp, HissFaint),
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        ) {
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-        }
+        RxTextBox(text, modifier = Modifier.padding(top = 4.dp))
     }
 }
 

@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +38,11 @@ import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
+import com.cramsan.hirsh.ui.components.ScreenHeader
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -106,13 +107,13 @@ internal fun DischargeScreenContent(
     val hospitalizacion = uiState.hospitalizacion
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container")) {
         when {
-            uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
+            uiState.isLoading -> ScreenMessage("Cargando...")
             uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Text("Paciente no encontrado", style = MaterialTheme.typography.bodyMedium)
+            patient == null -> ScreenMessage("Paciente no encontrado")
             hospitalizacion == null ->
-                Text("Hospitalizacion no encontrada", style = MaterialTheme.typography.bodyMedium)
+                ScreenMessage("Hospitalizacion no encontrada")
             hospitalizacion.status != EpisodeStatus.ACTIVE ->
-                Text("Esta hospitalizacion ya no esta activa.", style = MaterialTheme.typography.bodyMedium)
+                ScreenMessage("Esta hospitalizacion ya no esta activa.")
             else -> DischargeForm(
                 uiState = uiState,
                 title = "Alta · ${hospitalizacion.serviceName} · ${patient.fullName}",
@@ -145,18 +146,7 @@ private fun DischargeForm(
     onDischarge: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Column {
-            Text(
-                "PACIENTES › HOSPITALIZACIONES ›",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 10.sp,
-                color = HissInk2,
-            )
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-            )
-        }
+        ScreenHeader(breadcrumb = "PACIENTES › HOSPITALIZACIONES ›", title = title)
 
         if (uiState.unsignedNotes.isNotEmpty()) {
             UnsignedNotesNotice(uiState.unsignedNotes)
@@ -216,29 +206,21 @@ private fun DischargeForm(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Cancelar",
                 onClick = onCancel,
                 enabled = !uiState.isSaving,
-                shape = fieldShape,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("discharge_cancel_button"),
-            ) {
-                Text("Cancelar", fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
-            Button(
+            )
+            PrimaryButton(
+                text = "Dar de alta",
                 onClick = onDischarge,
                 enabled = !uiState.isSaving && uiState.unsignedNotes.isEmpty(),
-                shape = fieldShape,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.padding(start = 10.dp).testTag("discharge_submit_button"),
-            ) {
-                Text("Dar de alta", fontSize = FieldFontSize, fontWeight = FontWeight.Medium)
-            }
+            )
         }
     }
 }
-
 
 @Composable
 private fun UnsignedNotesNotice(notes: List<String>) {

@@ -1,18 +1,13 @@
 package com.cramsan.hirsh.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.ui.theme.HissWarn
@@ -57,15 +52,11 @@ fun LoadErrorMessage(
     ) {
         Text(error.message, style = MaterialTheme.typography.bodyMedium, color = HissWarn)
         if (error != LoadError.FORBIDDEN) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Reintentar",
                 onClick = onRetry,
-                shape = fieldShape,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("load_error_retry_button"),
-            ) {
-                Text("Reintentar", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
+            )
         }
     }
 }

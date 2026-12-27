@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissFaint
+import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 
 /**
@@ -65,6 +66,13 @@ fun RequiredFieldLabel(text: String) {
         },
         fontSize = 12.sp,
     )
+}
+
+/** Label for an optional field; [RequiredFieldLabel] marks a mandatory one. */
+/** Mirrors `.field label`'s resolved style (`font-size:12px; color: var(--ink2); font-weight:500`). */
+@Composable
+fun FieldLabel(text: String) {
+    Text(text, fontSize = 12.sp, color = HissInk2, fontWeight = FontWeight.Medium)
 }
 
 /**

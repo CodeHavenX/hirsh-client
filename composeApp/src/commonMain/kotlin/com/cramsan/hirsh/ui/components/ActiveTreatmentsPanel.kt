@@ -18,11 +18,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.ActiveTreatment
@@ -52,11 +50,11 @@ fun ActiveTreatmentsPanel(
             }
         }
         when (section) {
-            ActiveTreatmentsSection.Loading -> PanelMessage("Cargando...")
-            ActiveTreatmentsSection.Failed -> PanelMessage("No se pudo cargar el tratamiento activo.")
+            ActiveTreatmentsSection.Loading -> EmptyBox("Cargando...")
+            ActiveTreatmentsSection.Failed -> EmptyBox("No se pudo cargar el tratamiento activo.")
             is ActiveTreatmentsSection.Loaded ->
                 if (treatments.isEmpty()) {
-                    PanelMessage("Sin tratamiento activo. Se registra al firmar una evolucion con prescripciones.")
+                    EmptyBox("Sin tratamiento activo. Se registra al firmar una evolucion con prescripciones.")
                 } else {
                     Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         treatments.forEach { treatment ->
@@ -108,24 +106,6 @@ private fun TreatmentRow(treatment: ActiveTreatment, onSuspend: (() -> Unit)?) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PanelMessage(text: String) {
-    Surface(
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, HissFaint),
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-    ) {
-        Text(
-            text,
-            style = MaterialTheme.typography.bodySmall,
-            color = HissInk2,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-        )
     }
 }
 

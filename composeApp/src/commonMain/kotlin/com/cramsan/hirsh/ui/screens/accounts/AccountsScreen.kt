@@ -4,7 +4,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,12 +42,13 @@ import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
+import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissInk2
-import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissRadiusTag
 import com.cramsan.hirsh.ui.theme.HissWarn
 import com.cramsan.hirsh.util.formatDateTime
@@ -100,19 +100,12 @@ internal fun AccountsScreenContent(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Cuentas de usuario",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-                modifier = Modifier.weight(1f),
-            )
-            Button(
+            ScreenTitle("Cuentas de usuario", modifier = Modifier.weight(1f))
+            PrimaryButton(
+                text = "+ Agregar cuenta",
                 onClick = onOpenAddDialog,
-                shape = RoundedCornerShape(HissRadiusDefault),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("accounts_add_button"),
-            ) {
-                Text("+ Agregar cuenta", fontSize = CellFontSize, fontWeight = FontWeight.Medium)
-            }
+            )
         }
 
         Row(

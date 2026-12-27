@@ -1,12 +1,9 @@
 package com.cramsan.hirsh.ui.screens.patientrecord
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,13 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,13 +40,18 @@ import com.cramsan.hirsh.ui.components.ActiveTreatmentsPanel
 import com.cramsan.hirsh.ui.components.AllergyList
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.EpisodeStatusBadge
+import com.cramsan.hirsh.ui.components.HissCard
+import com.cramsan.hirsh.ui.components.InitialsAvatar
 import com.cramsan.hirsh.ui.components.KeyValueRow
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PrimaryButton
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.ScreenTitle
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.SuspendTreatmentDialog
 import com.cramsan.hirsh.ui.components.VisitCard
 import com.cramsan.hirsh.ui.theme.HissAccent
-import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
@@ -65,8 +62,6 @@ import kotlinx.datetime.todayIn
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
-
-private val ButtonShape = RoundedCornerShape(HissRadiusDefault)
 
 @Composable
 fun PatientRecordScreen(
@@ -121,9 +116,9 @@ internal fun PatientRecordScreenContent(
         val narrow = maxWidth < NARROW_LAYOUT_WIDTH
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
             when {
-                uiState.isLoading -> Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
+                uiState.isLoading -> ScreenMessage("Cargando...")
                 uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-                patient == null -> Text("Paciente no encontrado", style = MaterialTheme.typography.bodyMedium)
+                patient == null -> ScreenMessage("Paciente no encontrado")
                 else -> {
                     RecordHeader(
                         patient = patient,
@@ -179,31 +174,21 @@ private fun RecordHeader(
     onNewHospitalization: () -> Unit,
 ) {
     val title = @Composable {
-        Text(
-            patient.fullName,
-            style = MaterialTheme.typography.headlineSmall.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold),
-        )
+        ScreenTitle(patient.fullName)
     }
     val actions = @Composable {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Editar perfil",
                 onClick = onEditProfile,
-                shape = ButtonShape,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("record_edit_button"),
-            ) {
-                Text("Editar perfil", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
+            )
             if (canAdmit) {
-                Button(
+                PrimaryButton(
+                    text = "+ Nueva hospitalizacion",
                     onClick = onNewHospitalization,
-                    shape = ButtonShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     modifier = Modifier.testTag("record_new_hospitalization_button"),
-                ) {
-                    Text("+ Nueva hospitalizacion", fontWeight = FontWeight.Medium)
-                }
+                )
             }
         }
     }
@@ -227,29 +212,10 @@ private fun ProfileCard(
     onViewHistory: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, HissFaint),
-        modifier = modifier,
-    ) {
+    HissCard(modifier = modifier) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = HissAccentWash,
-                    border = BorderStroke(1.5.dp, HissAccent),
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Text(
-                            text = initialsOf(patient.fullName),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = HissAccent,
-                        )
-                    }
-                }
+                InitialsAvatar(patient.fullName)
                 Column(modifier = Modifier.padding(start = 12.dp)) {
                     Text(patient.fullName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(patient.medicalRecordNumber, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = HissInk2)
@@ -336,8 +302,6 @@ private fun HospitalizationsSection(
         }
     }
 }
-
-private fun initialsOf(name: String): String = name.split(' ').mapNotNull { it.firstOrNull() }.take(2).joinToString("")
 
 /** Mirrors the dashed-stroke technique in [StatusBadge] -- `.audit`'s `border-top: 1px dashed var(--faint)`. */
 private fun Modifier.dashedTopBorder(color: Color): Modifier = drawBehind {

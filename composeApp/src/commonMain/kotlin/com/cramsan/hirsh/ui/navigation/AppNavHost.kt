@@ -3,7 +3,6 @@ package com.cramsan.hirsh.ui.navigation
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +23,7 @@ import com.cramsan.hirsh.model.can
 import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.ui.components.AppScaffold
 import com.cramsan.hirsh.ui.components.NavItem
+import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.screens.accounts.AccountsScreen
 import com.cramsan.hirsh.ui.screens.admision.AdmisionScreen
 import com.cramsan.hirsh.ui.screens.discharge.DischargeScreen
@@ -67,7 +67,7 @@ fun AppNavHost(
         // the NavHost's startDestination choice here, rather than always starting at Routes.LOGIN,
         // is what actually makes restoring a session on a cold start visible (HISS-611).
         Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-            Text("Cargando...", style = MaterialTheme.typography.bodyMedium)
+            ScreenMessage("Cargando...")
         }
         return
     }

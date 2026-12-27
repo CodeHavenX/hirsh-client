@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,8 +40,12 @@ import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
+import com.cramsan.hirsh.ui.components.HissCard
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
+import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
@@ -106,11 +108,11 @@ internal fun ApplyScaleScreenContent(
 
     Column(modifier = Modifier.fillMaxSize()) {
         when {
-            uiState.isLoading -> Message("Cargando...")
-            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
-            patient == null -> Message("Paciente no encontrado")
-            uiState.hospitalizacion == null -> Message("Hospitalizacion no encontrada")
-            evolucion == null -> Message("Evolucion no encontrada")
+            uiState.isLoading -> ScreenMessage("Cargando...", modifier = Modifier.padding(24.dp))
+            uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry, modifier = Modifier.padding(24.dp))
+            patient == null -> ScreenMessage("Paciente no encontrado", modifier = Modifier.padding(24.dp))
+            uiState.hospitalizacion == null -> ScreenMessage("Hospitalizacion no encontrada", modifier = Modifier.padding(24.dp))
+            evolucion == null -> ScreenMessage("Evolucion no encontrada", modifier = Modifier.padding(24.dp))
             else -> {
                 EncounterTopBar(
                     title = "Aplicar escala · ${patient.fullName} ${patient.medicalRecordNumber}",
@@ -142,7 +144,7 @@ internal fun ApplyScaleScreenContent(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     when {
-                        uiState.isLoadingScale -> Text("Cargando escala...", style = MaterialTheme.typography.bodyMedium)
+                        uiState.isLoadingScale -> ScreenMessage("Cargando escala...")
                         scale == null -> ScalePicker(uiState.scales, onSelectScale)
                         else -> {
                             scale.stem?.let {
@@ -193,32 +195,20 @@ private fun FormActions(
 ) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
         if (canChangeScale) {
-            OutlinedButton(
+            SecondaryButton(
+                text = "Cambiar escala",
                 onClick = onChangeScale,
                 enabled = !isSaving,
-                shape = fieldShape,
-                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier.testTag("scale_change_button"),
-            ) {
-                Text("Cambiar escala", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            }
+            )
         }
-        Button(
+        PrimaryButton(
+            text = "Guardar escala",
             onClick = onSave,
             enabled = !isSaving,
-            shape = fieldShape,
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             modifier = Modifier.testTag("scale_save_button"),
-        ) {
-            Text("Guardar escala", fontWeight = FontWeight.Medium)
-        }
+        )
     }
-}
-
-@Composable
-private fun Message(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(24.dp))
 }
 
 @Composable
@@ -228,11 +218,8 @@ private fun ScalePicker(scales: List<ScaleSummary>, onSelectScale: (String) -> U
         Text("No hay escalas disponibles.", style = MaterialTheme.typography.bodyMedium, color = HissInk2)
     }
     scales.forEach { scale ->
-        Surface(
+        HissCard(
             onClick = { onSelectScale(scale.id) },
-            shape = RoundedCornerShape(HissRadiusDefault),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, HissFaint),
             modifier = Modifier.fillMaxWidth().testTag("scale_pick_${scale.code}"),
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -304,9 +291,7 @@ private fun QuestionCard(
     selected: Int?,
     onAnswer: (Int) -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(HissRadiusDefault),
-        color = MaterialTheme.colorScheme.surface,
+    HissCard(
         border = BorderStroke(1.dp, if (selected == null) HissFaint else HissAccent.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth().testTag("scale_item_${question.id}"),
     ) {
