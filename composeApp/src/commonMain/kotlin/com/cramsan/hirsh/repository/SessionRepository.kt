@@ -1,6 +1,7 @@
 package com.cramsan.hirsh.repository
 
 import com.cramsan.hirsh.model.Session
+import com.cramsan.hirsh.network.SessionCookies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,10 +49,12 @@ interface SessionRepository {
 
 /**
  * Wraps [AuthRepository] and holds nothing persistent itself: the session is the backend's
- * cookie, so the app keeps no record of its own of who was signed in (HISS-664).
+ * cookie, which the `HttpClient`'s own storage saves between launches ([sessionCookies]), so the
+ * app keeps no separate record of who was signed in (HISS-664).
  */
 class DefaultSessionRepository(
     private val authRepository: AuthRepository,
+    private val sessionCookies: SessionCookies,
 ) : SessionRepository {
 
     private val _session = MutableStateFlow<Session?>(null)
@@ -81,6 +84,9 @@ class DefaultSessionRepository(
             // usually reached from a plain `viewModelScope.launch { }` with no catch of its own,
             // e.g. ProfileViewModel.signOut()).
         }
+        // After the call above, which needs the cookie -- and even when it failed, or the next
+        // launch would restore the session the user just signed out of.
+        sessionCookies.clear()
         _session.value = null
     }
 

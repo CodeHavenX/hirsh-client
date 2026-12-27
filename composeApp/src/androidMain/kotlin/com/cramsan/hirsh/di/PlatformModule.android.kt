@@ -1,5 +1,7 @@
 package com.cramsan.hirsh.di
 
+import com.cramsan.hirsh.network.KeystoreSessionCookieStore
+import com.cramsan.hirsh.network.SessionCookieStore
 import com.cramsan.hirsh.util.FileSaver
 import com.cramsan.hirsh.util.UnsupportedFileSaver
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -11,5 +13,6 @@ actual val platformModule: Module = module {
     single<HttpClientEngineFactory<*>> { OkHttp }
     // OkHttp has a real cookie jar via HttpCookies with no engine-specific config needed.
     single<HttpClientEngineTuning> { {} }
+    single<SessionCookieStore> { KeystoreSessionCookieStore(get()) }
     single<FileSaver> { UnsupportedFileSaver() }
 }

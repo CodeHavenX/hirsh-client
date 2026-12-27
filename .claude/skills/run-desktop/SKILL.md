@@ -114,10 +114,10 @@ killing only the wrapper can leave the app running.
   B's clipboard write land before A's paste completes, leaving A empty. Put a
   `sleep 1` (or poll `getHierarchy` for the expected text) between `setText`
   calls into different fields, not just after the last one.
-- **Every launch starts signed out.** The session is the backend's cookie,
-  held only in the running app's HTTP client (nothing is persisted on disk
-  since HISS-664), so each `:composeApp:run` lands on the login screen and
-  needs a running backend to get past it.
+- **A launch may start signed in.** The backend's session cookie is saved in
+  `~/.hiss/session.json`, so a `:composeApp:run` within 30 idle minutes of the
+  last one skips the login screen. Delete that file (or sign out) first to
+  start from the login screen. Signing in needs a running backend.
 - **`cmp-bridge`/`cmp-bridge-driver` are on Maven Central** as
   `com.cramsan.cmpbridge:{cmp-bridge,cmp-bridge-driver}` -- Central's search UI
   (`search.maven.org`'s Solr index) can lag behind what's actually live on

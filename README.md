@@ -165,7 +165,11 @@ and `EVOL_PSIQ` templates -- a backend without those templates seeded can't stor
 either. The `InMemory*` repositories remain only for tests. The app needs a running
 backend to sign in at all. A session is
 the backend's cookie, restored on launch through `GET /api/v1/auth/me` (HISS-611);
-the app persists nothing of its own about it (HISS-664).
+the app keeps no other record of who is signed in (HISS-664). Desktop, Android and
+iOS save that cookie between launches (`network/PersistentCookiesStorage.kt`: an
+owner-only file in `~/.hiss`, a Keystore-encrypted file, and the Keychain); on the
+web the browser keeps it. The backend ends a session after 30 idle minutes, so
+reopening the app later than that asks for a sign-in again.
 
 ## Running the test suite against a real backend
 

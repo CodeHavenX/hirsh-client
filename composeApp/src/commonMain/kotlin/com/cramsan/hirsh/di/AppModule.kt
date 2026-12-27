@@ -1,5 +1,7 @@
 package com.cramsan.hirsh.di
 
+import com.cramsan.hirsh.network.PersistentCookiesStorage
+import com.cramsan.hirsh.network.SessionCookies
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
 import com.cramsan.hirsh.network.apiBaseUrl
 import com.cramsan.hirsh.network.installApiErrorValidator
@@ -70,9 +72,11 @@ private val sharedModule = module {
             isLenient = true
         }
     }
+    single { PersistentCookiesStorage(get(), get()) } bind SessionCookies::class
     single {
         val engineFactory = get<HttpClientEngineFactory<*>>()
         val engineTuning = get<HttpClientEngineTuning>()
+        val cookiesStorage = get<PersistentCookiesStorage>()
         // Deferred, not `val sessionRepository = get<SessionRepository>()`, so this HttpClient
         // single's own construction never forces SessionRepository (and so AuthRepository) to
         // exist first -- once HISS-611 gives AuthRepository a real HttpClient dependency of its
@@ -82,9 +86,14 @@ private val sharedModule = module {
         HttpClient(engineFactory) {
             install(ContentNegotiation) { json(get()) }
             install(Logging) { level = LogLevel.INFO }
-            install(HttpCookies)
+            install(HttpCookies) { storage = cookiesStorage }
             install(XsrfHeaderPlugin)
-            installApiErrorValidator(onUnauthorized = { sessionRepositoryProvider().forceLogout() })
+            installApiErrorValidator(
+                onUnauthorized = {
+                    cookiesStorage.clear()
+                    sessionRepositoryProvider().forceLogout()
+                },
+            )
             defaultRequest { url(apiBaseUrl()) }
             engine(engineTuning)
         }

@@ -1,5 +1,7 @@
 package com.cramsan.hirsh.di
 
+import com.cramsan.hirsh.network.NoOpSessionCookieStore
+import com.cramsan.hirsh.network.SessionCookieStore
 import com.cramsan.hirsh.util.BrowserFileSaver
 import com.cramsan.hirsh.util.FileSaver
 import io.ktor.client.engine.HttpClientEngineFactory
@@ -30,5 +32,6 @@ actual val platformModule: Module = module {
             }
         }
     }
+    single<SessionCookieStore> { NoOpSessionCookieStore }
     single<FileSaver> { BrowserFileSaver() }
 }

@@ -27,7 +27,7 @@ class SessionRepositoryTest {
 
     @Test
     fun `isRestoring starts true and flips false once restore resolves`() = runTest {
-        val repository = DefaultSessionRepository(StubAuthRepository())
+        val repository = DefaultSessionRepository(StubAuthRepository(), sessionCookies = {})
 
         assertEquals(true, repository.isRestoring.value)
         repository.restore()
@@ -37,7 +37,7 @@ class SessionRepositoryTest {
     @Test
     fun `restore populates session from what auth repository restores`() = runTest {
         val session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST"))
-        val repository = DefaultSessionRepository(StubAuthRepository(restoredSession = session))
+        val repository = DefaultSessionRepository(StubAuthRepository(restoredSession = session), sessionCookies = {})
 
         repository.restore()
 
@@ -46,7 +46,7 @@ class SessionRepositoryTest {
 
     @Test
     fun `session stays null when restore finds nothing`() = runTest {
-        val repository = DefaultSessionRepository(StubAuthRepository(restoredSession = null))
+        val repository = DefaultSessionRepository(StubAuthRepository(restoredSession = null), sessionCookies = {})
 
         repository.restore()
 
@@ -56,7 +56,7 @@ class SessionRepositoryTest {
     @Test
     fun `session is null before restore is ever called`() {
         val session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST"))
-        val repository = DefaultSessionRepository(StubAuthRepository(restoredSession = session))
+        val repository = DefaultSessionRepository(StubAuthRepository(restoredSession = session), sessionCookies = {})
 
         assertNull(repository.session.value)
     }
@@ -64,7 +64,7 @@ class SessionRepositoryTest {
     @Test
     fun `login success updates the shared session`() = runTest {
         val session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST"))
-        val repository = DefaultSessionRepository(StubAuthRepository(loginResult = Result.success(session)))
+        val repository = DefaultSessionRepository(StubAuthRepository(loginResult = Result.success(session)), sessionCookies = {})
 
         repository.session.test {
             assertNull(awaitItem())
@@ -77,7 +77,7 @@ class SessionRepositoryTest {
     @Test
     fun `login failure leaves the shared session unchanged`() = runTest {
         val failure = Result.failure<Session>(IllegalArgumentException("Usuario o contrasena incorrectos"))
-        val repository = DefaultSessionRepository(StubAuthRepository(loginResult = failure))
+        val repository = DefaultSessionRepository(StubAuthRepository(loginResult = failure), sessionCookies = {})
 
         repository.session.test {
             assertNull(awaitItem())
@@ -91,12 +91,14 @@ class SessionRepositoryTest {
     fun `logout delegates to auth repository and clears the shared session`() = runTest {
         val session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST"))
         val authRepository = StubAuthRepository(restoredSession = session)
-        val repository = DefaultSessionRepository(authRepository)
+        var cookieClears = 0
+        val repository = DefaultSessionRepository(authRepository, sessionCookies = { cookieClears++ })
         repository.restore()
 
         repository.logout()
 
         assertEquals(1, authRepository.logoutCalls)
+        assertEquals(1, cookieClears)
         assertNull(repository.session.value)
     }
 
@@ -108,12 +110,14 @@ class SessionRepositoryTest {
         // with no catch of its own.
         val session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST"))
         val authRepository = StubAuthRepository(restoredSession = session, logoutFailure = RuntimeException("network down"))
-        val repository = DefaultSessionRepository(authRepository)
+        var cookieClears = 0
+        val repository = DefaultSessionRepository(authRepository, sessionCookies = { cookieClears++ })
         repository.restore()
 
         repository.logout()
 
         assertEquals(1, authRepository.logoutCalls)
+        assertEquals(1, cookieClears)
         assertNull(repository.session.value)
     }
 
@@ -121,7 +125,7 @@ class SessionRepositoryTest {
     fun `forceLogout clears the shared session without calling auth repository`() {
         val session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST"))
         val authRepository = StubAuthRepository(restoredSession = session)
-        val repository = DefaultSessionRepository(authRepository)
+        val repository = DefaultSessionRepository(authRepository, sessionCookies = {})
 
         repository.forceLogout()
 
