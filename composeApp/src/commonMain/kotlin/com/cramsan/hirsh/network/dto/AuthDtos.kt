@@ -51,6 +51,13 @@ data class MeResponse(
     val permissions: List<String> = emptyList(),
 )
 
+/** Body of `PUT /api/v1/users/{userId}/password` -- schema `PasswordChangeRequest`. */
+@Serializable
+data class PasswordChangeRequest(
+    val currentPassword: String,
+    val newPassword: String,
+)
+
 /** `POST /api/v1/auth/logout`'s 200 body -- schema `LogoutResponse`. Neither field is used; the call matters, not the response. */
 @Serializable
 data class LogoutResponse(

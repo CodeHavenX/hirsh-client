@@ -177,7 +177,7 @@ private fun PasswordCard(
                 modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, PasswordField.CONFIRM)
                     .testTag("profile_confirm_password_field"),
             )
-            FormErrorSummary(uiState.fieldErrors, error = null)
+            FormErrorSummary(uiState.fieldErrors, uiState.error)
             if (uiState.updated) {
                 Text("Contrasena actualizada.", color = HissSuccess, fontSize = FieldFontSize)
             }
@@ -185,6 +185,7 @@ private fun PasswordCard(
                 PrimaryButton(
                     text = "Actualizar contrasena",
                     onClick = onUpdatePassword,
+                    enabled = !uiState.isSaving,
                     modifier = Modifier.testTag("profile_update_password_button"),
                 )
             }

@@ -2,6 +2,9 @@ package com.cramsan.hirsh.ui.screens.profile
 
 import app.cash.turbine.test
 import com.cramsan.hirsh.model.Session
+import com.cramsan.hirsh.network.ApiError
+import com.cramsan.hirsh.network.ApiException
+import com.cramsan.hirsh.repository.AuthRepository
 import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
 import kotlin.test.assertTrue
@@ -10,8 +13,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -47,6 +53,19 @@ private class FakeSessionRepository(
     }
 }
 
+private class FakeAuthRepository(var failure: Exception? = null) : AuthRepository {
+    val changes = mutableListOf<Pair<String, String>>()
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String) {
+        failure?.let { throw it }
+        changes += currentPassword to newPassword
+    }
+
+    override suspend fun login(username: String, password: String): Result<Session> = error("not used by ProfileViewModel")
+    override suspend fun restoreSession(): Session? = error("not used by ProfileViewModel")
+    override suspend fun logout() = error("not used by ProfileViewModel")
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModelTest {
 
@@ -65,7 +84,7 @@ class ProfileViewModelTest {
     @Test
     fun `signOut delegates to the session repository and clears the shared session`() = runTest(dispatcher) {
         val repository = FakeSessionRepository(initialSession = sampleSession)
-        val viewModel = ProfileViewModel(repository)
+        val viewModel = ProfileViewModel(repository, FakeAuthRepository())
 
         viewModel.signOut()
         dispatcher.scheduler.advanceUntilIdle()
@@ -76,7 +95,7 @@ class ProfileViewModelTest {
 
     @Test
     fun `uiState reflects the session repository's current session`() = runTest(dispatcher) {
-        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession))
+        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
 
         viewModel.uiState.test {
             awaitItem() // stateIn's synthetic initial value, before the real combine() emission
@@ -87,7 +106,7 @@ class ProfileViewModelTest {
 
     @Test
     fun `updatePassword blocks with an error when a required field is blank`() = runTest(dispatcher) {
-        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession))
+        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
         viewModel.onCurrentPasswordChange("hunter2")
         viewModel.onNewPasswordChange("newpassword")
 
@@ -103,7 +122,7 @@ class ProfileViewModelTest {
 
     @Test
     fun `updatePassword blocks when newPassword is under 8 characters`() = runTest(dispatcher) {
-        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession))
+        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
         viewModel.onCurrentPasswordChange("hunter2")
         viewModel.onNewPasswordChange("short")
         viewModel.onConfirmPasswordChange("short")
@@ -119,7 +138,7 @@ class ProfileViewModelTest {
 
     @Test
     fun `updatePassword blocks when newPassword and confirmPassword do not match`() = runTest(dispatcher) {
-        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession))
+        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
         viewModel.onCurrentPasswordChange("hunter2")
         viewModel.onNewPasswordChange("newpassword")
         viewModel.onConfirmPasswordChange("different")
@@ -133,23 +152,55 @@ class ProfileViewModelTest {
         }
     }
 
-    @Test
-    fun `updatePassword succeeds, clears the form, and sets updated`() = runTest(dispatcher) {
-        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession))
+    /** Submits a valid form against [auth], with a live collector so the resulting state can be read. */
+    private fun TestScope.submitted(auth: FakeAuthRepository): ProfileViewModel {
+        val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), auth)
+        backgroundScope.launch { viewModel.uiState.collect {} }
         viewModel.onCurrentPasswordChange("hunter2")
         viewModel.onNewPasswordChange("newpassword")
         viewModel.onConfirmPasswordChange("newpassword")
+        viewModel.updatePassword()
+        return viewModel
+    }
 
-        viewModel.uiState.test {
-            awaitItem()
-            viewModel.updatePassword()
-            val state = awaitItem()
-            assertEquals(true, state.updated)
-            assertTrue(state.fieldErrors.isEmpty)
-            assertEquals("", state.currentPassword)
-            assertEquals("", state.newPassword)
-            assertEquals("", state.confirmPassword)
-            cancelAndIgnoreRemainingEvents()
-        }
+    @Test
+    fun `updatePassword changes it on the backend, then clears the form and confirms`() = runTest(dispatcher) {
+        val auth = FakeAuthRepository()
+        val viewModel = submitted(auth)
+        runCurrent()
+
+        assertEquals(listOf("hunter2" to "newpassword"), auth.changes)
+        assertEquals(ProfileUiState(session = sampleSession, updated = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `updatePassword ignores a second call while one is in flight`() = runTest(dispatcher) {
+        val auth = FakeAuthRepository()
+        submitted(auth).updatePassword()
+        runCurrent()
+
+        assertEquals(1, auth.changes.size)
+    }
+
+    @Test
+    fun `a wrong current password is marked on its field and keeps what was typed`() = runTest(dispatcher) {
+        val viewModel = submitted(FakeAuthRepository(ApiException(ApiError.Forbidden)))
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertEquals(mapOf(PasswordField.CURRENT to WRONG_PASSWORD_ERROR), state.fieldErrors.messages)
+        assertNull(state.error)
+        assertEquals("newpassword", state.newPassword)
+        assertEquals(false, state.isSaving)
+        assertEquals(false, state.updated)
+    }
+
+    @Test
+    fun `any other failure shows a general message, never the confirmation`() = runTest(dispatcher) {
+        val viewModel = submitted(FakeAuthRepository(IllegalStateException("offline")))
+        runCurrent()
+
+        assertEquals(PASSWORD_CHANGE_ERROR, viewModel.uiState.value.error)
+        assertEquals(false, viewModel.uiState.value.updated)
     }
 }

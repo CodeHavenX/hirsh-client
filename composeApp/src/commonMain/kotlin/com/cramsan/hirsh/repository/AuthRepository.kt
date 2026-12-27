@@ -6,11 +6,13 @@ import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.network.dto.LoginRequest
 import com.cramsan.hirsh.network.dto.LoginResponse
 import com.cramsan.hirsh.network.dto.MeResponse
+import com.cramsan.hirsh.network.dto.PasswordChangeRequest
 import com.cramsan.hirsh.network.dto.UserProfile
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -20,6 +22,12 @@ interface AuthRepository {
     suspend fun login(username: String, password: String): Result<Session>
     suspend fun restoreSession(): Session?
     suspend fun logout()
+
+    /**
+     * Changes the signed-in user's own password. Throws [ApiException] when the backend refuses it:
+     * [ApiError.Forbidden] means [currentPassword] is wrong.
+     */
+    suspend fun changePassword(currentPassword: String, newPassword: String)
 }
 
 private const val INVALID_CREDENTIALS_MESSAGE = "Usuario o contrasena incorrectos"
@@ -78,6 +86,15 @@ class KtorAuthRepository(
             // 401 this throws already ran installApiErrorValidator's onUnauthorized -> forceLogout,
             // and the caller is about to clear local session state regardless.
             if (e.error !is ApiError.Unauthorized) throw e
+        }
+    }
+
+    /** The endpoint takes the user's id, which nothing else here needs, so it's looked up rather than kept in [Session]. */
+    override suspend fun changePassword(currentPassword: String, newPassword: String) {
+        val userId = httpClient.get("/api/v1/auth/me").body<MeResponse>().id
+        httpClient.put("/api/v1/users/$userId/password") {
+            contentType(ContentType.Application.Json)
+            setBody(PasswordChangeRequest(currentPassword, newPassword))
         }
     }
 }

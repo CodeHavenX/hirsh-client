@@ -2,15 +2,21 @@ package com.cramsan.hirsh.repository
 
 import com.cramsan.hirsh.model.Permission
 import com.cramsan.hirsh.model.can
+import com.cramsan.hirsh.network.ApiError
+import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.network.installApiErrorValidator
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -128,5 +134,43 @@ class KtorAuthRepositoryTest {
         val repository = KtorAuthRepository(clientRespondingWith(HttpStatusCode.Unauthorized, "", contentType = false))
 
         repository.logout()
+    }
+
+    /** Answers `/me`, then [status] to the password change, whose request is kept in the returned list. */
+    private fun passwordClient(status: HttpStatusCode, sent: MutableList<HttpRequestData>): HttpClient {
+        val engine = MockEngine { request ->
+            val json = headersOf(HttpHeaders.ContentType, "application/json")
+            if (request.url.encodedPath == "/api/v1/auth/me") {
+                respond("""{"id":"u1","username":"atorres","fullName":"Ana Torres"}""", HttpStatusCode.OK, json)
+            } else {
+                sent += request
+                respond("", status)
+            }
+        }
+        return HttpClient(engine) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            installApiErrorValidator(onUnauthorized = {})
+        }
+    }
+
+    @Test
+    fun `changePassword puts both passwords on the signed-in user's own account`() = runTest {
+        val sent = mutableListOf<HttpRequestData>()
+
+        KtorAuthRepository(passwordClient(HttpStatusCode.NoContent, sent)).changePassword("old-one", "new-password")
+
+        val request = sent.single()
+        assertEquals(HttpMethod.Put, request.method)
+        assertEquals("/api/v1/users/u1/password", request.url.encodedPath)
+        assertEquals("""{"currentPassword":"old-one","newPassword":"new-password"}""", (request.body as TextContent).text)
+    }
+
+    @Test
+    fun `changePassword surfaces a wrong current password as Forbidden`() = runTest {
+        val repository = KtorAuthRepository(passwordClient(HttpStatusCode.Forbidden, mutableListOf()))
+
+        val failure = assertFailsWith<ApiException> { repository.changePassword("wrong", "new-password") }
+
+        assertEquals(ApiError.Forbidden, failure.error)
     }
 }

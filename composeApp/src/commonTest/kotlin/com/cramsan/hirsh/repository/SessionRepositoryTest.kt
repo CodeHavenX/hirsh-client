@@ -12,6 +12,8 @@ private class StubAuthRepository(
     private val loginResult: Result<Session> = Result.failure(IllegalStateException("not stubbed")),
     private val logoutFailure: Exception? = null,
 ) : AuthRepository {
+    override suspend fun changePassword(currentPassword: String, newPassword: String) = error("not used by this test")
+
     var logoutCalls = 0
         private set
 
