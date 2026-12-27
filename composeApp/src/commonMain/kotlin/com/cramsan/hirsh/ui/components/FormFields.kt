@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,8 +69,10 @@ fun RequiredFieldLabel(text: String) {
     )
 }
 
-/** Label for an optional field; [RequiredFieldLabel] marks a mandatory one. */
-/** Mirrors `.field label`'s resolved style (`font-size:12px; color: var(--ink2); font-weight:500`). */
+/**
+ * Label for an optional field; [RequiredFieldLabel] marks a mandatory one. Mirrors `.field label`'s
+ * resolved style (`font-size:12px; color: var(--ink2); font-weight:500`).
+ */
 @Composable
 fun FieldLabel(text: String) {
     Text(text, fontSize = 12.sp, color = HissInk2, fontWeight = FontWeight.Medium)
@@ -90,6 +93,7 @@ fun FormTextField(
     readOnly: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     OutlinedTextField(
         value = value,
@@ -104,6 +108,7 @@ fun FormTextField(
         singleLine = true,
         visualTransformation = visualTransformation,
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
     )
 }
 

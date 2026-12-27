@@ -1,18 +1,14 @@
 package com.cramsan.hirsh.ui.screens.login
 
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.use
+import com.cramsan.hirsh.ui.press
 import com.cramsan.hirsh.ui.theme.HirshTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Drives the login form with real key events, the way a hardware keyboard does. */
-@OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class LoginScreenKeyboardTest {
 
     private var submits = 0
@@ -33,12 +29,6 @@ class LoginScreenKeyboardTest {
             it.render()
             it.block()
         }
-    }
-
-    private fun ImageComposeScene.press(key: Key) {
-        sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown))
-        sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp))
-        render()
     }
 
     @Test

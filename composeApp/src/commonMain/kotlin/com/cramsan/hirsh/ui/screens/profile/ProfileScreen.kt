@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -145,7 +147,7 @@ private fun PasswordCard(
                 onValueChange = onCurrentPasswordChange,
                 label = { RequiredFieldLabel("Contrasena actual") },
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth().testTag("profile_current_password_field"),
             )
             FormTextField(
@@ -154,7 +156,7 @@ private fun PasswordCard(
                 label = { RequiredFieldLabel("Nueva contrasena") },
                 placeholder = "minimo 8 caracteres",
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth().testTag("profile_new_password_field"),
             )
             FormTextField(
@@ -163,7 +165,8 @@ private fun PasswordCard(
                 label = { RequiredFieldLabel("Confirmar nueva contrasena") },
                 placeholder = "repetir nueva contrasena",
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onUpdatePassword() }),
                 modifier = Modifier.fillMaxWidth().testTag("profile_confirm_password_field"),
             )
             uiState.error?.let { error ->
