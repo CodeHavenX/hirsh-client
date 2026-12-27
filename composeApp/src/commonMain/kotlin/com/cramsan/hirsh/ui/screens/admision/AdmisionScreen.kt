@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.BedRef
 import com.cramsan.hirsh.model.ServiceRef
 import com.cramsan.hirsh.model.UserRef
+import com.cramsan.hirsh.ui.components.FieldLabel
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.PrimaryButton
@@ -134,7 +135,7 @@ private fun AdmisionForm(
                 FormTextArea(
                     value = uiState.motivo,
                     onValueChange = onMotivoChange,
-                    label = { RequiredFieldLabel("Motivo") },
+                    label = { FieldLabel("Motivo (opcional)") },
                     placeholder = "Ej: Sintomas respiratorios, heteroagresividad, control de hipertension...",
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("admision_motivo_field"),
