@@ -10,70 +10,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * End-to-end use-case catalog for the HISS client, driven for real through cmp-bridge --
- * see .claude/skills/run-desktop/SKILL.md for the underlying protocol and
- * `com.cramsan.hirsh.e2e.DesktopE2ETest`/`WebE2ETest` for how a driver is obtained for
- * each target ([DesktopBridgeDriver][com.cramsan.cmpbridge.driver.DesktopBridgeDriver] over
- * a socket into the desktop app's embedded bridge server, vs.
- * [WebBridgeDriver][com.cramsan.cmpbridge.driver.WebBridgeDriver] driving a headless
- * Chromium against the wasmJs dev server). Both subclasses run every test here unmodified.
+ * The app's main flows, clicked and typed through as a user would, against a real backend. Each test
+ * runs against its own freshly started app and signs in itself. It also makes the patients, stays
+ * and accounts it needs, under names no other test uses, since the backend is shared.
  *
- * Each @Test method here runs against its OWN freshly-launched app instance -- see
- * [DesktopE2ETest]/[WebE2ETest]'s [Before][org.junit.Before]/[After][org.junit.After]
- * (not [BeforeClass][org.junit.BeforeClass]/[AfterClass][org.junit.AfterClass]) setup.
- * Nothing the app shows lives only in-process any more (HCEM-79 moved the clinical notes onto the
- * backend too), so a fresh launch resets only client state. **As of HISS-611, `AuthRepository`** is
- * `KtorAuthRepository`, and **as of HISS-622, `PatientRepository`** is `KtorPatientRepository` --
- * both backed by a real, separately-running instance of this project's backend (see
- * `network/ApiConfig.kt`) -- this whole suite now needs that backend up and reachable to pass at
- * all, and login-/patient-dependent tests use whatever the backend actually has (or a patient a
- * test creates itself through the real API), not an in-process fixture that resets for free.
- * [FixMethodOrder] + zero-padded numeric prefixes are kept only to make failures easy to read in
- * a stable, logical order; they carry no dependency meaning anymore. This replaced an earlier
- * one-process-per-CLASS design (all tests sharing one continuous login session) after that
- * design's cascading failures made a single unrelated bug (a screen with a broken
- * `verticalScroll` container) look like a dozen -- see PR history for
- * `PatientListScreen.kt`/`AccountsScreen.kt`/`ProfileScreen.kt`.
- *
- * A consequence: any test that needs to be signed in calls [loginAsAdmin] itself as its first
- * step. Likewise, since HISS-622, any test that needs a patient calls [registerE2eTestPatient]
- * itself to create one through the real backend rather than assuming a seeded id still exists --
- * the same pattern the accounts CRUD tests (`test16`-`test19`) use with [createE2eTestAccount],
- * which since HISS-652 creates a real, uniquely named account on the backend. Where a step needs to
- * create+immediately use a dynamically-generated id (a new patient, hospitalization, or evolucion
- * id, which cmp-bridge has no way to read out of a URL the way a browser location bar would), it
- * either stays inline in ONE test method, or -- when a later step needs to find that same row
- * again from a list without knowing its id -- matches on rendered content instead via
- * [tagOfNodeContaining].
- *
- * The only fixture referenced below is the backend's bootstrap admin account.
- * Patients are no longer seeded fixtures as of HISS-622 -- every patient-dependent test below
- * registers its own. `test02`/`test03` below are `@Ignore`d: they need a seeded inactive account
- * and a seeded non-admin account respectively, and only an admin account is seeded in the real
- * backend as of this ticket -- re-enable once account provisioning is real too (HISS-651+).
- * `test06`/`test13` below need a hospitalization with a specific state (populated/Activa) -- they
- * get there by driving the real Admision flow ([admitPatient]) against a patient they just
- * registered. Since HISS-634 that admission is real too ([ensureAdmissionCatalog] provides the
- * service, bed and physician it picks).
- *
- * Some flows (documented per-test below) are known gaps in the app itself, e.g. no backend yet.
+ * `docs/user-journeys.md` lists what is covered and what is not.
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
-abstract class HissE2EScenarios {
-
-    protected abstract val driver: BridgeDriver
-
-    /** How many wheel units one notch of the mouse wheel is on this target. */
-    protected open val wheelNotch: Int = 1
-
-    private fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String) =
-        scrollUntilVisible(tag, containerTag, step = 2 * wheelNotch)
-
-    /** The text on the clipboard the app writes to, or null where this JVM can't read it (a browser's). */
-    protected open fun systemClipboardText(): String? = null
-
-    /** The bytes of a file the app saved at [location]; null where this test can't reach the app's disk. */
-    protected open fun savedFile(location: String): ByteArray? = null
+abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
 
     // --- Login / session -----------------------------------------------------------------
 
@@ -439,16 +383,7 @@ abstract class HissE2EScenarios {
         driver.registerE2eTestPatient()
         driver.admitPatient()
 
-        driver.clickTag("hosp_new_evolucion_button")
-        driver.waitForTag("evo_new_subjective_field")
-        driver.type("evo_new_subjective_field", "E2E nota firmada.")
-        driver.type("evo_new_objective_field", "E2E signos vitales estables.")
-        driver.type("evo_new_dx_descripcion_0", "E2E diagnostico de prueba")
-        driver.selectOption("evo_new_pronostico_field", 0)
-        driver.selectOption("evo_new_resultado_field", 0)
-        driver.scrollDown("screen_scroll_container")
-        driver.clickTag("evo_new_save_button")
-        driver.waitForTag("evo_view_print_button")
+        driver.writeNote("E2E nota firmada.")
         val hierarchy = driver.getHierarchy()
         assertTrue(hierarchy.containsText("Registrada · solo lectura"), "a signer's evolucion must be signed on save")
         assertFalse(hierarchy.containsTag("evo_view_sign_button"), "a signed evolucion offers no signature")
@@ -456,10 +391,10 @@ abstract class HissE2EScenarios {
         // HCEM-81: the plain-text copy, read back wherever the target's clipboard is readable.
         driver.clickTag("evo_view_copy_sis_button")
         driver.waitForTag("evo_view_copied")
-        systemClipboardText()?.let { copied ->
+        app.clipboardText()?.let { copied ->
             assertTrue(copied.startsWith("=== EVOLUCION CLINICA - PSIQUIATRIA ==="), copied)
             assertTrue(copied.contains("[SUBJETIVO] E2E nota firmada."), copied)
-            assertTrue(copied.contains("[DIAGNOSTICOS] E2E diagnostico de prueba"), copied)
+            assertTrue(copied.contains("[DIAGNOSTICOS] Episodio depresivo"), copied)
         }
     }
 
@@ -469,25 +404,12 @@ abstract class HissE2EScenarios {
         driver.registerE2eTestPatient()
         driver.admitPatient()
 
-        driver.clickTag("hosp_new_evolucion_button")
-        driver.waitForTag("evo_new_subjective_field")
-        driver.type("evo_new_subjective_field", "E2E refiere ideas de muerte pasivas.")
-        driver.type("evo_new_objective_field", "E2E afecto aplanado.")
-        driver.type("evo_new_dx_descripcion_0", "E2E episodio depresivo")
-        driver.selectOption("evo_new_pronostico_field", 0)
-        driver.selectOption("evo_new_resultado_field", 0)
-        driver.scrollDown("screen_scroll_container")
-        driver.clickTag("evo_new_save_button")
-        driver.waitForTag("evo_view_print_button")
+        driver.writeNote("E2E refiere ideas de muerte pasivas.")
 
         // HCEM-80: PHQ-9 with item 9 above "Ningun dia" (total 17) raises the suicide-risk alert.
         driver.clickTag("evo_view_apply_scale_button")
         driver.waitForTag("scale_item_q1", timeoutMs = 15_000)
-        (1..9).forEach { item ->
-            val tag = "scale_option_q${item}_${if (item == 9) 1 else 2}"
-            driver.scrollUntilVisible(tag, "screen_scroll_container")
-            driver.clickTag(tag)
-        }
+        answerPhq9(suicidalThoughts = true)
         driver.waitForTag("scale_suicide_alert")
         assertTrue(driver.getHierarchy().containsText("17"), "the running score must reach 17")
 
@@ -512,22 +434,12 @@ abstract class HissE2EScenarios {
         driver.registerE2eTestPatient()
         driver.admitPatient()
 
-        driver.clickTag("hosp_new_evolucion_button")
-        driver.waitForTag("evo_new_subjective_field")
-        driver.type("evo_new_subjective_field", "E2E refiere mejoria.")
-        driver.type("evo_new_objective_field", "E2E afecto eutimico.")
-        driver.type("evo_new_dx_descripcion_0", "E2E episodio depresivo")
-        driver.selectOption("evo_new_pronostico_field", 0)
-        driver.selectOption("evo_new_resultado_field", 0)
-        driver.scrollDown("screen_scroll_container")
-        driver.clickTag("evo_new_save_button")
-        driver.waitForTag("evo_view_print_button")
+        driver.writeNote("E2E refiere mejoria.")
 
         driver.clickTag("pdf_download_button")
-        driver.waitForTag("pdf_download_saved", timeoutMs = 60_000)
-        val notePath = savedLocation()
+        val notePath = savedPdfLocation()
         assertTrue(notePath.substringAfterLast('/').startsWith("evolucion-HC-E2E-"), notePath)
-        savedFile(notePath)?.let { pdf ->
+        app.savedFile(notePath)?.let { pdf ->
             val text = pdf.decodeToString()
             assertTrue(text.startsWith("%PDF-1.4"), text.take(40))
             assertTrue(text.contains("(Subjetivo) Tj"), "the note is laid out under its form's labels")
@@ -542,9 +454,6 @@ abstract class HissE2EScenarios {
             tree.firstTextMatching { it.startsWith("PDF guardado: ") && it.contains("registro-completo-HC-E2E-") } != null
         }
     }
-
-    private fun savedLocation(): String =
-        checkNotNull(driver.getHierarchy().firstTextMatching { it.startsWith("PDF guardado: ") }).removePrefix("PDF guardado: ")
 
     /** HCEM-11: needs the placeholder formulary and the EVOL_PSIQ v2 template on the backend. */
     @Test
@@ -616,28 +525,7 @@ abstract class HissE2EScenarios {
 
         // Historia Clinica: a stay can't be discharged with it unsigned, and it can't be signed until
         // each of its 6 sections has been saved.
-        driver.clickTag("hosp_open_hc_button")
-        driver.waitForTag("hc_field_edad")
-        driver.type("hc_field_edad", "34")
-        driver.saveHistoriaClinicaSection(completed = 1)
-        driver.clickTag("hc_nav_MOTIVO_INGRESO")
-        driver.clickTag("hc_motivo_option_riesgoSuicida")
-        driver.saveHistoriaClinicaSection(completed = 2)
-        val firstFields = mapOf(
-            "ENFERMEDAD_ACTUAL" to "hc_field_tiempoEnfermedad",
-            "EXAMEN_FISICO" to "hc_field_pa",
-            "DIAGNOSTICO" to "hc_field_ejeI",
-            "PLAN" to "hc_field_lugarHospitalizacion",
-        )
-        firstFields.entries.forEachIndexed { index, (section, field) ->
-            driver.clickTag("hc_nav_$section")
-            driver.type(field, "E2E")
-            driver.saveHistoriaClinicaSection(completed = index + 3)
-        }
-        driver.clickTag("hc_sign_button")
-        driver.waitUntil { !it.containsTag("hc_sign_button") }
-        driver.clickTag("encounter_close_button")
-        driver.waitForTag("hosp_discharge_button")
+        driver.writeAndSignHistoriaClinica()
 
         // Nueva evolucion: required fields are Subjetivo, Objetivo, >=1 diagnosis, Pronostico, Evolucion.
         driver.clickTag("hosp_new_evolucion_button")
@@ -671,25 +559,8 @@ abstract class HissE2EScenarios {
 
         // Discharge: Activa -> Alta, through the discharge form. The diagnosis typeahead searches
         // the backend's ICD-10 catalog (seeded with placeholder Chapter V codes for now).
-        driver.clickTag("hosp_discharge_button")
-        driver.waitForTag("discharge_submit_button")
-        driver.selectOption("discharge_type_field", 0)
-        driver.selectOption("discharge_condition_field", 0)
-        driver.type("discharge_diagnosis_field", "F32")
-        driver.waitForTag("discharge_diagnosis_option_0")
-        driver.clickTag("discharge_diagnosis_option_0")
-        driver.waitForTag("discharge_diagnosis_selected")
-        driver.clickTag("discharge_submit_button")
-        driver.waitForTag("hosp_open_hc_button")
-        driver.waitUntil { !it.containsTag("hosp_discharge_button") }
+        driver.discharge()
         assertFalse(driver.getHierarchy().containsTag("hosp_discharge_button"), "a discharged hospitalization must be Alta and hide the discharge action")
-    }
-
-    /** Saves the open section, whose button is below the fold, and waits for it to count as [completed]. */
-    private fun BridgeDriver.saveHistoriaClinicaSection(completed: Int) {
-        scrollDown("screen_scroll_container")
-        clickTag("hc_save_section_button")
-        waitUntil { it.containsText("$completed/10 secciones") }
     }
 
     @Test

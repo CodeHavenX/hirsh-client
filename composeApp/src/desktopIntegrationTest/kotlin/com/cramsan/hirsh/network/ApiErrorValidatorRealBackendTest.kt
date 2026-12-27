@@ -1,5 +1,6 @@
 package com.cramsan.hirsh.network
 
+import com.cramsan.hirsh.TEST_SERVER
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -35,7 +36,7 @@ class ApiErrorValidatorRealBackendTest {
     @Before
     fun checkBackendReachable() {
         val reachable = try {
-            (URI("${ApiConfig.BASE_URL}/actuator/health").toURL().openConnection() as HttpURLConnection)
+            (URI("$TEST_SERVER/actuator/health").toURL().openConnection() as HttpURLConnection)
                 .apply {
                     connectTimeout = 2000
                     readTimeout = 2000
@@ -46,7 +47,7 @@ class ApiErrorValidatorRealBackendTest {
             false
         }
         assumeTrue(
-            "No backend reachable at ${ApiConfig.BASE_URL} -- start it (see that repo's README) " +
+            "No backend reachable at $TEST_SERVER -- start it (see that repo's README) " +
                 "before running this suite.",
             reachable,
         )
@@ -58,7 +59,7 @@ class ApiErrorValidatorRealBackendTest {
         install(HttpCookies)
         install(XsrfHeaderPlugin)
         installApiErrorValidator(onUnauthorized)
-        defaultRequest { url(ApiConfig.BASE_URL) }
+        defaultRequest { url(TEST_SERVER) }
     }
 
     @Test

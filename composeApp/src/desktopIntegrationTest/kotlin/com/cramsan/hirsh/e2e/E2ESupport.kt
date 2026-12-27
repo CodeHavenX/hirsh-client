@@ -136,6 +136,31 @@ fun BridgeDriver.loginAsAdmin() {
     waitForTag("nav_accounts")
 }
 
+/** Signs in as [account], whatever its role, and waits for the app's menu. */
+fun BridgeDriver.login(account: StaffAccount) {
+    type("login_username_field", account.username)
+    type("login_password_field", account.password)
+    clickTag("login_submit_button")
+    waitForTag("nav_profile")
+}
+
+/** Finds [patient] in the list and opens their record. */
+fun BridgeDriver.openRecord(patient: PatientOnServer) {
+    clickTag("nav_patients")
+    type("patient_search_field", patient.medicalRecordNumber)
+    waitUntil(timeoutMs = 15_000) { it.tagsWithPrefix("patient_row_") == listOf("patient_row_${patient.id}") }
+    clickTag("patient_row_${patient.id}")
+    waitUntil(timeoutMs = 15_000) { it.containsText("Hospitalizaciones") && it.containsText(patient.fullName) }
+}
+
+/** Opens the only stay of [patient] from their record. */
+fun BridgeDriver.openOnlyStay(patient: PatientOnServer) {
+    openRecord(patient)
+    waitUntil { it.tagsWithPrefix("hosp_card_").size == 1 }
+    clickTag(getHierarchy().tagsWithPrefix("hosp_card_").single())
+    waitForTag("hosp_open_hc_button")
+}
+
 /**
  * Creates a fresh account through the real Accounts form (HISS-652) and returns its username,
  * which is unique per call: accounts now live on the real backend, where a username can only be
@@ -252,14 +277,7 @@ fun HierarchyNode.tagsWithPrefix(prefix: String): List<String> = buildList {
     children.forEach { addAll(it.tagsWithPrefix(prefix)) }
 }
 
-/**
- * Admits the patient whose record screen is currently open into a new hospitalization via the
- * real Admision form, landing on that hospitalization's own screen (`hosp_discharge_button`
- * visible). Mirrors the admission steps `HissE2EScenarios`'s full-lifecycle test already drove
- * inline; factored out here since other patient-record scenarios now also need a real
- * (non-seeded) Activa hospitalization to open, now that hospitalizations are only ever findable
- * under whichever patient id the real backend actually assigned.
- */
+/** Admits the patient whose record is open through the admission form. Ends on the new stay. */
 fun BridgeDriver.admitPatient(motivo: String = "E2E: sintomas respiratorios") {
     ensureAdmissionCatalog()
     clickTag("record_new_hospitalization_button")
@@ -267,7 +285,7 @@ fun BridgeDriver.admitPatient(motivo: String = "E2E: sintomas respiratorios") {
     fillAdmissionPickers()
     type("admision_motivo_field", motivo)
     clickTag("admision_submit_button")
-    waitForTag("hosp_discharge_button")
+    waitForTag("hosp_open_hc_button")
 }
 
 /**
@@ -304,4 +322,66 @@ fun BridgeDriver.waitUntil(timeoutMs: Long = 10_000, pollMs: Long = 200, predica
         Thread.sleep(pollMs)
     }
     check(predicate(getHierarchy())) { "Timed out after ${timeoutMs}ms waiting for hierarchy predicate" }
+}
+
+/** Writes a note on the stay that is open and saves it, which also signs it if the author can. Ends on the note. */
+fun BridgeDriver.writeNote(subjective: String) {
+    clickTag("hosp_new_evolucion_button")
+    waitForTag("evo_new_subjective_field")
+    type("evo_new_subjective_field", subjective)
+    type("evo_new_objective_field", "E2E signos vitales estables.")
+    type("evo_new_dx_descripcion_0", "Episodio depresivo")
+    selectOption("evo_new_pronostico_field", 0)
+    selectOption("evo_new_resultado_field", 0)
+    scrollDown("screen_scroll_container")
+    clickTag("evo_new_save_button")
+    waitForTag("evo_view_print_button")
+}
+
+/** Fills in and signs the Historia Clinica of the stay that is open, and returns to it. */
+fun BridgeDriver.writeAndSignHistoriaClinica() {
+    clickTag("hosp_open_hc_button")
+    waitForTag("hc_field_edad")
+    type("hc_field_edad", "34")
+    saveHistoriaClinicaSection(completed = 1)
+    clickTag("hc_nav_MOTIVO_INGRESO")
+    clickTag("hc_motivo_option_riesgoSuicida")
+    saveHistoriaClinicaSection(completed = 2)
+    val firstFields = mapOf(
+        "ENFERMEDAD_ACTUAL" to "hc_field_tiempoEnfermedad",
+        "EXAMEN_FISICO" to "hc_field_pa",
+        "DIAGNOSTICO" to "hc_field_ejeI",
+        "PLAN" to "hc_field_lugarHospitalizacion",
+    )
+    firstFields.entries.forEachIndexed { index, (section, field) ->
+        clickTag("hc_nav_$section")
+        type(field, "E2E")
+        saveHistoriaClinicaSection(completed = index + 3)
+    }
+    clickTag("hc_sign_button")
+    waitUntil { !it.containsTag("hc_sign_button") }
+    clickTag("encounter_close_button")
+    waitForTag("hosp_discharge_button")
+}
+
+/** Saves the open section, whose button is below the fold, and waits for it to count as [completed]. */
+fun BridgeDriver.saveHistoriaClinicaSection(completed: Int) {
+    scrollDown("screen_scroll_container")
+    clickTag("hc_save_section_button")
+    waitUntil { it.containsText("$completed/10 secciones") }
+}
+
+/** Discharges the patient of the stay that is open, and returns to it. */
+fun BridgeDriver.discharge() {
+    clickTag("hosp_discharge_button")
+    waitForTag("discharge_submit_button")
+    selectOption("discharge_type_field", 0)
+    selectOption("discharge_condition_field", 0)
+    type("discharge_diagnosis_field", "F32")
+    waitForTag("discharge_diagnosis_option_0")
+    clickTag("discharge_diagnosis_option_0")
+    waitForTag("discharge_diagnosis_selected")
+    clickTag("discharge_submit_button")
+    waitForTag("hosp_open_hc_button")
+    waitUntil { !it.containsTag("hosp_discharge_button") }
 }

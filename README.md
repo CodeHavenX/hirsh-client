@@ -210,23 +210,27 @@ Android and iOS always use that address for now.
 
 ## Running the test suite against a real backend
 
-`:composeApp:desktopTest` (part of `verifyLocal`/`verifyCi`) is fully
-self-contained -- no backend or display needed. The full UI e2e suite
-(`composeApp/src/desktopIntegrationTest/kotlin/com/cramsan/hirsh/e2e/`) lives
-in the separate `desktopIntegrationTest` compilation instead, alongside the
-network-layer real-backend tests (see
-`.claude/skills/_shared/real-backend-check.md`) -- deliberately **not** part
-of `verifyLocal`/`verifyCi`, since both depend on a real, separately-running
-instance of the backend service (`http://localhost:8080` by default -- see
-`network/ApiConfig.kt`) **and** two environment variables set to that
-backend's seeded admin credentials, matching whatever it reads to bootstrap
-that account:
+`:composeApp:desktopTest` (part of `verifyLocal`/`verifyCi`) needs no backend or display. The live
+tests in `composeApp/src/desktopIntegrationTest` do, so they are not part of it. They click through
+the real app, on desktop and in a browser, and check the network layer against the real backend.
+[docs/user-journeys.md](docs/user-journeys.md) lists what they cover.
 
 ```
-HIRSH_ADMIN_USERNAME=<seeded admin username>
-HIRSH_ADMIN_PASSWORD=<seeded admin password>
-./gradlew :composeApp:desktopIntegrationTest
+scripts/live-tests.sh                                 # every live test, about 16 minutes
+scripts/live-tests.sh --tests '*DesktopRolesTest'     # only some
 ```
 
-Without both, every login-dependent e2e scenario fails immediately with a
-clear "not set" error rather than a confusing timeout.
+The script starts a clean database and backend of its own and removes them afterwards, so it leaves
+the ones you have running alone. It needs Docker, and the backend's repository next to this one or
+at `$HIRSH_DIR`. Without `xvfb-run` installed, the desktop app's windows open on your screen.
+
+To use a backend that is already running, which the tests fill with patients and accounts, start it
+with `CORS_ALLOWED_ORIGIN=http://localhost:3000` and run:
+
+```
+HIRSH_ADMIN_USERNAME=<admin username> HIRSH_ADMIN_PASSWORD=<admin password> \
+  ./gradlew :composeApp:desktopIntegrationTest
+```
+
+`E2E_SERVER_URL` and `E2E_WEB_PORT` change the backend's address (`http://localhost:8080`) and the
+port the web app is served from (3000).

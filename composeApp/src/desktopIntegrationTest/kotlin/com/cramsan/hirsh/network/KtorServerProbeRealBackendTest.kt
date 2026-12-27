@@ -1,5 +1,6 @@
 package com.cramsan.hirsh.network
 
+import com.cramsan.hirsh.TEST_SERVER
 import io.ktor.client.engine.cio.CIO
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
@@ -18,7 +19,7 @@ class KtorServerProbeRealBackendTest {
     @Test
     fun recognizesTheRealBackend() = runBlocking {
         val reachable = try {
-            (URI("${ApiConfig.BASE_URL}/actuator/health").toURL().openConnection() as HttpURLConnection)
+            (URI("$TEST_SERVER/actuator/health").toURL().openConnection() as HttpURLConnection)
                 .apply {
                     connectTimeout = 2000
                     readTimeout = 2000
@@ -28,11 +29,11 @@ class KtorServerProbeRealBackendTest {
         } catch (e: IOException) {
             false
         }
-        assumeTrue("No backend reachable at ${ApiConfig.BASE_URL}", reachable)
+        assumeTrue("No backend reachable at $TEST_SERVER", reachable)
 
-        assertEquals(ProbeResult.Found(ApiConfig.BASE_URL), probe.check(ApiConfig.BASE_URL))
+        assertEquals(ProbeResult.Found(TEST_SERVER), probe.check(TEST_SERVER))
         // What a bare "localhost:8080" tries first: TLS against a plain HTTP port.
-        assertEquals(ProbeResult.Unreachable, probe.check(ApiConfig.BASE_URL.replace("http://", "https://")))
+        assertEquals(ProbeResult.Unreachable, probe.check(TEST_SERVER.replace("http://", "https://")))
     }
 
     @Test

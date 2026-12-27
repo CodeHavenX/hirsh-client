@@ -1,6 +1,6 @@
 package com.cramsan.hirsh.e2e
 
-import com.cramsan.hirsh.network.ApiConfig
+import com.cramsan.hirsh.TEST_SERVER
 import com.microsoft.playwright.Browser
 import com.microsoft.playwright.BrowserType
 import com.microsoft.playwright.Keyboard
@@ -14,7 +14,6 @@ import org.junit.AfterClass
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Test
-import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
@@ -26,11 +25,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** Where the page says it comes from. The backend must run with `CORS_ALLOWED_ORIGIN` set to it, as for web dev. */
-private const val PAGE_ORIGIN = "http://localhost:3000"
 private const val START_TIMEOUT_MS = 60_000.0
 private const val STEP_TIMEOUT_MS = 15_000.0
 private const val SETTLE_MS = 150.0
+private const val MAX_SCROLLS = 50
 
 private val WRITES = setOf("POST", "PUT", "PATCH", "DELETE")
 
@@ -59,7 +57,7 @@ class WebSmokeTest {
         requireBackend()
         val code = "WEB-${Random.nextInt(100_000, 999_999)}"
         inBrowser("saves-changes") {
-            navigate(PAGE_ORIGIN)
+            navigate(WebAppServer.ORIGIN)
             typeInto("login_username_field", username!!, START_TIMEOUT_MS)
             typeInto("login_password_field", password!!)
             clickTag("login_submit_button")
@@ -88,22 +86,22 @@ class WebSmokeTest {
 
     @Test
     fun saysSoWhenTheServerCannotBeReached() = inBrowser("unreachable") {
-        route("${ApiConfig.BASE_URL}/**") { it.abort() }
-        navigate(PAGE_ORIGIN)
+        route("$TEST_SERVER/**") { it.abort() }
+        navigate(WebAppServer.ORIGIN)
         await("connection_failed", START_TIMEOUT_MS)
     }
 
     private fun requireBackend() {
-        val request = HttpRequest.newBuilder(URI("${ApiConfig.BASE_URL}/api/v1/auth/me")).header("Origin", PAGE_ORIGIN).build()
+        val request = HttpRequest.newBuilder(URI("$TEST_SERVER/api/v1/auth/me")).header("Origin", WebAppServer.ORIGIN).build()
         val status = try {
             HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode()
         } catch (e: IOException) {
             null
         }
-        assumeTrue("No backend reachable at ${ApiConfig.BASE_URL}", status != null)
+        assumeTrue("No backend reachable at $TEST_SERVER", status != null)
         assumeTrue("HIRSH_ADMIN_USERNAME/HIRSH_ADMIN_PASSWORD are not set", username != null && password != null)
         // Failing, not skipping: in CI a skipped test would go unnoticed.
-        assertNotEquals(403, status, "Start the backend with CORS_ALLOWED_ORIGIN=$PAGE_ORIGIN")
+        assertNotEquals(403, status, "Start the backend with CORS_ALLOWED_ORIGIN=${WebAppServer.ORIGIN}")
     }
 
     /** Runs [steps] in a fresh browser session, and fails if the app crashed at any point. */
@@ -118,7 +116,7 @@ class WebSmokeTest {
             page.onPageError { crashes += it }
             page.onConsoleMessage { console += it.text() }
             page.setDefaultTimeout(STEP_TIMEOUT_MS)
-            page.route("$PAGE_ORIGIN/**", ::serveWebApp)
+            page.route("${WebAppServer.ORIGIN}/**", ::serveWebApp)
             try {
                 page.steps()
                 assertEquals(emptyList(), crashes, "the app crashed")
@@ -131,18 +129,18 @@ class WebSmokeTest {
     }
 
     private fun serveWebApp(route: Route) {
-        val path = URI(route.request().url()).path.trimStart('/').ifEmpty { "index.html" }
-        val file = File(System.getProperty("e2e.webApp"), path)
-        if (file.isFile) {
-            route.fulfill(Route.FulfillOptions().setPath(file.toPath()))
-        } else {
+        val path = URI(route.request().url()).path
+        val content = WebAppServer.file(path)
+        if (content == null) {
             route.fulfill(Route.FulfillOptions().setStatus(404))
+        } else {
+            route.fulfill(Route.FulfillOptions().setBodyBytes(content).setContentType(WebAppServer.contentType(path)))
         }
     }
 
     /** [action] must send a change to the backend, which must accept it. */
     private fun Page.assertSaves(action: () -> Unit) {
-        val response = waitForResponse({ it.url().startsWith(ApiConfig.BASE_URL) && it.request().method() in WRITES }, action)
+        val response = waitForResponse({ it.url().startsWith(TEST_SERVER) && it.request().method() in WRITES }, action)
         assertTrue(response.ok(), "${response.request().method()} ${response.url()} answered ${response.status()}")
     }
 
@@ -162,7 +160,19 @@ class WebSmokeTest {
     }
 
     // Not `click` and `type`: Page's own, which take a selector, would win over these.
-    private fun Page.clickTag(tag: String, timeoutMs: Double = STEP_TIMEOUT_MS) = clickOn(await(tag, timeoutMs))
+    private fun Page.clickTag(tag: String, timeoutMs: Double = STEP_TIMEOUT_MS) {
+        var box = await(tag, timeoutMs)
+        val height = viewportSize().height
+        // Other tests add services too, so the one this test added can be further down the list.
+        repeat(MAX_SCROLLS) {
+            if (box.y + box.height <= height) return@repeat
+            mouse().move(viewportSize().width / 2.0, height / 2.0)
+            mouse().wheel(0.0, height / 2.0)
+            box = await(tag, timeoutMs)
+        }
+        assertTrue(box.y + box.height <= height, "$tag could not be scrolled into view")
+        clickOn(box)
+    }
 
     private fun Page.typeInto(tag: String, text: String, timeoutMs: Double = STEP_TIMEOUT_MS) {
         clickTag(tag, timeoutMs)

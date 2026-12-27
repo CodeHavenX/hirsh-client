@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.cramsan.hirsh.di.initKoin
-import com.cramsan.hirsh.network.ApiConfig
 import com.cramsan.hirsh.network.ProbeResult
 import com.cramsan.hirsh.network.ServerProbe
 import com.cramsan.hirsh.repository.AuthRepository
@@ -57,13 +56,13 @@ class FirstLaunchRealBackendTest {
         assertNull(servers.server.value)
         renderApp("first-launch")
 
-        val found = koin.get<ServerProbe>().check(ApiConfig.BASE_URL)
-        assumeTrue("No backend reachable at ${ApiConfig.BASE_URL}", found is ProbeResult.Found)
+        val found = koin.get<ServerProbe>().check(TEST_SERVER)
+        assumeTrue("No backend reachable at $TEST_SERVER", found is ProbeResult.Found)
         servers.use((found as ProbeResult.Found).origin)
 
         // Signed out, as opposed to throwing: the request reached the server just chosen.
         assertNull(koin.get<AuthRepository>().restoreSession())
-        assertEquals(ApiConfig.BASE_URL, home.resolve(".hiss").resolve("server-url.txt").toFile().readText())
+        assertEquals(TEST_SERVER, home.resolve(".hiss").resolve("server-url.txt").toFile().readText())
         renderApp("server-chosen")
         assertEquals(false, koin.get<SessionRepository>().isRestoring.value)
     }

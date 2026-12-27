@@ -1,11 +1,11 @@
 package com.cramsan.hirsh.repository
 
+import com.cramsan.hirsh.TEST_SERVER
 import com.cramsan.hirsh.model.AccountDocumentType
 import com.cramsan.hirsh.model.AccountProfile
 import com.cramsan.hirsh.model.AccountRole
 import com.cramsan.hirsh.model.AccountStatus
 import com.cramsan.hirsh.model.NewAccount
-import com.cramsan.hirsh.network.ApiConfig
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
 import com.cramsan.hirsh.network.dto.LoginRequest
 import com.cramsan.hirsh.network.installApiErrorValidator
@@ -49,7 +49,7 @@ class KtorAccountRepositoryRealBackendTest {
     @Before
     fun checkBackendReachable() {
         val reachable = try {
-            (URI("${ApiConfig.BASE_URL}/actuator/health").toURL().openConnection() as HttpURLConnection)
+            (URI("$TEST_SERVER/actuator/health").toURL().openConnection() as HttpURLConnection)
                 .apply {
                     connectTimeout = 2000
                     readTimeout = 2000
@@ -59,7 +59,7 @@ class KtorAccountRepositoryRealBackendTest {
         } catch (e: Exception) {
             false
         }
-        assumeTrue("No backend reachable at ${ApiConfig.BASE_URL}", reachable)
+        assumeTrue("No backend reachable at $TEST_SERVER", reachable)
         assumeTrue("HIRSH_ADMIN_USERNAME/HIRSH_ADMIN_PASSWORD are not set", username != null && password != null)
     }
 
@@ -70,7 +70,7 @@ class KtorAccountRepositoryRealBackendTest {
         install(HttpCookies)
         install(XsrfHeaderPlugin)
         installApiErrorValidator(onUnauthorized = {})
-        defaultRequest { url(ApiConfig.BASE_URL) }
+        defaultRequest { url(TEST_SERVER) }
     }
 
     @Test

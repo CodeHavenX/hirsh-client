@@ -1,0 +1,196 @@
+package com.cramsan.hirsh.e2e
+
+import com.cramsan.hirsh.TEST_SERVER
+import com.cramsan.hirsh.model.BedRef
+import com.cramsan.hirsh.model.DiagnosticoCie10
+import com.cramsan.hirsh.model.DocumentType
+import com.cramsan.hirsh.model.Drug
+import com.cramsan.hirsh.model.Evolucion
+import com.cramsan.hirsh.model.EvolucionResultado
+import com.cramsan.hirsh.model.Prescripcion
+import com.cramsan.hirsh.model.Pronostico
+import com.cramsan.hirsh.model.ServiceRef
+import com.cramsan.hirsh.model.Sex
+import com.cramsan.hirsh.model.UserRef
+import com.cramsan.hirsh.model.Vitals
+import com.cramsan.hirsh.network.XsrfHeaderPlugin
+import com.cramsan.hirsh.network.dto.LoginRequest
+import com.cramsan.hirsh.network.installApiErrorValidator
+import com.cramsan.hirsh.repository.KtorAuthRepository
+import com.cramsan.hirsh.repository.KtorClinicalNoteRepository
+import com.cramsan.hirsh.repository.KtorDrugRepository
+import com.cramsan.hirsh.repository.KtorEpisodeRepository
+import com.cramsan.hirsh.repository.KtorPatientRepository
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.request.url
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+/** The roles the backend comes with, by their code there. */
+enum class StaffRole { SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSYCHOLOGIST, AUDITOR }
+
+data class StaffAccount(val id: String, val username: String, val password: String)
+
+data class PatientOnServer(val id: String, val fullName: String, val medicalRecordNumber: String)
+
+data class StayOnServer(val id: String, val patient: PatientOnServer, val serviceName: String, val bedNumber: String)
+
+/**
+ * Prepares what a test starts from directly on the server, so that the test only clicks through
+ * what it is about. Everything is new and named after a number of its own, so tests never compete
+ * for a bed or find each other's patients.
+ */
+object ServerFixtures {
+
+    /** An account that has already replaced its temporary password. Signing also takes [canSign]'s license. */
+    fun account(role: StaffRole, canSign: Boolean = false): StaffAccount = runBlocking {
+        val number = uniqueNumber()
+        val username = "e2e$number"
+        val temporary = "Temp0ral-$number"
+        val password = "Defin1tiva-$number"
+        val id = asAdmin { client ->
+            client.postJson(
+                "/api/v1/users",
+                buildJsonObject {
+                    put("username", username)
+                    put("temporaryPassword", temporary)
+                    put("firstName", "Cuenta")
+                    put("lastName", "E2E $number")
+                    put("documentNumber", number)
+                    if (canSign) put("medicalLicense", "CMP-$number")
+                    putJsonArray("roleAssignments") { add(buildJsonObject { put("roleCode", role.name) }) }
+                },
+            ).string("id")
+        }
+        signedIn(username, temporary) { KtorAuthRepository(it).changePassword(temporary, password) }
+        StaffAccount(id, username, password)
+    }
+
+    fun patient(): PatientOnServer = runBlocking { asAdmin { newPatient(it) } }
+
+    /** An active stay of a new patient, in a new service with that one bed. */
+    fun stay(): StayOnServer = runBlocking {
+        asAdmin { client ->
+            val patient = newPatient(client)
+            val number = uniqueNumber()
+            val service = client.postJson(
+                "/api/v1/clinical-services",
+                buildJsonObject {
+                    put("code", "E2E-$number")
+                    put("name", "Servicio $number")
+                    put("type", "INPATIENT")
+                },
+            )
+            val bed = client.postJson("/api/v1/clinical-services/${service.string("id")}/beds", buildJsonObject { put("number", "01") })
+            val me = client.get("/api/v1/auth/me").body<JsonObject>()
+            val stay = KtorEpisodeRepository(client).addHospitalization(
+                patient.id,
+                ServiceRef(service.string("id"), service.string("name")),
+                BedRef(bed.string("id"), bed.string("number")),
+                UserRef(me.string("id"), me.string("username")),
+                "Ingreso de prueba",
+            )
+            StayOnServer(stay.id, patient, service.string("name"), bed.string("number"))
+        }
+    }
+
+    /** A note written by [author], or by the administrator; not signed. Returns its id. */
+    fun unsignedNote(stay: StayOnServer, subjective: String, author: StaffAccount? = null): String = runBlocking {
+        val write: suspend (HttpClient) -> String = { client ->
+            KtorClinicalNoteRepository(client).addEvolucion(stay.id, note(subjective)).id
+        }
+        if (author == null) asAdmin(write) else signedIn(author.username, author.password, write)
+    }
+
+    /** Signing it starts a treatment with the first drug found for [drug], if given. Returns its id. */
+    fun signedNote(stay: StayOnServer, subjective: String, author: StaffAccount, drug: String? = null): String = runBlocking {
+        signedIn(author.username, author.password) { client ->
+            val notes = KtorClinicalNoteRepository(client)
+            val prescribed = drug?.let { KtorDrugRepository(client).search(it).first() }
+            notes.addEvolucion(stay.id, note(subjective, prescribed)).id.also { notes.signEvolucion(stay.id, it) }
+        }
+    }
+
+    private suspend fun newPatient(client: HttpClient): PatientOnServer {
+        val number = uniqueNumber()
+        val patient = KtorPatientRepository(client).addPatient(
+            medicalRecordNumber = "HC-E2E-$number",
+            firstName = "Paciente",
+            lastName = "E2E",
+            secondLastName = number,
+            documentType = DocumentType.NID,
+            documentNumber = number,
+            birthDate = "12/04/1991",
+            phone = "555-0100",
+            sex = Sex.FEMALE,
+            bloodType = "",
+        )
+        return PatientOnServer(patient.id, patient.fullName, patient.medicalRecordNumber)
+    }
+
+    private fun note(subjective: String, drug: Drug? = null) = Evolucion(
+        id = "",
+        fecha = "",
+        hora = "",
+        medico = "",
+        vitals = Vitals(pa = "", fc = "", fr = "", temp = "", satO2 = "", fio2 = ""),
+        diagnosticos = listOf(DiagnosticoCie10("", "Episodio depresivo")),
+        subjective = subjective,
+        objective = "Afecto aplanado.",
+        assessment = "",
+        plan = "",
+        rx = "",
+        pronostico = Pronostico.entries.first(),
+        resultado = EvolucionResultado.entries.first(),
+        examenes = emptyList(),
+        examenesObs = "",
+        prescripciones = listOfNotNull(drug).map {
+            Prescripcion(it.id, it.displayName, "50 mg", "Cada 24 h", it.route, duration = "", instructions = "")
+        },
+    )
+
+    private suspend fun <T> asAdmin(block: suspend (HttpClient) -> T): T =
+        signedIn(System.getenv("HIRSH_ADMIN_USERNAME")!!, System.getenv("HIRSH_ADMIN_PASSWORD")!!, block)
+
+    private suspend fun <T> signedIn(username: String, password: String, block: suspend (HttpClient) -> T): T =
+        HttpClient(CIO) {
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+            install(HttpCookies)
+            install(XsrfHeaderPlugin)
+            installApiErrorValidator(onUnauthorized = {})
+            defaultRequest { url(TEST_SERVER) }
+        }.use { client ->
+            client.post("/api/v1/auth/login") {
+                contentType(ContentType.Application.Json)
+                setBody(LoginRequest(username, password))
+            }
+            block(client)
+        }
+
+    private suspend fun HttpClient.postJson(path: String, body: JsonObject): JsonObject = post(path) {
+        contentType(ContentType.Application.Json)
+        setBody(body)
+    }.body()
+
+    private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
+
+    /** Eight digits, as a national identity document has. */
+    private fun uniqueNumber(): String = (System.nanoTime() / 1_000).toString().takeLast(8)
+}

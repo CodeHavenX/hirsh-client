@@ -1,0 +1,115 @@
+package com.cramsan.hirsh.e2e
+
+import com.cramsan.cmpbridge.driver.BridgeDriver
+import com.cramsan.cmpbridge.driver.DesktopAppProcess
+import com.cramsan.cmpbridge.driver.DesktopBridgeDriver
+import com.cramsan.cmpbridge.driver.ManagedBridgeDriver
+import com.cramsan.cmpbridge.driver.WebBridgeDriver
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.io.File
+
+/** The app on one platform, started anew for each test and always signed out. */
+interface AppUnderTest {
+    val driver: BridgeDriver
+
+    /** How many wheel units one notch of the mouse wheel is. */
+    val wheelNotch: Int
+
+    fun start()
+
+    fun stop()
+
+    /** The text on the clipboard the app writes to, or null where this JVM can't read it. */
+    fun clipboardText(): String? = null
+
+    /** The bytes of a file the app saved at [location], or null where this JVM can't reach it. */
+    fun savedFile(location: String): ByteArray? = null
+}
+
+/** What every group of scenarios builds on: a freshly started app per test, on either platform. */
+abstract class LiveScenarios(protected val app: AppUnderTest) {
+
+    protected val driver: BridgeDriver get() = app.driver
+
+    @Before
+    fun startApp() = app.start()
+
+    @After
+    fun stopApp() = app.stop()
+
+    protected fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String) =
+        scrollUntilVisible(tag, containerTag, step = 2 * app.wheelNotch)
+
+    /** Answers every question of the open PHQ-9: 16 points, or 17 and the suicide alert with [suicidalThoughts]. */
+    protected fun answerPhq9(suicidalThoughts: Boolean) {
+        (1..9).forEach { item ->
+            val answer = if (item < 9) 2 else if (suicidalThoughts) 1 else 0
+            val tag = "scale_option_q${item}_$answer"
+            driver.scrollUntilVisible(tag, "screen_scroll_container")
+            driver.clickTag(tag)
+        }
+    }
+
+    protected fun savedPdfLocation(): String {
+        driver.waitForTag("pdf_download_saved", timeoutMs = 60_000)
+        return checkNotNull(driver.getHierarchy().firstTextMatching { it.startsWith(PDF_SAVED) }).removePrefix(PDF_SAVED)
+    }
+
+    private companion object {
+        const val PDF_SAVED = "PDF guardado: "
+    }
+}
+
+/** The real desktop app, in a process and a home directory of its own. */
+class DesktopApp : AppUnderTest {
+
+    private var process: DesktopAppProcess? = null
+    private var managedDriver: ManagedBridgeDriver? = null
+
+    override val driver: BridgeDriver get() = checkNotNull(managedDriver) { "The app is not running" }
+
+    override val wheelNotch = 1
+
+    override fun start() = runBlocking {
+        val started = DesktopAppProcess.launch("com.cramsan.hirsh.e2e.DesktopAppMainKt")
+        process = started
+        managedDriver = ManagedBridgeDriver(started, DesktopBridgeDriver.connect(started.host, started.port))
+    }
+
+    override fun stop() {
+        // Connecting can fail after the process has started, leaving no driver to close it.
+        managedDriver?.close() ?: process?.close()
+        managedDriver = null
+        process = null
+    }
+
+    /** The app and this JVM share the system clipboard. */
+    override fun clipboardText(): String? =
+        Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as String
+
+    override fun savedFile(location: String): ByteArray? = File(location).readBytes()
+}
+
+/** The built web app in a headless Chromium. Its accessibility tree is all the driver reads. */
+class WebApp : AppUnderTest {
+
+    private var webDriver: WebBridgeDriver? = null
+
+    override val driver: BridgeDriver get() = checkNotNull(webDriver) { "The app is not running" }
+
+    /** A browser counts pixels. */
+    override val wheelNotch = 100
+
+    override fun start() = runBlocking {
+        webDriver = WebBridgeDriver.connect(WebAppServer.start())
+    }
+
+    override fun stop() {
+        webDriver?.close()
+        webDriver = null
+    }
+}

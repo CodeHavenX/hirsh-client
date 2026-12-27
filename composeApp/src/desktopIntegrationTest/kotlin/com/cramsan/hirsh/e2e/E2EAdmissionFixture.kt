@@ -1,6 +1,6 @@
 package com.cramsan.hirsh.e2e
 
-import com.cramsan.hirsh.network.ApiConfig
+import com.cramsan.hirsh.TEST_SERVER
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
 import com.cramsan.hirsh.network.dto.LoginRequest
 import com.cramsan.hirsh.network.installApiErrorValidator
@@ -44,7 +44,7 @@ fun ensureAdmissionCatalog() = runBlocking {
         install(HttpCookies)
         install(XsrfHeaderPlugin)
         installApiErrorValidator(onUnauthorized = {})
-        defaultRequest { url(ApiConfig.BASE_URL) }
+        defaultRequest { url(TEST_SERVER) }
     }
     client.use {
         it.post("/api/v1/auth/login") {

@@ -13,17 +13,17 @@ a real backend and database (see "Running the test suite against a real backend"
 |---|---|
 | ✅ | Written and passing. The scenario's name is given. |
 | ⬜ | To write. We expect the app to pass. |
-| ❌ | To write. From reading the code, we expect the app to **fail**. Not confirmed by running it. D1 to D5 refer to the [decisions](#decisions). |
+| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D5 refer to the [decisions](#decisions). |
 | ⛔ | Can't be tested yet; the reason is given. |
 
 A test is done when it passes on desktop and in a browser. If it only makes sense on one, it says so.
-Names such as `test05` are in `HissE2EScenarios.kt`. Tests that start from the server's side are
-named in full.
+Names such as `test05` are in `HissE2EScenarios.kt`, and those of the roles in `RoleScenarios.kt`.
+Tests that start from the server's side are named in full.
 
 ## Order of work
 
 1. **Groundwork**: what the other tests need.
-2. **Roles**: every test so far signs in as the administrator, so this is the biggest unknown.
+2. **Roles**: each role is offered what it may do, and nothing else.
 3. **Navigation**: every page can be reached, and left by each of its exits.
 4. **Features**, section by section, clinical work first.
 5. **When things go wrong**: lost connection, expired session, two people at once.
@@ -34,9 +34,9 @@ named in full.
 
 | ID | Needed for | Status |
 |---|---|---|
-| SETUP-1 | One command that starts a clean database and backend, runs the live tests, and stops them | ⬜ |
-| SETUP-2 | A helper that creates an account with a given role and signs in as it | ⬜ |
-| SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ⬜ |
+| SETUP-1 | One command that starts a clean database and backend, runs the live tests, and stops them | ✅ `scripts/live-tests.sh` |
+| SETUP-2 | A helper that creates an account with a given role and signs in as it | ✅ `ServerFixtures.account`, `login` |
+| SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ✅ `ServerFixtures`, except discharges |
 | SETUP-4 | A way to cut the connection to the server in the middle of a test | ⬜ |
 | SETUP-5 | The live tests run on GitHub for every push to `main` ([#68](https://github.com/CodeHavenX/hirsh-client/issues/68)) | ⬜ |
 
@@ -65,19 +65,19 @@ the server would refuse should not be there.
 
 | ID | Test | Status |
 |---|---|---|
-| ROLE-1 | The administrator sees Pacientes, Perfil, Cuentas and Servicios | ✅ `test04` (checks Cuentas only) |
-| ROLE-2 | Every other role signs in and sees neither Cuentas nor Servicios | ⬜ replaces `test03` |
-| ROLE-3 | An attending physician admits a patient, writes and signs a note, and discharges the patient | ⬜ |
-| ROLE-4 | A resident admits a patient and writes a note, which stays "Pendiente de firma" | ⬜ |
-| ROLE-5 | A resident is not offered: sign, discharge, suspend a treatment, download a PDF | ❌ discharge is offered |
-| ROLE-6 | An attending physician signs the note a resident left pending | ⬜ |
-| ROLE-7 | A nurse edits a patient and writes a note | ⬜ |
-| ROLE-8 | A nurse is not offered: register, admit, discharge, suspend, apply a scale, download a PDF | ❌ register, admit and discharge are offered |
-| ROLE-9 | A psychologist applies a scale and downloads a signed note | ⬜ |
-| ROLE-10 | A psychologist is not offered: register, edit, admit, discharge, suspend | ❌ all but suspend are offered |
-| ROLE-11 | An auditor signs in and reaches the access history | ❌ D1: lands on a patient list the server refuses |
-| ROLE-12 | A role allowed to sign, on an account with no CMP number, is told why a note was not signed | ❌ only shows "Pendiente de firma" |
-| ROLE-13 | Only the administrator and the auditor are offered "Registro de accesos" | ⬜ |
+| ROLE-1 | The administrator sees Pacientes, Perfil, Cuentas and Servicios | ✅ `administratorIsOffered…` |
+| ROLE-2 | Every other role signs in and sees neither Cuentas nor Servicios | ✅ in the `…IsOffered…` tests; fails with them, but not on this. Replaces `test03` |
+| ROLE-3 | An attending physician admits a patient, writes and signs a note, and discharges the patient | ✅ `attendingPhysicianTakes…` |
+| ROLE-4 | A resident admits a patient and writes a note, which stays "Pendiente de firma" | ✅ `residentLeavesANote…` |
+| ROLE-5 | A resident is not offered: sign, discharge, suspend a treatment, download a PDF | ❌ `residentIsOffered…`: discharge is offered |
+| ROLE-6 | An attending physician signs the note a resident left pending | ✅ `residentLeavesANote…` |
+| ROLE-7 | A nurse edits a patient and writes a note | ✅ `nurseEdits…` |
+| ROLE-8 | A nurse is not offered: register, admit, discharge, suspend, apply a scale, download a PDF | ❌ `nurseIsOffered…`: register, admit and discharge are offered |
+| ROLE-9 | A psychologist applies a scale and downloads a signed note | ✅ `psychologistApplies…` |
+| ROLE-10 | A psychologist is not offered: register, edit, admit, discharge, suspend | ❌ `psychologistIsOffered…`: all but suspend are offered |
+| ROLE-11 | An auditor signs in and reaches the access history | ❌ `auditorLands…`: D1, no access history page |
+| ROLE-12 | A role allowed to sign, on an account with no CMP number, is told why a note was not signed | ❌ `signerWithoutALicense…`: only shows "Pendiente de firma" |
+| ROLE-13 | Only the administrator and the auditor are offered "Registro de accesos" | ✅ in the `…IsOffered…` tests, except the auditor, who waits on ROLE-11 |
 
 ## 3. Navigation
 
@@ -199,7 +199,7 @@ the server would refuse should not be there.
 | NOTE-7 | The plain text for SIS is copied | ✅ `test13c` |
 | NOTE-8 | The print preview opens and closes | ✅ `test14` |
 | NOTE-9 | A signed note downloads as a PDF | ✅ `test13f` |
-| NOTE-10 | A pending note can be signed later from its own page | ⬜ with ROLE-6 |
+| NOTE-10 | A pending note can be signed later from its own page | ✅ `residentLeavesANote…` |
 
 ### 4.7 Prescriptions and treatments
 

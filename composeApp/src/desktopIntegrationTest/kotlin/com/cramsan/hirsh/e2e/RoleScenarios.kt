@@ -1,0 +1,210 @@
+package com.cramsan.hirsh.e2e
+
+import com.cramsan.cmpbridge.HierarchyNode
+import com.cramsan.hirsh.e2e.StaffRole.ATTENDING_PHYSICIAN
+import com.cramsan.hirsh.e2e.StaffRole.AUDITOR
+import com.cramsan.hirsh.e2e.StaffRole.NURSING
+import com.cramsan.hirsh.e2e.StaffRole.PSYCHOLOGIST
+import com.cramsan.hirsh.e2e.StaffRole.RESIDENT
+import com.cramsan.hirsh.e2e.StaffRole.SYSTEM_ADMIN
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** The roles table of `docs/user-journeys.md`: what the backend allows, and so what the app may offer. */
+private enum class Action(vararg val roles: StaffRole) {
+    REGISTER_PATIENT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT),
+    EDIT_PATIENT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING),
+    ADMIT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT),
+    SEE_ACCESS_HISTORY(SYSTEM_ADMIN, AUDITOR),
+    DISCHARGE(SYSTEM_ADMIN, ATTENDING_PHYSICIAN),
+    WRITE_NOTE(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSYCHOLOGIST),
+    SUSPEND_TREATMENT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN),
+    SEE_SCALES(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSYCHOLOGIST),
+    SIGN_NOTE(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, NURSING, PSYCHOLOGIST),
+    APPLY_SCALE(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, PSYCHOLOGIST),
+    DOWNLOAD_PDF(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, PSYCHOLOGIST),
+    MANAGE_ACCOUNTS(SYSTEM_ADMIN),
+    MANAGE_SERVICES(SYSTEM_ADMIN),
+}
+
+/** Section 2 of `docs/user-journeys.md`. */
+abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
+
+    /** ROLE-1 */
+    @Test
+    fun administratorIsOfferedWhatTheirRoleAllows() = assertOffered(SYSTEM_ADMIN)
+
+    /** ROLE-2, ROLE-13 */
+    @Test
+    fun attendingPhysicianIsOfferedWhatTheirRoleAllows() = assertOffered(ATTENDING_PHYSICIAN)
+
+    /** ROLE-2, ROLE-5, ROLE-13 */
+    @Test
+    fun residentIsOfferedWhatTheirRoleAllows() = assertOffered(RESIDENT)
+
+    /** ROLE-2, ROLE-8, ROLE-13 */
+    @Test
+    fun nurseIsOfferedWhatTheirRoleAllows() = assertOffered(NURSING)
+
+    /** ROLE-2, ROLE-10, ROLE-13 */
+    @Test
+    fun psychologistIsOfferedWhatTheirRoleAllows() = assertOffered(PSYCHOLOGIST)
+
+    /** ROLE-11: what the page is called and lists is still to be designed, so this only asks for one that works. */
+    @Test
+    fun auditorLandsOnTheAccessHistory() {
+        ServerFixtures.patient()
+        driver.login(ServerFixtures.account(AUDITOR))
+        driver.waitUntil { it.tagsWithPrefix("history_row_").isNotEmpty() }
+        val page = driver.getHierarchy()
+        assertFalse(page.containsTag("load_error"), "an auditor must not land on a page the server refuses")
+        assertFalse(page.containsTag("nav_patients"), "an auditor can't read patients")
+    }
+
+    /** ROLE-3 */
+    @Test
+    fun attendingPhysicianTakesAPatientFromAdmissionToDischarge() {
+        val patient = ServerFixtures.patient()
+        driver.login(ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = true))
+        driver.openRecord(patient)
+        driver.admitPatient()
+        driver.writeAndSignHistoriaClinica()
+        driver.writeNote("Nota del medico tratante.")
+        assertTrue(driver.getHierarchy().containsText("Registrada · solo lectura"))
+        driver.clickTag("encounter_close_button")
+        driver.waitForTag("hosp_discharge_button")
+        driver.discharge()
+    }
+
+    /** ROLE-4, ROLE-6, NOTE-10 */
+    @Test
+    fun residentLeavesANoteThatAnAttendingPhysicianSigns() {
+        val patient = ServerFixtures.patient()
+        driver.login(ServerFixtures.account(RESIDENT))
+        driver.openRecord(patient)
+        driver.admitPatient()
+        driver.writeNote("Nota del residente.")
+        assertTrue(driver.getHierarchy().containsText("Pendiente de firma"))
+        assertFalse(driver.getHierarchy().containsTag("evo_view_sign_button"), "a resident can't sign")
+
+        app.stop()
+        app.start()
+        driver.login(ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = true))
+        driver.openOnlyStay(patient)
+        openNote(driver.getHierarchy().tagsWithPrefix("evo_card_").single())
+        driver.clickTag("evo_view_sign_button")
+        driver.waitUntil { it.containsText("Registrada · solo lectura") }
+        assertTrue(driver.getHierarchy().containsText("Nota del residente."))
+    }
+
+    /** ROLE-7 */
+    @Test
+    fun nurseEditsAPatientAndWritesANote() {
+        val stay = ServerFixtures.stay()
+        driver.login(ServerFixtures.account(NURSING, canSign = true))
+        driver.openRecord(stay.patient)
+        driver.clickTag("record_edit_button")
+        driver.waitForTag("edit_phone_field")
+        driver.type("edit_phone_field", "555-9999")
+        driver.clickTag("edit_save_button")
+        driver.waitUntil { it.containsTag("record_edit_button") && !it.containsTag("edit_phone_field") }
+        assertTrue(driver.getHierarchy().containsText("555-9999"))
+
+        driver.openOnlyStay(stay.patient)
+        driver.writeNote("Nota de enfermeria.")
+        assertTrue(driver.getHierarchy().containsText("Registrada · solo lectura"))
+    }
+
+    /** ROLE-9 */
+    @Test
+    fun psychologistAppliesAScaleAndDownloadsTheSignedNote() {
+        val stay = ServerFixtures.stay()
+        driver.login(ServerFixtures.account(PSYCHOLOGIST, canSign = true))
+        driver.openOnlyStay(stay.patient)
+        driver.writeNote("Nota de psicologia.")
+        driver.clickTag("evo_view_apply_scale_button")
+        driver.waitForTag("scale_item_q1", timeoutMs = 15_000)
+        answerPhq9(suicidalThoughts = false)
+        driver.scrollUntilVisible("scale_save_button", "screen_scroll_container")
+        driver.clickTag("scale_save_button")
+        driver.waitForTag("pdf_download_button")
+        driver.clickTag("pdf_download_button")
+        val location = savedPdfLocation()
+        assertTrue(location.substringAfterLast('/').startsWith("evolucion-${stay.patient.medicalRecordNumber}"), location)
+    }
+
+    /** ROLE-12 */
+    @Test
+    fun signerWithoutALicenseIsToldWhyTheirNoteIsNotSigned() {
+        val stay = ServerFixtures.stay()
+        driver.login(ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = false))
+        driver.openOnlyStay(stay.patient)
+        driver.writeNote("Nota sin colegiatura.")
+        assertTrue(driver.getHierarchy().containsText("Pendiente de firma"))
+        driver.waitUntil { it.containsText("CMP") }
+    }
+
+    /** Walks from the patient list down to a note, as [role], and compares what is offered with the table. */
+    private fun assertOffered(role: StaffRole) {
+        val physician = ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = true)
+        val notAdmitted = ServerFixtures.patient()
+        val stay = ServerFixtures.stay()
+        val signed = ServerFixtures.signedNote(stay, "Nota firmada.", physician, drug = "Sertralina")
+        val unsigned = ServerFixtures.unsignedNote(stay, "Nota sin firmar.", physician)
+
+        driver.login(ServerFixtures.account(role, canSign = true))
+        val offered = mutableSetOf<Action>()
+        driver.waitForTag("patient_search_field")
+        offered += driver.getHierarchy().offered(
+            "patient_register_button" to Action.REGISTER_PATIENT,
+            "nav_accounts" to Action.MANAGE_ACCOUNTS,
+            "nav_services" to Action.MANAGE_SERVICES,
+        )
+
+        driver.openRecord(notAdmitted)
+        offered += driver.getHierarchy().offered(
+            "record_edit_button" to Action.EDIT_PATIENT,
+            "record_new_hospitalization_button" to Action.ADMIT,
+            "record_history_link" to Action.SEE_ACCESS_HISTORY,
+        )
+
+        driver.openOnlyStay(stay.patient)
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText("Cada 24 h") && !it.containsText("Cargando") }
+        offered += driver.getHierarchy().offered(
+            "hosp_discharge_button" to Action.DISCHARGE,
+            "hosp_new_evolucion_button" to Action.WRITE_NOTE,
+            "treatment_suspend_" to Action.SUSPEND_TREATMENT,
+            "hosp_scales_section" to Action.SEE_SCALES,
+        )
+
+        openNote("evo_card_$signed")
+        offered += driver.getHierarchy().offered(
+            "evo_view_apply_scale_button" to Action.APPLY_SCALE,
+            "pdf_download_button" to Action.DOWNLOAD_PDF,
+        )
+        driver.clickTag("encounter_close_button")
+        driver.waitForTag("hosp_open_hc_button")
+
+        openNote("evo_card_$unsigned")
+        offered += driver.getHierarchy().offered("evo_view_sign_button" to Action.SIGN_NOTE)
+
+        val allowed = Action.entries.filter { role in it.roles }.toSet()
+        assertEquals(emptySet(), offered - allowed, "$role is offered what the server refuses")
+        assertEquals(emptySet(), allowed - offered, "$role is not offered what the server allows")
+    }
+
+    private fun HierarchyNode.offered(vararg actions: Pair<String, Action>): Set<Action> =
+        actions.filter { (tag, _) -> tagsWithPrefix(tag).isNotEmpty() }.map { it.second }.toSet()
+
+    private fun openNote(card: String) {
+        driver.scrollUntilVisible(card, "screen_scroll_container")
+        driver.clickTag(card)
+        driver.waitForTag("evo_view_print_button")
+    }
+}
+
+class DesktopRolesTest : RoleScenarios(DesktopApp())
+
+class WebRolesTest : RoleScenarios(WebApp())

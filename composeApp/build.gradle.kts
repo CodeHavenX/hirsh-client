@@ -188,10 +188,9 @@ tasks.register<Test>("desktopIntegrationTest") {
     testClassesDirs = desktopIntegrationTestCompilation.output.classesDirs
     classpath = desktopIntegrationTestCompilation.runtimeDependencyFiles!! +
         desktopIntegrationTestCompilation.output.allOutputs
-    // The web app itself, which e2e/WebE2ETest.kt and e2e/WebSmokeTest.kt load into a browser.
+    // The web app itself, which e2e/WebAppServer.kt hands to a browser.
     dependsOn("wasmJsBrowserDevelopmentExecutableDistribution")
     systemProperty("e2e.webApp", layout.buildDirectory.dir("dist/wasmJs/developmentExecutable").get().asFile.absolutePath)
-    System.getProperty("e2e.webPort")?.let { systemProperty("e2e.webPort", it) }
     systemProperty("e2e.webReports", layout.buildDirectory.dir("reports/webSmokeTest").get().asFile.absolutePath)
 }
 

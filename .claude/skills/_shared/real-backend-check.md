@@ -24,8 +24,14 @@ compilation, separate from `desktopTest` — see the comment above
 `composeApp/build.gradle.kts`) and run via:
 
 ```bash
-./gradlew :composeApp:desktopIntegrationTest
+scripts/live-tests.sh                              # all of them
+scripts/live-tests.sh --tests "*<ClassName>"       # only some
 ```
+
+The script starts a clean backend and database for the run and removes them after it. Don't point
+these tests at a backend someone is using: they create patients, stays and accounts in it. If the
+script can't run here (no Docker, or no backend repository), the Gradle task it calls,
+`:composeApp:desktopIntegrationTest`, runs against `E2E_SERVER_URL`.
 
 Deliberately **not** part of `verifyLocal`/`verifyCi` — depends on a separately
 running backend that isn't guaranteed to exist on every machine (a real
@@ -68,24 +74,16 @@ grep -n "bind <Feature>Repository::class" composeApp/src/commonMain/kotlin/com/c
 
 ## Tier 1 — Network-layer tests
 
-### Step 1 — Check whether a real backend is reachable
+### Step 1 — Get a real backend
 
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" --max-time 2 <ApiConfig.BASE_URL>/actuator/health
-```
-
-**Any** HTTP response code counts as reachable, even 401/403/404 — only a
-connection failure or timeout means "not running." If unreachable: the backend
-needs to be started in its own repo (typically `./gradlew bootRun` — see that
-repo's README). If you can't start it here, running `desktopIntegrationTest`
-will just skip (Step 2's reachability guard) — mark this **NEEDS MANUAL
-VERIFICATION** in the report rather than claiming it ran.
+`scripts/live-tests.sh` provides one. If it can't run in this environment, mark this **NEEDS MANUAL
+VERIFICATION** in the report rather than claiming it ran: without a backend these tests skip.
 
 ### Step 2 — Add or extend a persisted test
 
 Follow `network/ApiErrorValidatorRealBackendTest.kt` as the reference shape:
 
-- A JUnit4 `@Before` that checks reachability the same way as Step 1 and calls
+- A JUnit4 `@Before` that checks `TEST_SERVER` is reachable (any HTTP response counts) and calls
   `org.junit.Assume.assumeTrue(...)` when it fails, so the class **skips**
   rather than fails with no backend up — safe to leave in the suite
   permanently.
@@ -113,7 +111,8 @@ Applies once the feature's repository is a real, HTTP-backed implementation
 (Step 0) — today, that's `AuthRepository` (`KtorAuthRepository`, HISS-611).
 The suite already exists at
 `composeApp/src/desktopIntegrationTest/kotlin/com/cramsan/hirsh/e2e/`
-(`DesktopE2ETest.kt`/`WebE2ETest.kt`/`HissE2EScenarios.kt`/`E2ESupport.kt`),
+(`HissE2EScenarios.kt`, `RoleScenarios.kt`; `ServerFixtures.kt` prepares accounts, patients and
+stays on the server; `docs/user-journeys.md` lists what is covered),
 driving the real app via `cmp-bridge-driver`
 (`DesktopAppProcess`/`DesktopBridgeDriver`, `testTag`-only interaction) and
 logging in with real seeded backend accounts (`HIRSH_ADMIN_USERNAME`/
@@ -136,8 +135,7 @@ assuming reachability was checked first.
 Tier: 1 (network-layer) | 2 (full UI E2E) | Not applicable
   <If Not applicable: name the Fake/InMemory repository and, if tracked, the
   ticket that will migrate it.>
-Backend reachable at <BASE_URL>: yes | no
-Ran: `./gradlew :composeApp:desktopIntegrationTest --tests "<ClassName>"`
+Ran: `scripts/live-tests.sh --tests "*<ClassName>"`
 Result: PASS | FAIL | SKIPPED (no backend reachable)
 <If a mismatch was found and fixed: the finding, the fix, and the new/extended
 test(s) that now cover it.>
