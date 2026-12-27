@@ -193,7 +193,7 @@ abstract class HissE2EScenarios {
         driver.clickTag("register_submit_button")
         val hierarchy = driver.getHierarchy()
         assertTrue(hierarchy.containsTag("register_submit_button"), "blank submit must not navigate away from the register form")
-        assertTrue(hierarchy.containsText("Completa los campos requeridos"))
+        assertTrue(hierarchy.containsText("Revisa los 7 campos marcados"))
     }
 
     @Ignore(
@@ -243,7 +243,7 @@ abstract class HissE2EScenarios {
         driver.type("register_first_name_field", "Zzz")
         driver.type("register_last_name_field", "E2E")
         driver.type("register_second_last_name_field", "Test Patient")
-        driver.type("register_dni_field", "E2E-$suffix")
+        driver.type("register_dni_field", suffix.takeLast(8))
         driver.type("register_dob_field", "01/01/1990")
         driver.type("register_phone_field", "555-0100")
         // register_sex_field/register_submit_button sit below (or right at) the fold at this
@@ -277,7 +277,7 @@ abstract class HissE2EScenarios {
         driver.type("register_first_name_field", "Zzz")
         driver.type("register_last_name_field", "E2E")
         driver.type("register_second_last_name_field", "Allergies")
-        driver.type("register_dni_field", "E2E-$suffix")
+        driver.type("register_dni_field", suffix.takeLast(8))
         driver.type("register_dob_field", "01/01/1990")
         driver.type("register_phone_field", "555-0100")
 
@@ -610,7 +610,7 @@ abstract class HissE2EScenarios {
 
         // Blank submit is rejected first, mirroring the register/nueva-evolucion validation pattern.
         driver.clickTag("admision_submit_button")
-        assertTrue(driver.getHierarchy().containsText("Completa los campos requeridos"))
+        assertTrue(driver.getHierarchy().containsTag("form_error_summary"))
 
         driver.fillAdmissionPickers()
         driver.type("admision_motivo_field", "E2E: sintomas respiratorios")
@@ -655,7 +655,7 @@ abstract class HissE2EScenarios {
         // fold -- see scrollDown's own doc.
         driver.scrollDown("screen_scroll_container")
         driver.clickTag("evo_new_save_button")
-        assertTrue(driver.getHierarchy().containsText("Completa los campos requeridos"))
+        assertTrue(driver.getHierarchy().containsTag("form_error_summary"))
 
         driver.type("evo_new_subjective_field", "E2E paciente refiere mejoria.")
         driver.type("evo_new_objective_field", "E2E signos vitales estables.")
@@ -722,7 +722,7 @@ abstract class HissE2EScenarios {
         // profile_update_password_button sits below the fold -- see scrollDown's own doc.
         driver.scrollDown("profile_scroll_container")
         driver.clickTag("profile_update_password_button")
-        assertTrue(driver.getHierarchy().containsText("Completa los campos requeridos"))
+        assertTrue(driver.getHierarchy().containsTag("form_error_summary"))
     }
 
     /**

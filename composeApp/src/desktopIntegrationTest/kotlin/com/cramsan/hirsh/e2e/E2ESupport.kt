@@ -173,7 +173,7 @@ fun BridgeDriver.createE2eTestAccount(): String {
     type("account_add_first_name_field", "Cuenta")
     type("account_add_last_name_field", "Zzz")
     type("account_add_username_field", username)
-    type("account_add_document_number_field", "E2E$suffix")
+    type("account_add_document_number_field", suffix.takeLast(8))
     selectOption("account_add_role_field", 0)
     clickTag("account_add_confirm_button")
     waitUntil { !it.containsTag("account_add_confirm_button") }
@@ -210,7 +210,7 @@ fun BridgeDriver.registerE2eTestPatient(
     type("register_first_name_field", firstName)
     type("register_last_name_field", lastName)
     type("register_second_last_name_field", secondLastName)
-    type("register_dni_field", "E2E-$suffix")
+    type("register_dni_field", suffix.takeLast(8))
     type("register_dob_field", "01/01/1990")
     type("register_phone_field", "555-0100")
     // register_sex_field/register_submit_button sit below (or right at) the fold once the mrn/

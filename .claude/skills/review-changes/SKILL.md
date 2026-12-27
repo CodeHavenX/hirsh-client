@@ -109,7 +109,9 @@ asterisk with no backing check is a violation, even if it matches the
 prototype (the prototype itself doesn't enforce its own required markers; this
 project deliberately does not inherit that gap — see HISS-203's ticket).
 Remediation: add the validation check in the ViewModel before the repository
-call, surfaced via the UI state's error field.
+call (shared ones live in `ui/forms/FieldChecks.kt`), and mark every invalid
+field at once through a `FormErrors` in the UI state, with a message that says how
+to fix it. A single generic "complete the required fields" error is a violation.
 
 **C8 — Theme tokens for visual constants** (P1)
 Colors, corner radii, and spacing come from `ui/theme/` (`Color.kt`, and
