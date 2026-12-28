@@ -110,7 +110,17 @@ class KtorFacilityRepositoryTest {
         repository.updateService("s1", details.copy(location = ""))
 
         assertEquals(listOf("""PATCH /api/v1/clinical-services/s1 {"physicalLocation":""}"""), writes)
-        assertEquals("", repository.services.value.first().details.location)
+        assertEquals("", repository.services.value.single { it.id == "s1" }.details.location)
+    }
+
+    @Test
+    fun `a renamed service moves to where the server lists it`() = runTest {
+        repository.refresh()
+        writeResponses += EMERGENCIA.replace("Emergencia", "Urgencias")
+
+        repository.updateService("s2", ServiceDetails("Urgencias", ServiceType.EMERGENCY))
+
+        assertEquals(listOf("Psiquiatria", "Urgencias"), repository.services.value.map { it.details.name })
     }
 
     @Test

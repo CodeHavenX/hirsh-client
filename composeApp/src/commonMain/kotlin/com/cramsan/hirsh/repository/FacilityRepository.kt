@@ -93,7 +93,7 @@ class KtorFacilityRepository(
             )
         }.body<ServiceResponse>().toDomain()
         setBeds(created.id, emptyList())
-        _services.update { list -> (list + created).sortedBy { it.details.name.lowercase() } }
+        _services.update { list -> (list + created).inNameOrder() }
     }
 
     override suspend fun updateService(id: String, details: ServiceDetails) {
@@ -131,7 +131,7 @@ class KtorFacilityRepository(
             contentType(ContentType.Application.Json)
             setBody(request)
         }.body<ServiceResponse>().toDomain()
-        _services.update { list -> list.map { if (it.id == id) updated else it } }
+        _services.update { list -> list.map { if (it.id == id) updated else it }.inNameOrder() }
     }
 
     private suspend fun loadBeds(serviceId: String): List<Bed> =
@@ -139,6 +139,9 @@ class KtorFacilityRepository(
 
     private fun setBeds(serviceId: String, beds: List<Bed>) = _beds.update { it + (serviceId to beds) }
 }
+
+/** As the server lists them, so that no row moves when the list is loaded again. */
+private fun List<ClinicalService>.inNameOrder(): List<ClinicalService> = sortedBy { it.details.name.lowercase() }
 
 /** 2 before 10; numbers that aren't plain digits, like "A-12", go last in text order. */
 private fun List<Bed>.inNumberOrder(): List<Bed> = sortedWith(compareBy({ it.number.toIntOrNull() ?: Int.MAX_VALUE }, { it.number }))
