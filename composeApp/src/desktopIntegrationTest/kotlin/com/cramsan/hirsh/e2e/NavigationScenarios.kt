@@ -183,16 +183,10 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
     /** EXIT-8 */
     @Test
     fun closingAScaleSavesNothing() {
-        val stay = ServerFixtures.stay()
-        val note = ServerFixtures.unsignedNote(stay, "Nota sin escala.")
-        driver.loginAsAdmin()
-        driver.openOnlyStay(stay.patient)
-        driver.scrollUntilVisible("evo_card_$note", PAGE)
-        driver.clickTag("evo_card_$note")
-        driver.clickTag("evo_view_apply_scale_button")
-        driver.waitForTag("scale_item_q1")
+        openNewScale()
         driver.clickTag("scale_option_q1_1")
         driver.clickTag("encounter_close_button")
+        driver.clickTag(LEAVE_BUTTON)
         driver.waitForTag("evo_view_print_button")
         driver.clickTag("encounter_close_button")
         driver.waitForTag("hosp_new_evolucion_button")
@@ -280,6 +274,25 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertAsksBeforeLosing("hc_field_edad", leaveWith = "hc_nav_MOTIVO_INGRESO", endsOn = "hc_motivo_option_riesgoSuicida")
     }
 
+    /** EXIT-11, for a scale, which has nothing to lose until something is answered. */
+    @Test
+    fun closingAHalfAnsweredScaleAsksFirst() {
+        openNewScale()
+        driver.clickTag("encounter_close_button")
+        driver.clickTag("evo_view_apply_scale_button")
+        driver.clickTag("scale_option_q1_1")
+        driver.waitUntil { it.containsText("1/9 items") }
+
+        driver.clickTag("encounter_close_button")
+        driver.clickTag(STAY_BUTTON)
+        driver.waitUntil { !it.containsTag(STAY_BUTTON) }
+        assertTrue(driver.getHierarchy().containsText("1/9 items"), "the answer must be kept")
+
+        driver.clickTag("encounter_close_button")
+        driver.clickTag(LEAVE_BUTTON)
+        driver.waitForTag("evo_view_apply_scale_button")
+    }
+
     /** EXIT-11, for an admission */
     @Test
     fun leavingAHalfFilledAdmissionAsksFirst() {
@@ -328,6 +341,13 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
         openStay()
         driver.clickTag("hosp_new_evolucion_button")
         driver.waitForTag("evo_new_subjective_field")
+    }
+
+    private fun openNewScale() {
+        val stay = ServerFixtures.stay()
+        val note = ServerFixtures.unsignedNote(stay, "Nota sin escala.")
+        driver.loginAsAdmin()
+        driver.openNewScale(stay, note)
     }
 
     private fun HierarchyNode.valueOf(field: String): String? = find(field)?.text

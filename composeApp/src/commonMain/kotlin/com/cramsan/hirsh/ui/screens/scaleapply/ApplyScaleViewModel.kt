@@ -52,6 +52,7 @@ data class ApplyScaleUiState(
 ) {
     val answeredCount: Int get() = scale?.questions?.count { it.id in answers } ?: 0
     val isComplete: Boolean get() = scale != null && answeredCount == scale.questions.size
+    val hasUnsavedChanges: Boolean get() = !saved && (answers.isNotEmpty() || observations.isNotBlank())
 }
 
 internal const val SCALE_INCOMPLETE_ERROR = "Responde todos los items antes de guardar"
@@ -136,10 +137,12 @@ class ApplyScaleViewModel(
         }
     }
 
-    /** Back to the scale list; the answers given so far are dropped. */
+    /** Back to the scale list; what was answered and observed so far is dropped, as it was about this scale. */
     fun changeScale() {
         previewJob?.cancel()
-        _uiState.update { it.copy(scale = null, answers = emptyMap(), score = null, error = null, fieldErrors = FormErrors()) }
+        _uiState.update {
+            it.copy(scale = null, answers = emptyMap(), observations = "", score = null, error = null, fieldErrors = FormErrors())
+        }
     }
 
     fun answer(questionId: String, value: Int) {
