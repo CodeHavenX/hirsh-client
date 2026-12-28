@@ -1,7 +1,6 @@
 package com.cramsan.hirsh.ui.navigation
 
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.input.key.Key
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -11,12 +10,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.cramsan.hirsh.model.Account
 import com.cramsan.hirsh.model.AccountProfile
 import com.cramsan.hirsh.model.AccountRole
@@ -115,12 +116,18 @@ private class NoAccounts : AccountRepository {
 }
 
 /** NAV-6 and NAV-7 of `docs/user-journeys.md`: the admission form's links that only show on a server not set up yet. */
-@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class AdmissionTripTest {
 
     private val catalog = EmptyCatalog()
     private val patients = InMemoryPatientRepository()
     private lateinit var navController: NavHostController
+
+    /** Stands in for the Esc key and Android's back button, which only a real window listens to. */
+    private val systemBack = DirectNavigationEventInput()
+    private val backDispatcher = object : NavigationEventDispatcherOwner {
+        override val navigationEventDispatcher = NavigationEventDispatcher().apply { addInput(systemBack) }
+    }
 
     /** Unconfined, since navigation and the ViewModels insist on the main thread, which these tests don't run on. */
     @BeforeTest
@@ -154,7 +161,9 @@ class AdmissionTripTest {
     private fun onTheForm(steps: ComposeUiTest.() -> Unit) = runDesktopComposeUiTest(width = 1280, height = 800) {
         setContent {
             navController = rememberNavController()
-            HirshTheme { AppNavHost(server = "https://hiss.local", onChangeServer = null, navController = navController) }
+            CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides backDispatcher) {
+                HirshTheme { AppNavHost(server = "https://hiss.local", onChangeServer = null, navController = navController) }
+            }
         }
         waitForTag("patient_search_field")
         runOnUiThread { navController.navigate(Routes.admision(patients.patients.value.last().id)) }
@@ -173,7 +182,10 @@ class AdmissionTripTest {
         onNodeWithTag(tag).performClick()
     }
 
-    private fun ComposeUiTest.typeReason() = onNodeWithTag("admision_motivo_field").performTextInput("Agitacion")
+    private fun ComposeUiTest.typeReason() {
+        onNodeWithTag("admision_motivo_field").performTextInput("Agitacion")
+        waitForIdle()
+    }
 
     private fun ComposeUiTest.assertReasonKept() {
         waitForTag("admision_motivo_field")
@@ -191,6 +203,10 @@ class AdmissionTripTest {
 
         assertReasonKept()
         waitUntilGone("admision_no_services")
+
+        // The form is still protected after the trip.
+        runOnUiThread { systemBack.backCompleted() }
+        waitForTag("leave_cancel_button")
     }
 
     @Test
@@ -245,9 +261,9 @@ class AdmissionTripTest {
     }
 
     @Test
-    fun `Esc asks before closing a half-filled form, and closes an untouched one`() = onTheForm {
+    fun `going back with Esc asks before closing a half-filled form, and closes an untouched one`() = onTheForm {
         typeReason()
-        onNodeWithTag("admision_motivo_field").performKeyInput { pressKey(Key.Escape) }
+        runOnUiThread { systemBack.backCompleted() }
         click("leave_cancel_button")
         waitUntilGone("leave_cancel_button")
         assertReasonKept()
@@ -257,8 +273,8 @@ class AdmissionTripTest {
         waitForTag("patient_search_field")
 
         runOnUiThread { navController.navigate(Routes.admision(patients.patients.value.last().id)) }
-        click("admision_motivo_field")
-        onNodeWithTag("admision_motivo_field").performKeyInput { pressKey(Key.Escape) }
+        waitForTag("admision_motivo_field")
+        runOnUiThread { systemBack.backCompleted() }
         waitForTag("patient_search_field")
     }
 }
