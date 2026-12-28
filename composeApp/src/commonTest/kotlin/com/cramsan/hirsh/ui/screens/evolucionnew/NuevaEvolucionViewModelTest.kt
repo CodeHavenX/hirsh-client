@@ -198,9 +198,11 @@ private val haloperidolIm = Drug("d2", "Haloperidol", "5 mg/mL", "Ampolla", Rout
 
 private class FakeDrugRepository(private val formulary: List<Drug> = listOf(sertralina, haloperidolIm)) : DrugRepository {
     val queries = mutableListOf<String>()
+    var throwOnSearch: Exception? = null
 
     override suspend fun search(query: String): List<Drug> {
         queries += query
+        throwOnSearch?.let { throw it }
         return formulary.filter { it.genericName.contains(query, ignoreCase = true) }
     }
 }
@@ -650,6 +652,27 @@ class NuevaEvolucionViewModelTest {
     }
 
     @Test
+    fun `a failed drug search says so instead of finding nothing, and can be repeated`() = runTest(dispatcher) {
+        val drugs = FakeDrugRepository().apply { throwOnSearch = IllegalStateException("offline") }
+        val vm = loadedViewModel(drugs = drugs)
+        vm.addRxRow()
+
+        vm.onRxQueryChange(0, "sert")
+        advanceUntilIdle()
+        assertEquals(DrugSearch(0, "sert", emptyList(), LoadError.UNREACHABLE), vm.uiState.value.drugSearch)
+
+        drugs.throwOnSearch = null
+        vm.retryDrugSearch()
+        assertNull(vm.uiState.value.drugSearch, "it is being tried again")
+        advanceUntilIdle()
+        assertEquals(DrugSearch(0, "sert", listOf(sertralina)), vm.uiState.value.drugSearch)
+
+        vm.onRxQueryChange(0, "zzz")
+        advanceUntilIdle()
+        assertEquals(DrugSearch(0, "zzz", emptyList()), vm.uiState.value.drugSearch, "nothing matching isn't an error")
+    }
+
+    @Test
     fun `picking a drug closes the search and fills an empty route with the drug's own`() = runTest(dispatcher) {
         val vm = loadedViewModel()
         vm.addRxRow()
@@ -665,6 +688,21 @@ class NuevaEvolucionViewModelTest {
         assertNull(vm.uiState.value.drugSearch)
         assertEquals(RxRow(drug = haloperidolIm, route = RouteOfAdministration.IM), rows[0])
         assertEquals(RouteOfAdministration.IV, rows[1].route, "a route already chosen is kept")
+    }
+
+    @Test
+    fun `changing the drug takes the route of the new one, unless another was chosen`() = runTest(dispatcher) {
+        val vm = loadedViewModel()
+        vm.addRxRow()
+        vm.onRxDrugSelected(0, sertralina)
+        vm.onRxDrugCleared(0)
+        vm.onRxDrugSelected(0, haloperidolIm)
+        assertEquals(RouteOfAdministration.IM, vm.uiState.value.prescripciones[0].route)
+
+        vm.onRxRouteChange(0, RouteOfAdministration.IV)
+        vm.onRxDrugCleared(0)
+        vm.onRxDrugSelected(0, sertralina)
+        assertEquals(RouteOfAdministration.IV, vm.uiState.value.prescripciones[0].route)
     }
 
     @Test
@@ -814,6 +852,29 @@ class NuevaEvolucionViewModelTest {
 
         assertEquals(mapOf(EvoField(EvoFieldKind.DIAGNOSIS, 1) to DX_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
         assertEquals(0, notes.addEvolucionCallCount)
+    }
+
+    @Test
+    fun `save refuses an exam's result without its name instead of dropping it`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository()
+        val vm = loadedViewModel(notes = notes)
+        filledState(vm)
+        vm.addExamRow()
+        vm.onExamResultadoChange(1, "11.2")
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(mapOf(EvoField(EvoFieldKind.EXAM_NAME, 1) to EXAM_NAME_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
+        assertEquals(EvolucionTab.EXAMENES, vm.uiState.value.selectedTab)
+        assertEquals(0, notes.addEvolucionCallCount)
+
+        vm.removeExamRow(0)
+        assertEquals(setOf(EvoField(EvoFieldKind.EXAM_NAME, 0)), vm.uiState.value.fieldErrors.messages.keys)
+        vm.onExamNombreChange(0, "Hemoglobina")
+        assertEquals(emptyMap(), vm.uiState.value.fieldErrors.messages)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf("Hemoglobina" to "11.2"), notes.lastAddedEvolucion?.examenes?.map { it.nombre to it.resultado })
     }
 
     @Test

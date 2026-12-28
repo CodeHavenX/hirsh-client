@@ -102,4 +102,8 @@ fun Patient.allergiesMatching(drug: Drug): List<Allergy> {
 
 private val accents = mapOf('á' to 'a', 'é' to 'e', 'í' to 'i', 'ó' to 'o', 'ú' to 'u', 'ü' to 'u', 'ñ' to 'n')
 
-private fun String.normalizedForMatch(): String = trim().lowercase().map { accents[it] ?: it }.joinToString("")
+/** Accents written as a character of their own after the letter, as text pasted from some systems has them. */
+private val combiningMarks = '\u0300'..'\u036F'
+
+private fun String.normalizedForMatch(): String =
+    trim().lowercase().filterNot { it in combiningMarks }.map { accents[it] ?: it }.joinToString("")

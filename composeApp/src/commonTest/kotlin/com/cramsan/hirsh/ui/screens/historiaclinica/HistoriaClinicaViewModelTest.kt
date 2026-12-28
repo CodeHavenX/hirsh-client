@@ -562,8 +562,8 @@ class HistoriaClinicaViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
-        viewModel.onMotivoOptionChange(MotivoIngreso(), "psicosis", true)
-        viewModel.onMotivoOtrosDetalleChange(MotivoIngreso(psicosis = true), "detalle")
+        viewModel.onMotivoOptionChange("psicosis", true)
+        viewModel.onMotivoOtrosDetalleChange("detalle")
         dispatcher.scheduler.advanceUntilIdle()
         viewModel.save()
         dispatcher.scheduler.advanceUntilIdle()
@@ -835,6 +835,25 @@ class HistoriaClinicaViewModelTest {
     }
 
     @Test
+    fun `reasons ticked by two users at once are all kept`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
+        viewModel.onMotivoOptionChange("adicciones", true)
+        advanceUntilIdle()
+
+        val others = MotivoIngreso(riesgoSuicida = true, otrosDetalle = "Del otro usuario")
+        notes.saveHistoriaClinicaSection("h1", HcSectionKey.MOTIVO_INGRESO, others)
+        advanceUntilIdle()
+        assertEquals(others.copy(adicciones = true), viewModel.uiState.value.motivoIngresoDraft)
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(others.copy(adicciones = true), notes.lastSavedData)
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
     fun `any other failed save is reported too`() = runTest(dispatcher) {
         val notes = FakeClinicalNoteRepository().apply { writeFailure = RuntimeException("Connection refused") }
         val viewModel = loadedViewModel(null, notes = notes)
@@ -884,10 +903,10 @@ class HistoriaClinicaViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.hasUnsavedChanges)
 
-        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", true)
+        viewModel.onMotivoOptionChange("adicciones", true)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.hasUnsavedChanges)
-        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", false)
+        viewModel.onMotivoOptionChange("adicciones", false)
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.hasUnsavedChanges)
     }
@@ -922,12 +941,12 @@ class HistoriaClinicaViewModelTest {
         val viewModel = loadedViewModel(null, notes = notes)
         viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
         advanceUntilIdle()
-        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "psicosis", true)
+        viewModel.onMotivoOptionChange("psicosis", true)
         advanceUntilIdle()
         viewModel.save()
         advanceUntilIdle()
 
-        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", true)
+        viewModel.onMotivoOptionChange("adicciones", true)
         notes.saveGate?.complete(Unit)
         advanceUntilIdle()
 

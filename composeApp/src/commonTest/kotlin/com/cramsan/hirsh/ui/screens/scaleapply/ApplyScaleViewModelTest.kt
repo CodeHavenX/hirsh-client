@@ -307,6 +307,7 @@ class ApplyScaleViewModelTest {
         viewModel.selectScale("phq9")
         advanceUntilIdle()
         viewModel.answer("q1", 2)
+        viewModel.onObservationsChange("Responde con ayuda")
         advanceUntilIdle()
 
         viewModel.changeScale()
@@ -314,7 +315,25 @@ class ApplyScaleViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.scale)
         assertEquals(emptyMap(), state.answers)
+        assertEquals("", state.observations, "what was observed of one scale must not be saved with another")
         assertNull(state.score)
+        assertFalse(state.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `there is something to lose from the first answer or observation until the scale is saved`() = runTest(dispatcher) {
+        val viewModel = loadedViewModel()
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onObservationsChange("Responde con ayuda")
+        assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onObservationsChange("")
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.answerAll(allAnswered)
+        assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.save()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
     }
 
     @Test

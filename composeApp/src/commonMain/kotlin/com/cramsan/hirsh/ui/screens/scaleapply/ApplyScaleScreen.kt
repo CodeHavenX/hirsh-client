@@ -50,6 +50,9 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.components.instantDialogProperties
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
@@ -67,6 +70,7 @@ fun ApplyScaleScreen(
     evoId: String,
     onClose: () -> Unit,
     onSaved: () -> Unit,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: ApplyScaleViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -78,12 +82,14 @@ fun ApplyScaleScreen(
         if (uiState.saved) onSaved()
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onClose)
+
     ApplyScaleScreenContent(
         uiState = uiState,
-        onClose = onClose,
+        onClose = { leaveGuard.leave(onClose) },
         onRetry = viewModel::retry,
         onSelectScale = viewModel::selectScale,
-        onChangeScale = viewModel::changeScale,
+        onChangeScale = { leaveGuard.leave(viewModel::changeScale) },
         onAnswer = viewModel::answer,
         onObservationsChange = viewModel::onObservationsChange,
         onSave = viewModel::save,

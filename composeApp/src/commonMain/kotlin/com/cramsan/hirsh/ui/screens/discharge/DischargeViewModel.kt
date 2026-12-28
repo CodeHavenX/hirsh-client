@@ -48,6 +48,8 @@ data class DischargeUiState(
      * still pending (debounce or request).
      */
     val diagnosisResultsQuery: String? = null,
+    /** Why [diagnosisResultsQuery] couldn't be searched; its results are empty then because nobody looked. */
+    val diagnosisSearchError: LoadError? = null,
     val diagnosis: Icd10Code? = null,
     val nextAppointmentDate: String = "",
     val followUpPlan: String = "",
@@ -81,6 +83,9 @@ private const val CONFLICT_ERROR =
 private const val GENERIC_ERROR = "No se pudo dar de alta al paciente"
 internal const val UNSIGNED_NOTES_ERROR = "Firma la historia clinica y las evoluciones pendientes antes de dar de alta"
 
+/** [attempt] sets a repeated search apart from the one that failed, or it would count as no change. */
+private data class DiagnosisQuery(val text: String = "", val attempt: Int = 0)
+
 /**
  * The real discharge form (HISS-633): `DischargeEpisodeRequest` needs a discharge type, the
  * patient's condition and a catalogued ICD-10 diagnosis, which the old one-tap button never
@@ -97,7 +102,7 @@ class DischargeViewModel(
     private val _uiState = MutableStateFlow(DischargeUiState())
     val uiState: StateFlow<DischargeUiState> = _uiState.asStateFlow()
 
-    private val diagnosisQuery = MutableStateFlow("")
+    private val diagnosisQuery = MutableStateFlow(DiagnosisQuery())
 
     private var patientId: String? = null
     private var hospId: String? = null
@@ -105,7 +110,8 @@ class DischargeViewModel(
     init {
         viewModelScope.launch {
             diagnosisQuery.debounce(SEARCH_DEBOUNCE_MS).collectLatest { query ->
-                val trimmed = query.trim()
+                val trimmed = query.text.trim()
+                var error: LoadError? = null
                 val results = if (trimmed.length < MIN_QUERY_LENGTH) {
                     emptyList()
                 } else {
@@ -114,10 +120,13 @@ class DischargeViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        error = e.toLoadError()
                         emptyList()
                     }
                 }
-                _uiState.update { it.copy(diagnosisResults = results, diagnosisResultsQuery = trimmed) }
+                _uiState.update {
+                    it.copy(diagnosisResults = results, diagnosisResultsQuery = trimmed, diagnosisSearchError = error)
+                }
             }
         }
     }
@@ -176,14 +185,19 @@ class DischargeViewModel(
 
     fun onDiagnosisQueryChange(value: String) {
         edit(DischargeField.DIAGNOSIS) { it.copy(diagnosisQuery = value) }
-        diagnosisQuery.value = value
+        diagnosisQuery.value = DiagnosisQuery(value)
+    }
+
+    fun retryDiagnosisSearch() {
+        _uiState.update { it.copy(diagnosisResultsQuery = null, diagnosisSearchError = null) }
+        diagnosisQuery.update { it.copy(attempt = it.attempt + 1) }
     }
 
     fun onDiagnosisSelected(code: Icd10Code) {
         edit(DischargeField.DIAGNOSIS) {
             it.copy(diagnosis = code, diagnosisQuery = "", diagnosisResults = emptyList(), diagnosisResultsQuery = null)
         }
-        diagnosisQuery.value = ""
+        diagnosisQuery.value = DiagnosisQuery()
     }
 
     fun onDiagnosisCleared() = _uiState.update { it.copy(diagnosis = null) }

@@ -20,6 +20,13 @@ abstract class LeavingTheAppScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitForTag(FIELD)
     }
 
+    protected fun openNewScale() {
+        val stay = ServerFixtures.stay()
+        val note = ServerFixtures.unsignedNote(stay, "Nota sin escala.")
+        driver.loginAsAdmin()
+        driver.openNewScale(stay, note)
+    }
+
     protected fun assertNothingLost() = assertEquals(TYPED, driver.getHierarchy().find(FIELD)?.text)
 
     protected fun typeInNote() = driver.type(FIELD, TYPED)
@@ -55,6 +62,23 @@ abstract class WindowCloseScenarios(private val desktop: DesktopApp) : LeavingTh
         driver.clickTag("encounter_close_button")
         driver.waitForTag("hosp_new_evolucion_button")
         driver.writeNote("Nota guardada.")
+        desktop.closeWindow()
+        desktop.assertCloses()
+    }
+
+    @Test
+    fun closingTheWindowOnAScaleAsksOnceSomethingIsAnswered() {
+        openNewScale()
+        driver.clickTag("scale_option_q1_1")
+        desktop.closeWindow()
+        driver.clickTag("leave_cancel_button")
+        driver.waitUntil { !it.containsTag("leave_cancel_button") }
+        assertTrue(driver.getHierarchy().containsText("1/9 items"), "the answer must be kept")
+
+        driver.clickTag("encounter_close_button")
+        driver.clickTag("leave_confirm_button")
+        driver.clickTag("evo_view_apply_scale_button")
+        driver.waitForTag("scale_item_q1")
         desktop.closeWindow()
         desktop.assertCloses()
     }
@@ -102,6 +126,21 @@ abstract class TabCloseScenarios(private val web: WebApp) : LeavingTheAppScenari
         driver.openOnlyStay(another.patient)
         driver.writeNote("Nota guardada.")
         assertFalse(web.asksBefore(WayOut.RELOAD), "the note is saved")
+    }
+
+    @Test
+    fun leavingTheTabOnAScaleAsksWhileSomethingIsAnsweredAndNotSaved() {
+        openNewScale()
+        driver.clickTag("scale_option_q1_1")
+        assertTrue(web.asksBefore(WayOut.RELOAD), "there is an answer to lose")
+        assertTrue(driver.getHierarchy().containsText("1/9 items"), "the answer must be kept")
+
+        answerPhq9(suicidalThoughts = false)
+        driver.clickTag("scale_save_button")
+        driver.waitForTag("evo_view_apply_scale_button")
+        driver.clickTag("evo_view_apply_scale_button")
+        driver.waitForTag("scale_item_q1")
+        assertFalse(web.asksBefore(WayOut.RELOAD), "nothing is left to lose")
     }
 }
 

@@ -21,7 +21,8 @@ places, it says so.
 
 Names such as `test05` are in `HissE2EScenarios.kt`, and the others there too or in `RoleScenarios.kt`,
 `NavigationScenarios.kt`, `LeavingTheAppScenarios.kt`, `FailureScenarios.kt`, `SigningInScenarios.kt`,
-`ServerSetupScenarios.kt`, `AccountScenarios.kt`, `PatientScenarios.kt`, `StayScenarios.kt` and
+`ServerSetupScenarios.kt`, `AccountScenarios.kt`, `HistoriaClinicaScenarios.kt`, `NoteScenarios.kt`,
+`PrescriptionScenarios.kt`, `ScaleScenarios.kt`, `PatientScenarios.kt`, `StayScenarios.kt` and
 `FacilityScenarios.kt`. Tests that start from
 the server's side are named in full.
 
@@ -151,9 +152,9 @@ the server would refuse should not be there.
 | EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ✅ `closingAScale…` |
 | EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ✅ `cancellingAnAccountDialog…`, `cancellingAServiceOrBedDialog…`, `cancellingASuspension…` |
 | EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
-| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…`, `leavingAHalfFilled…` and, between sections of the Historia Clinica, `openingAnotherSection…`; for patients, `leavingAHalfFilledRegistration…`, `leavingAHalfFilledEdit…` and `openingAPossibleDuplicate…`; `AdmissionTripTest` and `PatientFormsLeaveTest` for going back with Esc, and for the menu of a page opened from the admission |
-| EXIT-12 | Closing the window of the installed app on a half-filled form asks first, and doesn't on an untouched or saved one | ✅ `closingTheWindow…` (desktop only), also in `PatientScenarios.kt` for patients |
-| EXIT-13 | Closing or reloading the browser's tab, or going back in the browser, asks first in the same cases | ✅ `leavingTheTab…` (browser only), also in `PatientScenarios.kt` for patients |
+| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…`, `closingAHalfAnsweredScale…`, `leavingAHalfFilled…` and, between sections of the Historia Clinica, `openingAnotherSection…`; for patients, `leavingAHalfFilledRegistration…`, `leavingAHalfFilledEdit…` and `openingAPossibleDuplicate…`; `AdmissionTripTest` and `PatientFormsLeaveTest` for going back with Esc, and for the menu of a page opened from the admission; `LeavingAScaleTest` for Esc and "Cambiar escala" |
+| EXIT-12 | Closing the window of the installed app on a half-filled form asks first, and doesn't on an untouched or saved one | ✅ `closingTheWindow…`, also on a scale and, in `PatientScenarios.kt`, for patients (desktop only) |
+| EXIT-13 | Closing or reloading the browser's tab, or going back in the browser, asks first in the same cases | ✅ `leavingTheTab…`, also on a scale and, in `PatientScenarios.kt`, for patients (browser only) |
 
 ## 4. Features
 
@@ -230,11 +231,11 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 |---|---|---|
 | HC-1 | Saving a section makes it a draft pending signature | ✅ `test13b` |
 | HC-2 | It can be signed once its 6 sections are saved | ✅ `test14` |
-| HC-3 | Until then, "Firmar" can't be used | ⬜ |
-| HC-4 | Every field of the 6 sections is still there after closing and reopening | ⬜ |
-| HC-5 | Once signed, it can be read but not changed | ⬜ |
-| HC-6 | The print preview opens and closes | ⬜ |
-| HC-7 | Once signed, it downloads as a PDF | ⬜ |
+| HC-3 | Until then, "Firmar" can't be used | ✅ `everyFieldIsKept…` |
+| HC-4 | Every field of the 6 sections is still there after closing and reopening | ✅ `everyFieldIsKept…`, with the fields of the app's own list |
+| HC-5 | Once signed, it can be read but not changed | ✅ `onceSigned…` |
+| HC-6 | The print preview opens and closes | ✅ `everyFieldIsKept…`, which also reads every field in it |
+| HC-7 | Once signed, it downloads as a PDF | ✅ `onceSigned…`. What the PDF says is only read on desktop; Android and iOS can't save files yet, and don't offer it |
 | HC-8 | With unsaved text in the open section, "Firmar" can't be used and the page says to save first | ✅ `signingAHistoriaClinica…` |
 
 ### 4.6 Notes (evoluciones)
@@ -243,10 +244,10 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 |---|---|---|
 | NOTE-1 | Saving with blank fields shows what is missing | ✅ `test14` |
 | NOTE-2 | A signer's note is signed when saved, and shows as read only | ✅ `test13c` |
-| NOTE-3 | Assessment, plan and other treatments are saved and shown | ⬜ |
-| NOTE-4 | The six vital signs are saved and shown | ⬜ |
-| NOTE-5 | Several diagnoses, with their codes, can be added and removed | ⬜ |
-| NOTE-6 | Exams can be added and removed, and show in the "Examenes" tab with their observations | ⬜ |
+| NOTE-3 | Assessment, plan and other treatments are saved and shown | ✅ `everyPartOfANote…` |
+| NOTE-4 | The six vital signs are saved and shown | ✅ `everyPartOfANote…` |
+| NOTE-5 | Several diagnoses, with their codes, can be added and removed | ✅ `everyPartOfANote…` |
+| NOTE-6 | Exams can be added and removed, and show in the "Examenes" tab with their observations | ✅ `everyPartOfANote…`; `anExamWithoutAName…` for a result that would have been dropped |
 | NOTE-7 | The plain text for SIS is copied | ✅ `test13c` |
 | NOTE-8 | The print preview opens and closes | ✅ `test14` |
 | NOTE-9 | A signed note downloads as a PDF | ✅ `test13f` |
@@ -258,11 +259,11 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 |---|---|---|
 | RX-1 | A prescribed drug becomes an active treatment of the stay | ✅ `test13e` |
 | RX-2 | A treatment can be suspended, giving a reason | ✅ `test13e` |
-| RX-3 | An active treatment also shows on the patient's record | ⬜ |
-| RX-4 | Prescribing a drug the patient is allergic to warns about it | ⬜ |
-| RX-5 | The chosen drug can be changed, and a prescription removed | ⬜ |
-| RX-6 | Route, duration and instructions are saved and shown | ⬜ |
-| RX-7 | A drug that isn't in the formulary says there are no results | ⬜ |
+| RX-3 | An active treatment also shows on the patient's record | ✅ `whatIsPrescribed…` |
+| RX-4 | Prescribing a drug the patient is allergic to warns about it | ✅ `aDrugThePatientIsAllergicTo…`. It compares names only: an allergy to penicillin doesn't warn about amoxicillin |
+| RX-5 | The chosen drug can be changed, and a prescription removed | ✅ `whatIsPrescribed…` |
+| RX-6 | Route, duration and instructions are saved and shown | ✅ `whatIsPrescribed…` |
+| RX-7 | A drug that isn't in the formulary says there are no results | ✅ `whatIsPrescribed…` |
 
 ### 4.8 Scales
 
@@ -270,9 +271,9 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 |---|---|---|
 | SCALE-1 | A PHQ-9 is scored as it is answered, and shows on the stay | ✅ `test13d` |
 | SCALE-2 | A suicide risk answer warns, asks for confirmation and marks the stay | ✅ `test13d` |
-| SCALE-3 | "Revisar respuestas" goes back to the answers without saving | ⬜ |
-| SCALE-4 | Saving with unanswered items marks them | ⬜ |
-| SCALE-5 | Applying a scale twice shows how the score changed | ⬜ |
+| SCALE-3 | "Revisar respuestas" goes back to the answers without saving | ✅ `aScaleIsOnlySaved…` |
+| SCALE-4 | Saving with unanswered items marks them | ✅ `aScaleIsOnlySaved…` |
+| SCALE-5 | Applying a scale twice shows how the score changed | ✅ `applyingAScaleTwice…` |
 
 ### 4.9 Staff accounts
 
@@ -315,8 +316,9 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | FAIL-1 | A page that can't load says so, and "Reintentar" loads it once the server is back | ✅ `aPageThatCannotLoad…` |
 | FAIL-2 | Saving without a connection explains it and keeps what was typed | ✅ `aNoteThatCannotBeSaved…` |
 | FAIL-3 | An expired session leads to the sign-in page, while using the app and when opening it | ✅ `aSessionThatExpires…`, `aSessionThatExpired…` |
-| FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ⬜ |
+| FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ✅ `theSecondToSave…` |
 | FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ✅ `aBedTaken…` |
+| FAIL-6 | Searching for a drug or a discharge diagnosis without a connection says so, and "Reintentar" repeats the search | ✅ `aSearchThatCannotReach…` |
 
 ## Decisions
 

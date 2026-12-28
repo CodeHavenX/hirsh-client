@@ -19,6 +19,7 @@ import com.cramsan.hirsh.model.RouteOfAdministration
 import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.repository.PlaceholderCatalog
+import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
 import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
@@ -265,6 +266,56 @@ private fun NuevaEvolucionScreenExamenesTabPreview() {
     }
 }
 
+/** A refused save: an exam has a result but no name. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionScreenExamenesInvalidPreview() {
+    val uiState = previewUiState(selectedTab = EvolucionTab.EXAMENES).copy(
+        examenes = listOf(ExamRow(resultado = "11.2", unidad = "g/dL")),
+        fieldErrors = FormErrors(mapOf(EvoField(EvoFieldKind.EXAM_NAME) to EXAM_NAME_REQUIRED_ERROR)),
+    )
+    HirshTheme {
+        NuevaEvolucionScreenContent(
+            uiState = uiState,
+            sessionDisplayName = "Dr. A. Patel",
+            showDiscardDialog = false,
+            onClose = {},
+            onRequestDiscard = {},
+            onDismissDiscardDialog = {},
+            onConfirmDiscard = {},
+            onSave = {},
+            onSelectTab = {},
+            onSubjectiveChange = {},
+            onObjectiveChange = {},
+            onAssessmentChange = {},
+            onPlanChange = {},
+            onRxChange = {},
+            onPaChange = {},
+            onFcChange = {},
+            onFrChange = {},
+            onTempChange = {},
+            onSatO2Change = {},
+            onFio2Change = {},
+            onPronosticoChange = {},
+            onResultadoEvolucionChange = {},
+            onDxCodigoChange = { _, _ -> },
+            onDxDescripcionChange = { _, _ -> },
+            onRemoveDxRow = {},
+            onAddDxRow = {},
+            onExamTipoChange = { _, _ -> },
+            onExamNombreChange = { _, _ -> },
+            onExamResultadoChange = { _, _ -> },
+            onExamUnidadChange = { _, _ -> },
+            onExamReferenciaChange = { _, _ -> },
+            onExamFechaChange = { _, _ -> },
+            onRemoveExamRow = {},
+            onAddExamRow = {},
+            onExamenesObsChange = {},
+            onRetry = {},
+        )
+    }
+}
+
 private fun previewDrug(id: String, name: String, concentration: String, form: String, group: String) =
     Drug(id, name, concentration, form, RouteOfAdministration.PO, group, isPsychotropic = true)
 
@@ -302,6 +353,24 @@ private fun NuevaEvolucionPrescriptionsPreview() {
                     rows = uiState.prescripciones,
                     allergies = uiState.rxAllergies,
                     search = uiState.drugSearch,
+                    callbacks = PrescriptionCallbacks(),
+                )
+            }
+        }
+    }
+}
+
+/** The formulary couldn't be searched. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionDrugSearchFailedPreview() {
+    HirshTheme {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                PrescriptionRows(
+                    rows = listOf(RxRow(query = "quet")),
+                    allergies = emptyList(),
+                    search = DrugSearch(row = 0, query = "quet", results = emptyList(), error = LoadError.UNREACHABLE),
                     callbacks = PrescriptionCallbacks(),
                 )
             }

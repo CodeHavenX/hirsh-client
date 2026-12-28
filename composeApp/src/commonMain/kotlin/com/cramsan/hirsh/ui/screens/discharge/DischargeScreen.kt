@@ -37,6 +37,7 @@ import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
@@ -90,6 +91,7 @@ fun DischargeScreen(
         onTypeChange = viewModel::onTypeChange,
         onConditionChange = viewModel::onConditionChange,
         onDiagnosisQueryChange = viewModel::onDiagnosisQueryChange,
+        onRetryDiagnosisSearch = viewModel::retryDiagnosisSearch,
         onDiagnosisSelected = viewModel::onDiagnosisSelected,
         onDiagnosisCleared = viewModel::onDiagnosisCleared,
         onNextAppointmentDateChange = viewModel::onNextAppointmentDateChange,
@@ -107,6 +109,7 @@ internal fun DischargeScreenContent(
     onTypeChange: (DischargeType) -> Unit,
     onConditionChange: (DischargeCondition) -> Unit,
     onDiagnosisQueryChange: (String) -> Unit,
+    onRetryDiagnosisSearch: () -> Unit,
     onDiagnosisSelected: (Icd10Code) -> Unit,
     onDiagnosisCleared: () -> Unit,
     onNextAppointmentDateChange: (String) -> Unit,
@@ -133,6 +136,7 @@ internal fun DischargeScreenContent(
                     onTypeChange = onTypeChange,
                     onConditionChange = onConditionChange,
                     onDiagnosisQueryChange = onDiagnosisQueryChange,
+                    onRetryDiagnosisSearch = onRetryDiagnosisSearch,
                     onDiagnosisSelected = onDiagnosisSelected,
                     onDiagnosisCleared = onDiagnosisCleared,
                     onNextAppointmentDateChange = onNextAppointmentDateChange,
@@ -152,6 +156,7 @@ private fun DischargeForm(
     onTypeChange: (DischargeType) -> Unit,
     onConditionChange: (DischargeCondition) -> Unit,
     onDiagnosisQueryChange: (String) -> Unit,
+    onRetryDiagnosisSearch: () -> Unit,
     onDiagnosisSelected: (Icd10Code) -> Unit,
     onDiagnosisCleared: () -> Unit,
     onNextAppointmentDateChange: (String) -> Unit,
@@ -192,10 +197,12 @@ private fun DischargeForm(
                     query = uiState.diagnosisQuery,
                     results = uiState.diagnosisResults,
                     resultsQuery = uiState.diagnosisResultsQuery,
+                    searchError = uiState.diagnosisSearchError,
                     selected = uiState.diagnosis,
                     error = uiState.fieldErrors[DischargeField.DIAGNOSIS],
                     modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, DischargeField.DIAGNOSIS),
                     onQueryChange = onDiagnosisQueryChange,
+                    onRetrySearch = onRetryDiagnosisSearch,
                     onSelected = onDiagnosisSelected,
                     onCleared = onDiagnosisCleared,
                 )
@@ -266,10 +273,12 @@ private fun DiagnosisPicker(
     query: String,
     results: List<Icd10Code>,
     resultsQuery: String?,
+    searchError: LoadError?,
     selected: Icd10Code?,
     error: String?,
     modifier: Modifier,
     onQueryChange: (String) -> Unit,
+    onRetrySearch: () -> Unit,
     onSelected: (Icd10Code) -> Unit,
     onCleared: () -> Unit,
 ) {
@@ -334,6 +343,8 @@ private fun DiagnosisPicker(
                     }
                 }
             }
+        } else if (searchError != null && resultsQuery == query.trim()) {
+            LoadErrorMessage(searchError, onRetrySearch, Modifier.padding(top = 4.dp))
         } else if (query.trim().length >= MIN_QUERY_LENGTH && resultsQuery == query.trim()) {
             Text(
                 "Sin resultados en el catalogo CIE-10",

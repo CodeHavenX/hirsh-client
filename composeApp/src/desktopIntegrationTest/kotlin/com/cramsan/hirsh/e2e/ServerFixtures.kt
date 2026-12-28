@@ -1,6 +1,8 @@
 package com.cramsan.hirsh.e2e
 
 import com.cramsan.hirsh.TEST_SERVER
+import com.cramsan.hirsh.model.AllergyType
+import com.cramsan.hirsh.model.AppliedScale
 import com.cramsan.hirsh.model.BedRef
 import com.cramsan.hirsh.model.BedStatus
 import com.cramsan.hirsh.model.DiagnosticoCie10
@@ -11,6 +13,8 @@ import com.cramsan.hirsh.model.DocumentType
 import com.cramsan.hirsh.model.Drug
 import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.EvolucionResultado
+import com.cramsan.hirsh.model.HcSectionKey
+import com.cramsan.hirsh.model.HistoriaClinica
 import com.cramsan.hirsh.model.Prescripcion
 import com.cramsan.hirsh.model.Pronostico
 import com.cramsan.hirsh.model.ServiceRef
@@ -182,6 +186,30 @@ object ServerFixtures {
             val phq9 = scales.getScales().single { it.code == "PHQ-9" }
             scales.applyScale(stay.id, noteId, phq9.id, (1..9).associate { "q$it" to 1 }, null).id
         }
+    }
+
+    /** One the patient's record lists as a medication, unless [type] says otherwise. */
+    fun allergy(patient: PatientOnServer, description: String, type: AllergyType = AllergyType.MEDICATION): Unit = runBlocking {
+        asAdmin { KtorPatientRepository(it).addAllergy(patient.id, type, description, severity = null, observations = "") }
+    }
+
+    /** Writes a section of the Historia Clinica over whatever is there, as another person would from another computer. */
+    fun saveHistoriaClinicaSection(stay: StayOnServer, key: HcSectionKey, data: Any) = runBlocking {
+        asAdmin { KtorClinicalNoteRepository(it).saveHistoriaClinicaSection(stay.id, key, data) }
+    }
+
+    /** What the server has now. */
+    fun historiaClinica(stay: StayOnServer): HistoriaClinica = runBlocking {
+        asAdmin { KtorClinicalNoteRepository(it).getHistoriaClinica(stay.id).first() }
+    }
+
+    fun notes(stay: StayOnServer): List<Evolucion> = runBlocking {
+        asAdmin { KtorClinicalNoteRepository(it).getEvoluciones(stay.id).first() }
+    }
+
+    /** Newest first. */
+    fun appliedScales(stay: StayOnServer): List<AppliedScale> = runBlocking {
+        asAdmin { KtorScaleRepository(it).getAppliedScales(stay.id).first() }
     }
 
     fun deactivate(account: StaffAccount) = runBlocking { asAdmin { KtorAccountRepository(it).deactivate(account.id) } }
