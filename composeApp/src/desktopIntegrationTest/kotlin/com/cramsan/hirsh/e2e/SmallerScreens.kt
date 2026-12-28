@@ -45,3 +45,11 @@ class WebTabletNavigationTest : NavigationScenarios(WebApp(TABLET))
 class WebTabletCollapsedMenuTest : CollapsedMenuScenarios(WebApp(TABLET))
 
 class WebTabletFailuresTest : FailureScenarios(WebApp(TABLET))
+
+class DesktopPhoneWindowCloseTest : WindowCloseScenarios(DesktopApp(PHONE))
+
+class DesktopTabletWindowCloseTest : WindowCloseScenarios(DesktopApp(TABLET))
+
+class WebPhoneTabCloseTest : TabCloseScenarios(WebApp(PHONE))
+
+class WebTabletTabCloseTest : TabCloseScenarios(WebApp(TABLET))

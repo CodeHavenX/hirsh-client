@@ -5,6 +5,7 @@ import com.cramsan.cmpbridge.driver.DesktopAppProcess
 import com.cramsan.cmpbridge.driver.DesktopBridgeDriver
 import com.cramsan.cmpbridge.driver.ManagedBridgeDriver
 import com.cramsan.cmpbridge.driver.WebBridgeDriver
+import com.microsoft.playwright.Dialog
 import com.microsoft.playwright.Page
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -13,6 +14,7 @@ import org.junit.runners.model.Statement
 import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.io.File
+import java.util.function.Consumer
 
 /** The sizes the app must work at: those of the `PreviewResponsive` screenshots. */
 enum class ScreenSize(val width: Int, val height: Int) {
@@ -104,14 +106,28 @@ class DesktopApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTe
         if (size != ScreenSize.DESKTOP) driver.waitUntil { it.height > it.width }
     }
 
+    /**
+     * Whether the app has ended by itself. Its process is no sign of that: on Linux it can hang after all of the app's
+     * code is done, when libGLX's exit handler waits for an Xlib lock held by an AWT thread that no longer runs.
+     */
+    val hasExited: Boolean get() = homes().any { File(it, EXITED).exists() }
+
+    /** What the window's own close button does. The driver only reaches what is inside the window, so `DesktopAppMain` does it. */
+    fun closeWindow() {
+        val home = checkNotNull(homes().maxByOrNull { it.lastModified() }) { "The app has no home directory" }
+        File(home, CLOSE_WINDOW_REQUEST).createNewFile()
+    }
+
+    private fun homes() =
+        File(System.getProperty("java.io.tmpdir")).listFiles { file -> file.name.startsWith("cmp-bridge-e2e-home") }.orEmpty()
+
     override fun stop() {
         // Connecting can fail after the process has started, leaving no driver to close it.
         managedDriver?.close() ?: process?.close()
         managedDriver = null
         process = null
         // cmp-bridge leaves the home it made for the app behind, which adds up to gigabytes over a full run.
-        File(System.getProperty("java.io.tmpdir")).listFiles { file -> file.name.startsWith("cmp-bridge-e2e-home") }
-            ?.forEach { it.deleteRecursively() }
+        homes().forEach { it.deleteRecursively() }
     }
 
     /** The app and this JVM share the system clipboard. */
@@ -120,6 +136,9 @@ class DesktopApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTe
 
     override fun savedFile(location: String): ByteArray? = File(location).readBytes()
 }
+
+/** The ways of a browser to leave a page. */
+enum class WayOut(val script: String) { RELOAD("location.reload()"), BACK("history.back()"), CLOSE("") }
 
 /** The built web app in a headless Chromium. Its accessibility tree is all the driver reads. */
 class WebApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
@@ -139,13 +158,40 @@ class WebApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
         webDriver = null
     }
 
+    /** Tries to leave the page by [way], and says whether the browser asked first. It stays then, unless [thenLeave]. */
+    fun asksBefore(way: WayOut, thenLeave: Boolean = false): Boolean {
+        val page = checkNotNull(webDriver).page
+        var asked = false
+        val answer = Consumer<Dialog> { dialog ->
+            asked = asked || dialog.type() == "beforeunload"
+            if (thenLeave) dialog.accept() else dialog.dismiss()
+        }
+        page.onDialog(answer)
+        try {
+            if (way == WayOut.CLOSE) {
+                // Not `page.close()`: on a page made by `browser.newPage()` it closes the whole context, without asking.
+                page.context().newCDPSession(page).send("Page.close")
+            } else {
+                // Not `page.reload()` and the like, which wait for a new page that never comes.
+                page.evaluate("() => { setTimeout(() => ${way.script}, 0) }")
+            }
+            page.waitForTimeout(1_500.0)
+        } finally {
+            page.offDialog(answer)
+        }
+        return asked
+    }
+
+    /** cmp-bridge keeps the page to itself. */
+    private val WebBridgeDriver.page: Page
+        get() = WebBridgeDriver::class.java.getDeclaredField("page").apply { isAccessible = true }.get(this) as Page
+
     /**
-     * cmp-bridge can't choose the size yet (its issue 18), so this reaches for the page it keeps to itself.
+     * cmp-bridge can't choose the size yet (its issue 18), so this does it on the page itself.
      * Resizing moves what is on the page, and a click meanwhile lands where things used to be, so the app
      * is loaded again to start at its size.
      */
     private fun WebBridgeDriver.resize() {
-        val page = WebBridgeDriver::class.java.getDeclaredField("page").apply { isAccessible = true }.get(this) as Page
         page.setViewportSize(size.width, size.height)
         page.reload()
         waitForTag("login_username_field", timeoutMs = 30_000)
