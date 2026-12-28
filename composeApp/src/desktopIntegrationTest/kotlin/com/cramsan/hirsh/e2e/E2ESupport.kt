@@ -3,11 +3,8 @@ package com.cramsan.hirsh.e2e
 import com.cramsan.cmpbridge.HierarchyNode
 import com.cramsan.cmpbridge.driver.BridgeDriver
 import com.cramsan.cmpbridge.driver.BridgeTimeoutException
-import com.cramsan.cmpbridge.driver.TagVisibility
 import com.cramsan.cmpbridge.driver.WebBridgeDriver
 import com.cramsan.cmpbridge.find
-import kotlinx.coroutines.runBlocking
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Small helpers on top of [BridgeDriver]/[HierarchyNode] shared by every scenario in
@@ -22,7 +19,7 @@ fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNod
     val deadline = System.nanoTime() + timeoutMs * 1_000_000
     var outOfView = 0
     while (System.nanoTime() < deadline) {
-        getBounds(tag)?.let { return it }
+        inView(tag)?.let { return it }
         // There, but not on screen: scrolled away, as more of a page is on a smaller screen.
         if (getHierarchy().containsTag(tag)) outOfView++
         if (outOfView == 3) scrollTo(tag)
@@ -35,6 +32,45 @@ fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNod
 // An open dialog covers the page, so its own comes first.
 private val SCROLL_CONTAINERS = listOf("dialog_scroll_container", "screen_scroll_container", "profile_scroll_container")
 
+/**
+ * Where [tag] is, if a click on its middle reaches it. A browser also gives a place to what has been
+ * scrolled under the bar at the top of a page, where the bar would get the click.
+ */
+private fun BridgeDriver.inView(tag: String): HierarchyNode? {
+    val bounds = getBounds(tag) ?: return null
+    val page = SCROLL_CONTAINERS.firstNotNullOfOrNull { getBounds(it) } ?: return bounds
+    if (tag == page.testTag || !page.containsTag(tag)) return bounds
+    return bounds.takeIf { it.y + it.height / 2 in page.y..page.y + page.height }
+}
+
+/** Waits for the page to stop, as it glides on after the wheel, and brings in the rest of [tag] if an edge cuts it. */
+private fun BridgeDriver.settleOn(tag: String, containerTag: String) {
+    repeat(3) {
+        val bounds = waitUntilStill(tag) ?: return
+        val page = getBounds(containerTag) ?: return
+        val step = when {
+            bounds.height >= page.height / 2 -> return
+            bounds.y + bounds.height >= page.y + page.height -> scrollStep / 2
+            bounds.y <= page.y -> -scrollStep / 2
+            else -> return
+        }
+        scroll(containerTag, step)
+        Thread.sleep(200)
+        if (waitUntilStill(tag) == bounds) return
+    }
+}
+
+private fun BridgeDriver.waitUntilStill(tag: String): HierarchyNode? {
+    var before = getBounds(tag)
+    repeat(20) {
+        Thread.sleep(100)
+        val now = getBounds(tag)
+        if (now == before) return now
+        before = now
+    }
+    return before
+}
+
 /** Two notches of the mouse wheel, which a browser counts in pixels. */
 val BridgeDriver.scrollStep: Int get() = if (this is WebBridgeDriver) 200 else 2
 
@@ -46,7 +82,7 @@ private fun BridgeDriver.scrollTo(tag: String) {
             val before = getHierarchy()
             scroll(container, step)
             Thread.sleep(200)
-            if (getBounds(tag) != null) return
+            if (inView(tag) != null) return settleOn(tag, container)
         } while (getHierarchy() != before)
     }
 }
@@ -143,15 +179,11 @@ fun BridgeDriver.scrollDown(containerTag: String, deltaY: Int = 1_000, times: In
  * would overshoot it.
  */
 fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int, maxSteps: Int = 40) {
+    waitForTag(containerTag)
     repeat(maxSteps) {
-        val visible = try {
-            runBlocking { waitForTagVisibility(tag, TagVisibility.VISIBLE, 300.milliseconds) } != null
-        } catch (e: BridgeTimeoutException) {
-            false
-        }
-        if (visible) return
+        if (inView(tag) != null) return settleOn(tag, containerTag)
         scroll(containerTag, step)
-        Thread.sleep(200)
+        Thread.sleep(300)
     }
     // In one column it can also be further up, which this looks for.
     waitForTag(tag)
