@@ -18,6 +18,7 @@ import com.cramsan.hirsh.model.HistoriaClinica
 import com.cramsan.hirsh.model.Prescripcion
 import com.cramsan.hirsh.model.Pronostico
 import com.cramsan.hirsh.model.ServiceRef
+import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.model.UserRef
 import com.cramsan.hirsh.model.Vitals
@@ -189,8 +190,13 @@ object ServerFixtures {
     }
 
     /** One the patient's record lists as a medication, unless [type] says otherwise. */
-    fun allergy(patient: PatientOnServer, description: String, type: AllergyType = AllergyType.MEDICATION): Unit = runBlocking {
-        asAdmin { KtorPatientRepository(it).addAllergy(patient.id, type, description, severity = null, observations = "") }
+    fun allergy(
+        patient: PatientOnServer,
+        description: String,
+        type: AllergyType = AllergyType.MEDICATION,
+        severity: Severity? = null,
+    ): Unit = runBlocking {
+        asAdmin { KtorPatientRepository(it).addAllergy(patient.id, type, description, severity, observations = "") }
     }
 
     /** Writes a section of the Historia Clinica over whatever is there, as another person would from another computer. */
