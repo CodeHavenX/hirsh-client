@@ -22,8 +22,8 @@ abstract class AccountScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.clickTag("account_add_confirm_button")
         driver.waitUntil { !it.containsTag("account_add_confirm_button") }
         driver.signOut()
-        driver.login(first)
-        driver.assertSignedInAs(first)
+        val chosen = driver.enterWith(first)
+        driver.assertSignedInAs(chosen)
 
         driver.signOut()
         driver.loginAsAdmin()
@@ -33,10 +33,23 @@ abstract class AccountScenarios(app: AppUnderTest) : LiveScenarios(app) {
         val reset = first.copy(password = driver.shownIn("account_reset_password_field"))
         driver.clickTag("account_reset_confirm_button")
         driver.waitUntil { !it.containsTag("account_reset_confirm_button") }
-        assertFalse(ServerFixtures.canSignIn(username, first.password), "a reset must end the old password")
+        assertFalse(ServerFixtures.canSignIn(username, chosen.password), "a reset must end the old password")
         driver.signOut()
-        driver.login(reset)
-        driver.assertSignedInAs(reset)
+        driver.assertSignedInAs(driver.enterWith(reset))
+    }
+
+    /**
+     * Signs in with the temporary password of [account] and replaces it where the server asks to, which
+     * is AUTH-11's matter. Returns the account with the password it has then.
+     */
+    private fun BridgeDriver.enterWith(account: StaffAccount): StaffAccount {
+        submitLogin(account.username, account.password) { it.isSignedIn() || it.asksForNewPassword() }
+        waitUntil(timeoutMs = 15_000) { it.isSignedIn() || it.asksForNewPassword() }
+        if (getHierarchy().isSignedIn()) return account
+        val chosen = account.copy(password = "Eleg1da-${account.password}")
+        replaceTemporaryPassword(account.password, chosen.password)
+        waitUntilSignedIn()
+        return chosen
     }
 
     /** ACC-3 */

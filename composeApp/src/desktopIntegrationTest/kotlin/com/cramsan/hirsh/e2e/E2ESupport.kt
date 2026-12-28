@@ -243,25 +243,48 @@ fun BridgeDriver.loginAsAdmin() = login(
 /** Signs in as [account], whatever its role, and waits for the app to open. */
 fun BridgeDriver.login(account: StaffAccount) = login(account.username, account.password)
 
-/** Tries again if it is refused, as the password may have been lost on its way to the field: see [type]. */
+/** Signs in as [account], whose password is temporary, and waits for the page to choose a new one. */
+fun BridgeDriver.loginWithTemporaryPassword(account: StaffAccount) {
+    submitLogin(account.username, account.password) { it.asksForNewPassword() }
+    waitUntil(timeoutMs = 15_000) { it.asksForNewPassword() }
+}
+
+fun HierarchyNode.asksForNewPassword() = containsTag("new_password_update_password_button")
+
+/** Answers the page of [loginWithTemporaryPassword]. */
+fun BridgeDriver.replaceTemporaryPassword(temporary: String, new: String, confirmation: String = new) {
+    type("new_password_current_password_field", temporary)
+    type("new_password_new_password_field", new)
+    type("new_password_confirm_password_field", confirmation)
+    clickTag("new_password_update_password_button")
+}
+
 private fun BridgeDriver.login(username: String, password: String) {
+    submitLogin(username, password) { it.isSignedIn() }
+    waitUntilSignedIn()
+}
+
+/**
+ * Tries again if it is refused, as the password may have been lost on its way to the field: see
+ * [type]. [isAccepted] is how the page tells that it wasn't.
+ */
+fun BridgeDriver.submitLogin(username: String, password: String, isAccepted: (HierarchyNode) -> Boolean) {
     type("login_username_field", username)
     type("login_password_field", password)
     clickTag("login_submit_button")
     fun HierarchyNode.isRefused() = containsText("Usuario o contrasena incorrectos")
-    waitUntil(timeoutMs = 15_000) { it.isSignedIn() || it.isRefused() }
+    waitUntil(timeoutMs = 15_000) { isAccepted(it) || it.isRefused() }
     // It can still be the answer to an earlier attempt.
     if (getHierarchy().isRefused()) Thread.sleep(1_000)
     if (getHierarchy().isRefused()) {
         type("login_password_field", password)
         clickTag("login_submit_button")
     }
-    waitUntilSignedIn()
 }
 
 fun BridgeDriver.waitUntilSignedIn() = waitUntil(timeoutMs = 15_000) { it.isSignedIn() }
 
-private fun HierarchyNode.isSignedIn() = containsTag("nav_profile") || containsTag("nav_toggle_button")
+fun HierarchyNode.isSignedIn() = containsTag("nav_profile") || containsTag("nav_toggle_button")
 
 /** Finds [patient] in the list and opens their record. */
 fun BridgeDriver.openRecord(patient: PatientOnServer) {

@@ -111,6 +111,54 @@ abstract class SigningInScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.login(changed)
     }
 
+    /** AUTH-11 */
+    @Test
+    fun aTemporaryPasswordMustBeReplacedFirst() {
+        val account = ServerFixtures.accountWithTemporaryPassword(RESIDENT)
+        val chosen = account.copy(password = "Eleg1da-${account.username}")
+        driver.loginWithTemporaryPassword(account)
+        driver.waitUntil { it.containsText("Un administrador te dio una contrasena temporal") }
+        assertFalse(driver.getHierarchy().isSignedIn(), "nothing else can be open yet")
+
+        app.reopen()
+        driver.waitUntil(timeoutMs = 30_000) { it.asksForNewPassword() }
+        assertFalse(driver.getHierarchy().isSignedIn(), "reopening the app must not open anything else")
+
+        driver.clickTag("new_password_sign_out_button")
+        driver.waitForTag("login_username_field")
+        driver.loginWithTemporaryPassword(account)
+
+        driver.replaceTemporaryPassword(account.password, account.password)
+        driver.waitUntil { it.containsText("Elige una contrasena distinta de la temporal") }
+        driver.replaceTemporaryPassword("No-es-esta-1", chosen.password)
+        driver.waitUntil { it.containsText("La contrasena temporal no es correcta") }
+
+        driver.replaceTemporaryPassword(account.password, chosen.password)
+        driver.waitUntilSignedIn()
+        driver.waitForTag("patient_search_field")
+        assertFalse(ServerFixtures.canSignIn(account.username, account.password), "the temporary password must end")
+
+        driver.signOut()
+        driver.login(chosen)
+        driver.assertSignedInAs(chosen)
+    }
+
+    /** AUTH-11, when an administrator resets the password of someone who is using the app */
+    @Test
+    fun aResetPasswordMustBeReplacedInAnOpenSession() {
+        val patient = ServerFixtures.patient()
+        val account = ServerFixtures.account(RESIDENT)
+        driver.login(account)
+        driver.openRecord(patient)
+        val reset = ServerFixtures.resetPassword(account)
+        driver.clickTag("record_edit_button")
+        driver.waitUntil(timeoutMs = 15_000) { it.asksForNewPassword() && !it.isSignedIn() }
+
+        driver.replaceTemporaryPassword(reset.password, "Eleg1da-${account.username}")
+        driver.waitUntilSignedIn()
+        driver.openRecord(patient)
+    }
+
     /** FAIL-3, while using the app */
     @Test
     fun aSessionThatExpiresLeadsToTheSignInPage() {

@@ -85,11 +85,18 @@ data class StayOnServer(val id: String, val patient: PatientOnServer, val servic
 object ServerFixtures {
 
     /** An account that has already replaced its temporary password. Signing also takes [canSign]'s license. */
-    fun account(role: StaffRole, canSign: Boolean = false): StaffAccount = runBlocking {
+    fun account(role: StaffRole, canSign: Boolean = false): StaffAccount {
+        val new = accountWithTemporaryPassword(role, canSign)
+        val chosen = new.copy(password = "Defin1tiva-${new.username}")
+        runBlocking { signedIn(new.username, new.password) { KtorAuthRepository(it).changePassword(new.password, chosen.password) } }
+        return chosen
+    }
+
+    /** An account as an administrator leaves it: its password still has to be replaced. */
+    fun accountWithTemporaryPassword(role: StaffRole, canSign: Boolean = false): StaffAccount = runBlocking {
         val number = uniqueNumber()
         val username = "e2e$number"
         val temporary = "Temp0ral-$number"
-        val password = "Defin1tiva-$number"
         val id = asAdmin { client ->
             client.postJson(
                 "/api/v1/users",
@@ -104,8 +111,12 @@ object ServerFixtures {
                 },
             ).string("id")
         }
-        signedIn(username, temporary) { KtorAuthRepository(it).changePassword(temporary, password) }
-        StaffAccount(id, username, password)
+        StaffAccount(id, username, temporary)
+    }
+
+    /** [account] with the temporary password an administrator's reset gives it. */
+    fun resetPassword(account: StaffAccount): StaffAccount = runBlocking {
+        account.copy(password = asAdmin { KtorAccountRepository(it).resetPassword(account.id) })
     }
 
     fun patient(lastName: String = "E2E"): PatientOnServer = runBlocking { asAdmin { newPatient(it, lastName) } }
