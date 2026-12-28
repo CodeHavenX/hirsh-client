@@ -67,6 +67,20 @@ private fun PatientListScreenEmptyPreview() {
 
 @PreviewResponsive
 @Composable
+private fun PatientListScreenNoMatchesPreview() {
+    HirshTheme {
+        PatientListScreenContent(
+            uiState = PatientListUiState(isLoading = false, query = "Gonzales"),
+            onPatientSelected = {},
+            onRegisterPatient = {},
+            onQueryChange = {},
+            onRetry = {},
+        )
+    }
+}
+
+@PreviewResponsive
+@Composable
 private fun PatientListScreenLoadErrorPreview() {
     HirshTheme {
         PatientListScreenContent(

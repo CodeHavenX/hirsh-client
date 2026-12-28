@@ -31,6 +31,7 @@ import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.calculateAge
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
+import com.cramsan.hirsh.ui.components.EmptyBox
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.PrimaryButton
@@ -90,6 +91,7 @@ internal fun PatientListScreenContent(
             when {
                 uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
                 uiState.isLoading -> ScreenMessage("Cargando...")
+                uiState.hasNoMatches -> EmptyBox("Ningun paciente coincide con \"${uiState.query.trim()}\".")
                 else -> DataTable(
                     columns = patientColumns(today = today),
                     rows = uiState.patients,

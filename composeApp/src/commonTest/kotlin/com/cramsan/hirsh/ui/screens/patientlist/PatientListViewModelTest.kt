@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -319,5 +320,24 @@ class PatientListViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.loadError)
         assertEquals(listOf(otherPatient), viewModel.uiState.value.patients)
+    }
+
+    @Test
+    fun `nobody matches only once the server has answered too`() = runTest(dispatcher) {
+        val viewModel = PatientListViewModel(FakePatientRepository(listOf(samplePatient)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onQueryChange("nadie")
+        runCurrent()
+        assertEquals(emptyList(), viewModel.uiState.value.patients)
+        assertEquals(false, viewModel.uiState.value.hasNoMatches)
+
+        advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.hasNoMatches)
+
+        viewModel.onQueryChange("")
+        runCurrent()
+        assertEquals(false, viewModel.uiState.value.hasNoMatches)
     }
 }

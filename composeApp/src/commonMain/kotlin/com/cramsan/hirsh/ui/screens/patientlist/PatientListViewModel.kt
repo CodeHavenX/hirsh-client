@@ -22,12 +22,17 @@ data class PatientListUiState(
     val patients: List<Patient> = emptyList(),
     val query: String = "",
     val loadError: LoadError? = null,
-)
+    /** The server hasn't answered the query yet, so it may still find someone. */
+    val isSearching: Boolean = false,
+) {
+    val hasNoMatches: Boolean
+        get() = query.isNotBlank() && patients.isEmpty() && !isLoading && !isSearching && loadError == null
+}
 
 private const val SEARCH_DEBOUNCE_MS = 300L
 
 /** What the server answers to the query, on top of what the list has. */
-private data class ServerSearch(val found: List<Patient> = emptyList(), val error: LoadError? = null)
+private data class ServerSearch(val found: List<Patient> = emptyList(), val error: LoadError? = null, val isPending: Boolean = false)
 
 class PatientListViewModel(private val patientRepository: PatientRepository) : ViewModel() {
 
@@ -59,6 +64,7 @@ class PatientListViewModel(private val patientRepository: PatientRepository) : V
             patients = filtered,
             query = query,
             loadError = loadError ?: serverSearch.error.takeIf { filtered.isEmpty() },
+            isSearching = serverSearch.isPending,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PatientListUiState())
 
@@ -74,8 +80,8 @@ class PatientListViewModel(private val patientRepository: PatientRepository) : V
 
     private fun search() {
         searchJob?.cancel()
-        serverSearch.value = ServerSearch()
         val text = query.value.trim()
+        serverSearch.value = ServerSearch(isPending = text.isNotEmpty())
         if (text.isEmpty()) return
         searchJob = viewModelScope.launch {
             delay(SEARCH_DEBOUNCE_MS)
