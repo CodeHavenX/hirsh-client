@@ -26,6 +26,7 @@ import com.cramsan.hirsh.ui.components.FieldLabel
 import com.cramsan.hirsh.ui.components.FieldNotice
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenHeader
@@ -97,19 +98,21 @@ internal fun AdmisionScreenContent(
         when {
             uiState.isLoading -> ScreenMessage("Cargando...")
             patient == null -> ScreenMessage("Paciente no encontrado")
-            else -> AdmisionForm(
-                uiState = uiState,
-                patientName = patient.fullName,
-                onCancel = onCancel,
-                onServicioChange = onServicioChange,
-                onCamaChange = onCamaChange,
-                onMedicoResponsableChange = onMedicoResponsableChange,
-                onMotivoChange = onMotivoChange,
-                onRegister = onRegister,
-                onAddServices = onAddServices,
-                onAddBeds = onAddBeds,
-                onAddPhysicians = onAddPhysicians,
-            )
+            else -> LockedFields(uiState.isSaving) {
+                AdmisionForm(
+                    uiState = uiState,
+                    patientName = patient.fullName,
+                    onCancel = onCancel,
+                    onServicioChange = onServicioChange,
+                    onCamaChange = onCamaChange,
+                    onMedicoResponsableChange = onMedicoResponsableChange,
+                    onMotivoChange = onMotivoChange,
+                    onRegister = onRegister,
+                    onAddServices = onAddServices,
+                    onAddBeds = onAddBeds,
+                    onAddPhysicians = onAddPhysicians,
+                )
+            }
         }
     }
 }

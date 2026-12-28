@@ -130,7 +130,7 @@ the server would refuse should not be there.
 | EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ✅ `closingAScale…` |
 | EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ✅ `cancellingAnAccountDialog…`, `cancellingAServiceOrBedDialog…`, `cancellingASuspension…` |
 | EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
-| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…` and `leavingAHalfFilled…`; `AdmissionTripTest` for going back with Esc, and for the menu of a page opened from the admission |
+| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…`, `leavingAHalfFilled…` and, between sections of the Historia Clinica, `openingAnotherSection…`; `AdmissionTripTest` for going back with Esc, and for the menu of a page opened from the admission |
 
 ## 4. Features
 
