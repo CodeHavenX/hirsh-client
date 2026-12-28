@@ -2,16 +2,21 @@ package com.cramsan.hirsh.ui.screens.login
 
 import app.cash.turbine.test
 import com.cramsan.hirsh.model.Session
+import com.cramsan.hirsh.network.ApiError
+import com.cramsan.hirsh.network.ApiException
 import com.cramsan.hirsh.repository.SessionRepository
+import com.cramsan.hirsh.ui.components.LoadError
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -89,6 +94,20 @@ class LoginViewModelTest {
             assertEquals(LoginUiState(isLoading = true), awaitItem())
             assertEquals(LoginUiState(error = "Usuario o contrasena incorrectos"), awaitItem())
             cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a failure that is no refusal is explained in the app's own words`() = runTest(dispatcher) {
+        val expected = mapOf(
+            IOException("Connection refused") to LoadError.UNREACHABLE.message,
+            ApiException(ApiError.Unknown("boom")) to LOGIN_ERROR,
+        )
+        expected.forEach { (failure, message) ->
+            val viewModel = LoginViewModel(FakeSessionRepository(Result.failure(failure)))
+            viewModel.login("drpatel", "hunter2")
+            advanceUntilIdle()
+            assertEquals(LoginUiState(error = message), viewModel.uiState.value)
         }
     }
 }
