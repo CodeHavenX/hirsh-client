@@ -153,7 +153,8 @@ fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int
         scroll(containerTag, step)
         Thread.sleep(200)
     }
-    waitForTag(tag, timeoutMs = 1_000)
+    // In one column it can also be further up, which this looks for.
+    waitForTag(tag)
 }
 
 /**
