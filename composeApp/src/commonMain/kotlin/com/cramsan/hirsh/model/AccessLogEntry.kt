@@ -8,8 +8,8 @@ import kotlinx.datetime.LocalDate
  * It only records who/when/what kind of action: no field-level before/after values exist server
  * side, which is why this replaced the prototype's field-diff change log.
  *
- * [userId] is the acting account's id; resolving it to a name needs `USER_MANAGE` and a real
- * account repository, so for now it's shown shortened (see [shortUserId]).
+ * [userId] is the acting account's id. Auditors may not see the names of staff or patients, so it is
+ * shown shortened (see [shortUserId]).
  */
 data class AccessLogEntry(
     val id: String,
@@ -56,7 +56,7 @@ fun AccessAction.toDisplayLabel(): String = when (this) {
     AccessAction.OTHER -> "Otra accion"
 }
 
-/** Enough of an [id] to tell accounts or patients apart until names can be resolved. */
+/** Enough of an [id] to tell accounts or patients apart without naming them. */
 fun shortId(id: String): String = id.take(8)
 
 /** [shortId] of who did it. */

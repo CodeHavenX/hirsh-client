@@ -34,7 +34,7 @@ fun AccessLogTable(
     rowTestTag = { entry -> "history_row_${entry.id}" },
 )
 
-// "Usuario" and "Paciente" show shortened ids: the names take USER_MANAGE and PATIENT_READ, which auditors lack.
+// "Usuario" and "Paciente" show shortened ids: auditors may not see the names of staff or patients.
 private fun accessLogColumns(
     onUserClick: ((String) -> Unit)?,
     onPatientClick: ((String) -> Unit)?,

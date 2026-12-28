@@ -56,9 +56,16 @@ abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
     /** ROLE-11 */
     @Test
     fun auditorLandsOnTheAccessHistory() {
-        ServerFixtures.patient()
+        val stay = ServerFixtures.stay()
+        val author = ServerFixtures.account(ATTENDING_PHYSICIAN)
+        ServerFixtures.unsignedNote(stay, "Nota de quien accede.", author)
+        ServerFixtures.visits(stay.patient, 1)
         driver.login(ServerFixtures.account(AUDITOR))
-        driver.waitUntil { it.tagsWithPrefix("history_row_").isNotEmpty() }
+        // Who did it and about whom, told apart but not named (D14).
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText(author.id.take(8)) && it.containsText(stay.patient.id.take(8)) }
+        val names = with(stay.patient) { listOf(fullName, documentNumber, medicalRecordNumber) } +
+            listOf(author.username, author.username.removePrefix("e2e"))
+        names.forEach { assertFalse(driver.getHierarchy().containsText(it), "an auditor must not see $it") }
         driver.openMenu()
         val page = driver.getHierarchy()
         assertFalse(page.containsTag("load_error"), "an auditor must not land on a page the server refuses")
