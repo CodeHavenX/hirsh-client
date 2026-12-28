@@ -202,7 +202,11 @@ fun SelectField(
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen) },
             modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = canOpen).fillMaxWidth(),
         )
-        ExposedDropdownMenu(expanded = expanded && canOpen, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(
+            expanded = expanded && canOpen,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.testTag("dropdown_scroll_container"),
+        ) {
             options.forEachIndexed { index, option ->
                 DropdownMenuItem(
                     text = { Text(option) },

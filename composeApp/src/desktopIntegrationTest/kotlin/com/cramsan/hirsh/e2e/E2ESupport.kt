@@ -33,8 +33,9 @@ fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNod
     throw BridgeTimeoutException("Tag \"$tag\" $where after ${timeoutMs}ms")
 }
 
-// An open dialog covers the page, so its own comes first.
-private val SCROLL_CONTAINERS = listOf("dialog_scroll_container", "screen_scroll_container", "profile_scroll_container")
+// An open menu or dialog covers the page, so their own come first.
+private val SCROLL_CONTAINERS =
+    listOf("dropdown_scroll_container", "dialog_scroll_container", "screen_scroll_container", "profile_scroll_container")
 
 /**
  * Where [tag] is, if a click on its middle reaches it. A browser also gives a place to what has been
