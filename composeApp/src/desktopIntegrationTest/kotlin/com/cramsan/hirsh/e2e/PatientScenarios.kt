@@ -80,12 +80,18 @@ abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
             driver.type(field, value)
             driver.clickTag(next)
             driver.waitForTag("register_duplicate_view_existing_link")
-            assertTrue(driver.getHierarchy().containsText(existing.fullName))
 
-            driver.type(field, "0")
+            driver.type(field, "Otro${System.nanoTime()}")
             driver.clickTag(next)
             driver.waitUntil { !it.containsTag("register_duplicate_view_existing_link") }
         }
+
+        driver.type("register_dni_field", existing.documentNumber)
+        driver.clickTag("register_phone_field")
+        driver.clickTag("register_duplicate_view_existing_link")
+        driver.clickTag(LEAVE_BUTTON)
+        driver.waitForTag("record_edit_button")
+        driver.waitUntil { it.containsText(existing.fullName) }
     }
 
     /** EXIT-11, for editing a patient */
