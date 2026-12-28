@@ -87,19 +87,19 @@ the server would refuse should not be there.
 
 | ID | Test | Status |
 |---|---|---|
-| ROLE-1 | The administrator sees Pacientes, Perfil, Cuentas and Servicios | ✅ `administratorIsOffered…` |
-| ROLE-2 | Every other role signs in and sees neither Cuentas nor Servicios | ✅ in the `…IsOffered…` tests; fails with them, but not on this. Replaces `test03` |
+| ROLE-1 | The administrator sees Pacientes, Registro de accesos, Perfil, Cuentas and Servicios | ✅ `administratorIsOffered…` |
+| ROLE-2 | Every other role signs in and sees neither Cuentas nor Servicios | ✅ in the `…IsOffered…` tests |
 | ROLE-3 | An attending physician admits a patient, writes and signs a note, and discharges the patient | ✅ `attendingPhysicianTakes…` |
 | ROLE-4 | A resident admits a patient and writes a note, which stays "Pendiente de firma" | ✅ `residentLeavesANote…` |
-| ROLE-5 | A resident is not offered: sign, discharge, suspend a treatment, download a PDF | ❌ `residentIsOffered…`: discharge is offered |
+| ROLE-5 | A resident is not offered: sign, discharge, suspend a treatment, download a PDF | ✅ `residentIsOffered…` |
 | ROLE-6 | An attending physician signs the note a resident left pending | ✅ `residentLeavesANote…` |
 | ROLE-7 | A nurse edits a patient and writes a note | ✅ `nurseEdits…` |
-| ROLE-8 | A nurse is not offered: register, admit, discharge, suspend, apply a scale, download a PDF | ❌ `nurseIsOffered…`: register, admit and discharge are offered |
+| ROLE-8 | A nurse is not offered: register, admit, discharge, suspend, apply a scale, download a PDF | ✅ `nurseIsOffered…` |
 | ROLE-9 | A psychologist applies a scale and downloads a signed note | ✅ `psychologistApplies…` |
-| ROLE-10 | A psychologist is not offered: register, edit, admit, discharge, suspend | ❌ `psychologistIsOffered…`: all but suspend are offered |
-| ROLE-11 | An auditor signs in and reaches the access history | ❌ `auditorLands…`: D1, no access history page |
-| ROLE-12 | A role allowed to sign, on an account with no CMP number, is told why a note was not signed | ❌ `signerWithoutALicense…`: only shows "Pendiente de firma" |
-| ROLE-13 | Only the administrator and the auditor are offered "Registro de accesos" | ✅ in the `…IsOffered…` tests, except the auditor, who waits on ROLE-11 |
+| ROLE-10 | A psychologist is not offered: register, edit, admit, discharge, suspend | ✅ `psychologistIsOffered…` |
+| ROLE-11 | An auditor signs in and reaches the access history | ✅ `auditorLands…` |
+| ROLE-12 | A role allowed to sign, on an account with no CMP number, is told why a note was not signed | ✅ `signerWithoutALicense…` |
+| ROLE-13 | Only the administrator and the auditor are offered "Registro de accesos" | ✅ in the `…IsOffered…` tests, and `auditorLands…` |
 
 ## 3. Navigation
 
