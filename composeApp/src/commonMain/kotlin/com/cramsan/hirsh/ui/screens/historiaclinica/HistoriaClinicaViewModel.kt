@@ -77,7 +77,14 @@ data class HistoriaClinicaUiState(
     val conflicts: Map<String, String> = emptyMap(),
     /** Counts the refused saves while there are [conflicts], to bring the first one into view. */
     val conflictAttempt: Int = 0,
-    /** The open section differs from what is saved of it. */
+    /**
+     * What the user had typed or ticked in the open section when it could no longer be saved, as someone else had
+     * signed it. It is kept apart, as [fieldValues] then only has what is saved.
+     */
+    val unsavedText: Map<String, String> = emptyMap(),
+    /** Why the section on the page can't be saved any more, if the user was changing it. */
+    val closedMeanwhile: String? = null,
+    /** The open section differs from what is saved of it, or there is [unsavedText]. */
     val hasUnsavedChanges: Boolean = false,
     val pdfDownload: PdfDownload = PdfDownload.Idle,
 ) {
@@ -92,6 +99,8 @@ data class HistoriaClinicaUiState(
 internal const val SAVE_CONFLICT_ERROR = "Otro usuario modifico la historia; revisa y guarda de nuevo"
 internal const val CONFLICTS_LEFT_ERROR = "Elige que conservar en cada campo que ambos cambiaron antes de guardar"
 internal const val SIGN_CONFLICT_ERROR = "La historia fue modificada por otro usuario; revisala antes de firmar"
+internal const val SIGNED_MEANWHILE = "La historia clinica se firmo mientras escribias y ya no se puede cambiar"
+internal const val CLOSED_MEANWHILE = "La historia clinica se cerro mientras escribias y ya no se puede cambiar"
 internal const val SIGN_FORBIDDEN_ERROR = "Tu cuenta no puede firmar: necesita el permiso de firma y un numero de colegiatura (CMP)"
 internal const val SAVE_ERROR = "No se pudo guardar la seccion"
 internal const val SIGN_ERROR = "No se pudo firmar la historia clinica"
@@ -196,10 +205,13 @@ class HistoriaClinicaViewModel(
                     sessionRepository.session,
                 ) { patient, hospitalizacion, historiaClinica, form, session ->
                     val saved = savedValues(form.activeSection, historiaClinica)
-                    val fieldValues = saved.mapValues { (key, value) -> form.edits[key]?.value ?: value }
-                    val conflicts = form.conflictsWith(saved)
                     val isReadOnly = hospitalizacion?.status != EpisodeStatus.ACTIVE ||
                         historiaClinica.status == NoteStatus.SIGNED || historiaClinica.status == NoteStatus.VOIDED
+                    val typed = saved.mapValues { (key, value) -> form.edits[key]?.value ?: value }
+                    val unsaved = typed.filter { (key, value) -> value != saved[key] }
+                    val fieldValues = if (isReadOnly) saved else typed
+                    val conflicts = if (isReadOnly) emptyMap() else form.conflictsWith(saved)
+                    val wasRefused = form.error == SAVE_CONFLICT_ERROR || form.error == SIGN_CONFLICT_ERROR
                     val awaitsSignature = hospitalizacion?.status == EpisodeStatus.ACTIVE && historiaClinica.status == NoteStatus.DRAFT
                     HistoriaClinicaUiState(
                         isLoading = false,
@@ -219,11 +231,18 @@ class HistoriaClinicaViewModel(
                         // Not counted until there is something to see: a refusal can get here before what caused it.
                         conflictAttempt = if (conflicts.isEmpty()) 0 else form.conflictAttempt,
                         conflicts = conflicts,
-                        hasUnsavedChanges = !isReadOnly && fieldValues != saved,
+                        unsavedText = if (isReadOnly) unsaved else emptyMap(),
+                        closedMeanwhile = when {
+                            !isReadOnly || (unsaved.isEmpty() && !wasRefused) -> null
+                            historiaClinica.status == NoteStatus.SIGNED -> SIGNED_MEANWHILE
+                            else -> CLOSED_MEANWHILE
+                        },
+                        hasUnsavedChanges = unsaved.isNotEmpty(),
                         canSign = session?.canSign == true && awaitsSignature,
                         needsLicenseToSign = session?.needsLicenseToSign == true && awaitsSignature,
                         isSigning = form.isSigning,
-                        error = form.error,
+                        // They all say what to do before saving or signing, which is no longer possible.
+                        error = form.error.takeUnless { isReadOnly },
                         canDownloadPdf = pdfDownloader.isAvailable && session?.can(Permission.PDF_EXPORT) == true &&
                             historiaClinica.status == NoteStatus.SIGNED,
                     )

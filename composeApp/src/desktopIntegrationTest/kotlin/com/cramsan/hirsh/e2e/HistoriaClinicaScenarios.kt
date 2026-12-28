@@ -219,6 +219,54 @@ abstract class HistoriaClinicaScenarios(app: AppUnderTest) : LiveScenarios(app) 
         )
     }
 
+    /** FAIL-4, when the other person also signs it: nothing more can be saved. */
+    @Test
+    fun whatWasTypedIsKeptApartOnceSomeoneElseSigned() {
+        val stay = ServerFixtures.stay()
+        completeHistoriaClinica(stay)
+        driver.loginAsAdmin()
+        driver.openOnlyStay(stay.patient)
+        driver.clickTag("hosp_open_hc_button")
+        driver.waitUntil { it.containsText("41 anos") }
+        driver.type("hc_field_edad", "Mi edad")
+        driver.type("hc_field_ocupacion", "Mi ocupacion")
+
+        ServerFixtures.saveHistoriaClinicaSection(stay, HcSectionKey.FILIACION, filiacion("Su edad", "45678901", "Docente"))
+        ServerFixtures.signHistoriaClinica(stay, signer)
+        val signed = ServerFixtures.historiaClinica(stay)
+        driver.scrollDown(PAGE)
+        driver.clickTag("hc_save_section_button")
+
+        driver.waitForTag("hc_unsaved_text")
+        val page = driver.getHierarchy()
+        val kept = checkNotNull(page.find("hc_unsaved_text"))
+        listOf("se firmo mientras escribias", "no se guardo").forEach { assertTrue(kept.containsText(it), "$it: ${kept.leafTexts()}") }
+        assertTrue(kept.showsInARow("Edad", "Mi edad"), kept.leafTexts().toString())
+        assertTrue(kept.showsInARow("Ocupacion", "Mi ocupacion"), kept.leafTexts().toString())
+        assertFalse(kept.containsText("45678901"), "only what was typed is kept apart")
+        assertEquals("Su edad", driver.valueOf("hc_field_edad"), "the page shows what was signed")
+        assertEquals("Docente", driver.valueOf("hc_field_ocupacion"), "the page shows what was signed")
+        assertFalse(page.containsTag("hc_save_section_button"), "there is nothing left to save")
+        assertFalse(page.containsText("guarda de nuevo"), "it can't be saved again")
+        assertEquals(emptySet(), driver.conflicts())
+
+        listOf(CLOSE, "hc_nav_PLAN").forEach { wayOut ->
+            driver.clickTag(wayOut)
+            driver.clickTag("leave_cancel_button")
+            driver.waitUntil { !it.containsTag("leave_cancel_button") }
+            assertTrue(driver.getHierarchy().containsText("Mi ocupacion"), "staying keeps it")
+        }
+        driver.clickTag(CLOSE)
+        driver.clickTag("leave_confirm_button")
+        driver.clickTag("hosp_open_hc_button")
+        driver.waitUntil { it.containsText("Su edad") }
+        assertFalse(driver.getHierarchy().containsTag("hc_unsaved_text"))
+        // Now there is nothing to lose.
+        driver.clickTag(CLOSE)
+        driver.waitForTag("hosp_open_hc_button")
+        assertEquals(signed, ServerFixtures.historiaClinica(stay))
+    }
+
     private fun assertBothShown(field: String, mine: String, theirs: String) {
         driver.waitForTag("hc_conflict_$field")
         assertEquals(mine, driver.valueOf("hc_field_$field"))

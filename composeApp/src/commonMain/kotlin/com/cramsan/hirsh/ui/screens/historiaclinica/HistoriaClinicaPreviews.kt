@@ -326,6 +326,36 @@ private fun HistoriaClinicaScreenSignedPreview() {
     }
 }
 
+/** Someone else signed it while the user was typing: the fields show what was signed, and the rest is kept apart. */
+@PreviewResponsive
+@Composable
+private fun HistoriaClinicaScreenSignedMeanwhilePreview() {
+    val historiaClinica = previewHistoriaClinica(partial = false, status = NoteStatus.SIGNED)
+    HirshTheme {
+        HistoriaClinicaScreenContent(
+            uiState = previewUiState(historiaClinica, activeSection = HcSectionKey.ENFERMEDAD_ACTUAL).copy(
+                closedMeanwhile = SIGNED_MEANWHILE,
+                unsavedText = mapOf(
+                    "tiempoEnfermedad" to "2 anos y 3 meses",
+                    "duracionEpisodio" to "",
+                    "relato" to "La madre refiere que el episodio empezo tras dejar la medicacion, con insomnio y soliloquios.",
+                ),
+                hasUnsavedChanges = true,
+            ),
+            onClose = {},
+            onOpenPrintPreview = {},
+            onClosePrintPreview = {},
+            onSelectSection = {},
+            onMotivoOptionChange = { _, _ -> },
+            onMotivoOtrosDetalleChange = {},
+            onFieldChange = { _, _ -> },
+            onSave = {},
+            onSign = {},
+            onRetry = {},
+        )
+    }
+}
+
 /** HISS-501's print-preview summary, standalone (not behind the Screen's Dialog) so Roborazzi can capture it. */
 @PreviewComponent
 @Composable

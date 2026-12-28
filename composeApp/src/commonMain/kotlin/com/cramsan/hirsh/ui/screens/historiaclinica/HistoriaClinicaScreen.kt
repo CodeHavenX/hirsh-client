@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -88,6 +89,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Two reasons for admission fit side by side from here, checkboxes and all: a tablet has room beside the sections. */
 private val TWO_MOTIVOS_WIDTH = 400.dp
+
+private const val OTROS_DETALLE_LABEL = "Detalle si \"Otros\""
 
 @Composable
 fun HistoriaClinicaScreen(
@@ -215,13 +218,15 @@ internal fun HistoriaClinicaScreenContent(
                     }
                 }
                 val scrollState = rememberScrollState()
-                LaunchedEffect(uiState.activeSection) { scrollState.scrollTo(0) }
+                // Also once the page says it was signed meanwhile, which is at the top.
+                LaunchedEffect(uiState.activeSection, uiState.closedMeanwhile) { scrollState.scrollTo(0) }
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     if (maxWidth < NARROW_LAYOUT_WIDTH) {
                         Column(
                             modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(24.dp).testTag("screen_scroll_container"),
                             verticalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
+                            ClosedMeanwhileNotice(uiState)
                             HcSectionPicker(historiaClinica, uiState.activeSection, onSelectSection)
                             Column { section() }
                         }
@@ -229,6 +234,7 @@ internal fun HistoriaClinicaScreenContent(
                         Row(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             HcSectionNav(historiaClinica, uiState.activeSection, onSelectSection)
                             Column(modifier = Modifier.weight(1f).verticalScroll(scrollState).testTag("screen_scroll_container")) {
+                                ClosedMeanwhileNotice(uiState, modifier = Modifier.padding(bottom = 24.dp))
                                 section()
                             }
                         }
@@ -315,8 +321,6 @@ private fun FieldWithConflict(
             ConflictNotice(
                 theirs = theirs,
                 testTag = "hc_conflict_$key",
-                // Once signed there is nothing left to choose, but both texts can still be read.
-                canChoose = !uiState.isReadOnly,
                 onKeepMine = { onKeepMine(key) },
                 onTakeTheirs = { onTakeTheirs(key) },
             )
@@ -326,28 +330,67 @@ private fun FieldWithConflict(
 
 /** What another user wrote in the field above, which the user can also copy from to combine both. */
 @Composable
-private fun ConflictNotice(theirs: String, testTag: String, canChoose: Boolean, onKeepMine: () -> Unit, onTakeTheirs: () -> Unit) {
-    Surface(
-        shape = fieldShape,
-        color = HissWarnWash,
-        border = BorderStroke(1.dp, HissWarn),
-        modifier = Modifier.fillMaxWidth().testTag(testTag),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (theirs.isBlank()) {
-                Text("Otro usuario dejo este campo vacio", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
-            } else {
-                Text("Otro usuario escribio en este campo:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
-                // The wash is light in both themes, so its text stays ink.
-                SelectionContainer { Text(theirs, fontSize = FieldFontSize, color = HissInk) }
-            }
-            if (canChoose) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SecondaryButton("Conservar lo mio", onKeepMine, Modifier.testTag("${testTag}_mine"), color = HissInk)
-                    SecondaryButton("Usar lo del otro", onTakeTheirs, Modifier.testTag("${testTag}_theirs"), color = HissInk)
+private fun ConflictNotice(theirs: String, testTag: String, onKeepMine: () -> Unit, onTakeTheirs: () -> Unit) {
+    WarningPanel(Modifier.testTag(testTag)) {
+        if (theirs.isBlank()) {
+            Text("Otro usuario dejo este campo vacio", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
+        } else {
+            Text("Otro usuario escribio en este campo:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
+            SelectionContainer { Text(theirs, fontSize = FieldFontSize, color = HissInk) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SecondaryButton("Conservar lo mio", onKeepMine, Modifier.testTag("${testTag}_mine"), color = HissInk)
+            SecondaryButton("Usar lo del otro", onTakeTheirs, Modifier.testTag("${testTag}_theirs"), color = HissInk)
+        }
+    }
+}
+
+/** That the page can't be saved any more, and what the user had typed in it, apart from what was signed so they can copy it. */
+@Composable
+private fun ClosedMeanwhileNotice(uiState: HistoriaClinicaUiState, modifier: Modifier = Modifier) {
+    val reason = uiState.closedMeanwhile ?: return
+    WarningPanel(modifier.testTag("hc_unsaved_text")) {
+        Text(reason, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
+        if (uiState.unsavedText.isNotEmpty()) {
+            Text(
+                "Lo que habias escrito en ${sectionLabel(uiState.activeSection)} no se guardo. Copialo antes de salir si lo necesitas:",
+                fontSize = 12.sp,
+                color = HissInk,
+            )
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    uiState.unsavedText.forEach { (key, value) ->
+                        Column {
+                            Text(fieldLabel(uiState.activeSection, key), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissInk)
+                            Text(unsavedValue(key, value), fontSize = FieldFontSize, color = HissInk)
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+private fun fieldLabel(section: HcSectionKey, key: String): String =
+    HC_SECTION_FIELDS[section]?.find { it.key == key }?.label
+        ?: MOTIVO_INGRESO_OPTIONS.find { it.key == key }?.label
+        ?: OTROS_DETALLE_LABEL
+
+private fun unsavedValue(key: String, value: String): String = when {
+    MOTIVO_INGRESO_OPTIONS.any { it.key == key } -> if (value.toBoolean()) "Marcado" else "Sin marcar"
+    value.isBlank() -> "Lo dejaste vacio"
+    else -> value
+}
+
+/** The wash is light in both themes, so its text stays ink. */
+@Composable
+private fun WarningPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = fieldShape, color = HissWarnWash, border = BorderStroke(1.dp, HissWarn), modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = content,
+        )
     }
 }
 
@@ -517,7 +560,7 @@ private fun MotivoIngresoForm(
             FormTextField(
                 value = draft.otrosDetalle,
                 onValueChange = onOtrosDetalleChange,
-                label = { FieldLabel("Detalle si \"Otros\"") },
+                label = { FieldLabel(OTROS_DETALLE_LABEL) },
                 readOnly = !enabled,
                 modifier = Modifier.fillMaxWidth().testTag("hc_motivo_otros_detalle_field"),
             )
