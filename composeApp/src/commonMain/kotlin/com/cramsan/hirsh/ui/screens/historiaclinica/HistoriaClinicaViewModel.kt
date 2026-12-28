@@ -88,7 +88,7 @@ internal const val SIGN_INCOMPLETE_ERROR = "Completa todas las secciones antes d
 private data class RequestedIds(val patientId: String, val hospId: String)
 
 /**
- * [fieldOverrides]/[motivoOverrides] hold only what the user has typed since
+ * [fieldOverrides]/[motivoEdits] hold only what the user has changed since
  * selecting [activeSection] -- null/absent means "not yet touched, derive from
  * the persisted section data." This lets the effective field values be computed
  * fresh on every [uiState] emission (persisted-value-or-override), so there's no
@@ -98,12 +98,27 @@ private data class RequestedIds(val patientId: String, val hospId: String)
 private data class FormState(
     val activeSection: HcSectionKey = HcSectionKey.FILIACION,
     val fieldOverrides: Map<String, String> = emptyMap(),
-    val motivoOverrides: MotivoIngreso? = null,
+    val motivoEdits: MotivoEdits = MotivoEdits(),
     val isSaving: Boolean = false,
     val isSigning: Boolean = false,
     val showPrintPreview: Boolean = false,
     val error: String? = null,
 )
+
+/**
+ * Kept per option, like the other sections' fields: a whole [MotivoIngreso] would also carry the
+ * options nobody touched here, and so untick what another user ticked meanwhile.
+ */
+private data class MotivoEdits(val options: Map<String, Boolean> = emptyMap(), val otrosDetalle: String? = null) {
+    fun applyTo(saved: MotivoIngreso): MotivoIngreso =
+        options.entries.fold(saved) { motivo, (key, checked) -> motivo.withOption(key, checked) }
+            .let { it.copy(otrosDetalle = otrosDetalle ?: it.otrosDetalle) }
+
+    fun withoutSaved(saved: MotivoIngreso) = MotivoEdits(
+        options = options.filter { (key, checked) -> checked != saved.isChecked(key) },
+        otrosDetalle = otrosDetalle.takeIf { it != saved.otrosDetalle },
+    )
+}
 
 /** Drops the overrides that [saved] holds, keeping what was typed, or the section opened, during the save. */
 private fun FormState.withoutSaved(saved: HistoriaClinicaUiState): FormState = if (activeSection != saved.activeSection) {
@@ -111,7 +126,7 @@ private fun FormState.withoutSaved(saved: HistoriaClinicaUiState): FormState = i
 } else {
     copy(
         fieldOverrides = fieldOverrides.filter { (key, value) -> value != saved.fieldValues[key] },
-        motivoOverrides = motivoOverrides.takeIf { it != saved.motivoIngresoDraft },
+        motivoEdits = motivoEdits.withoutSaved(saved.motivoIngresoDraft),
     )
 }
 
@@ -150,7 +165,7 @@ class HistoriaClinicaViewModel(
                         spec.key to (form.fieldOverrides[spec.key] ?: persistedFieldMap[spec.key].orEmpty())
                     }
                     val persistedMotivo = historiaClinica.motivoIngreso.data ?: MotivoIngreso()
-                    val effectiveMotivo = form.motivoOverrides ?: persistedMotivo
+                    val effectiveMotivo = form.motivoEdits.applyTo(persistedMotivo)
                     val isReadOnly = hospitalizacion?.status != EpisodeStatus.ACTIVE ||
                         historiaClinica.status == NoteStatus.SIGNED || historiaClinica.status == NoteStatus.VOIDED
                     val awaitsSignature = hospitalizacion?.status == EpisodeStatus.ACTIVE && historiaClinica.status == NoteStatus.DRAFT
@@ -206,18 +221,18 @@ class HistoriaClinicaViewModel(
     }
 
     fun selectSection(key: HcSectionKey) = formState.update {
-        it.copy(activeSection = key, fieldOverrides = emptyMap(), motivoOverrides = null, error = null)
+        it.copy(activeSection = key, fieldOverrides = emptyMap(), motivoEdits = MotivoEdits(), error = null)
     }
 
     fun onFieldChange(key: String, value: String) = formState.update {
         it.copy(fieldOverrides = it.fieldOverrides + (key to value))
     }
 
-    fun onMotivoOptionChange(current: MotivoIngreso, optionKey: String, checked: Boolean) =
-        formState.update { it.copy(motivoOverrides = current.withOption(optionKey, checked)) }
+    fun onMotivoOptionChange(optionKey: String, checked: Boolean) =
+        formState.update { it.copy(motivoEdits = it.motivoEdits.copy(options = it.motivoEdits.options + (optionKey to checked))) }
 
-    fun onMotivoOtrosDetalleChange(current: MotivoIngreso, value: String) =
-        formState.update { it.copy(motivoOverrides = current.copy(otrosDetalle = value)) }
+    fun onMotivoOtrosDetalleChange(value: String) =
+        formState.update { it.copy(motivoEdits = it.motivoEdits.copy(otrosDetalle = value)) }
 
     fun openPrintPreview() = formState.update { it.copy(showPrintPreview = true) }
 

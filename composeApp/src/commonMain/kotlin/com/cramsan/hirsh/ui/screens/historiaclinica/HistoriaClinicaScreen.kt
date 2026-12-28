@@ -124,8 +124,8 @@ internal fun HistoriaClinicaScreenContent(
     onOpenPrintPreview: () -> Unit,
     onClosePrintPreview: () -> Unit,
     onSelectSection: (HcSectionKey) -> Unit,
-    onMotivoOptionChange: (MotivoIngreso, String, Boolean) -> Unit,
-    onMotivoOtrosDetalleChange: (MotivoIngreso, String) -> Unit,
+    onMotivoOptionChange: (String, Boolean) -> Unit,
+    onMotivoOtrosDetalleChange: (String) -> Unit,
     onFieldChange: (String, String) -> Unit,
     onSave: () -> Unit,
     onSign: () -> Unit,
@@ -231,8 +231,8 @@ internal fun HistoriaClinicaScreenContent(
 @Composable
 private fun OpenSection(
     uiState: HistoriaClinicaUiState,
-    onMotivoOptionChange: (MotivoIngreso, String, Boolean) -> Unit,
-    onMotivoOtrosDetalleChange: (MotivoIngreso, String) -> Unit,
+    onMotivoOptionChange: (String, Boolean) -> Unit,
+    onMotivoOtrosDetalleChange: (String) -> Unit,
     onFieldChange: (String, String) -> Unit,
     onSave: () -> Unit,
 ) {
@@ -428,8 +428,8 @@ private fun SectionForm(
 private fun MotivoIngresoForm(
     draft: MotivoIngreso,
     enabled: Boolean,
-    onOptionChange: (MotivoIngreso, String, Boolean) -> Unit,
-    onOtrosDetalleChange: (MotivoIngreso, String) -> Unit,
+    onOptionChange: (String, Boolean) -> Unit,
+    onOtrosDetalleChange: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -438,7 +438,7 @@ private fun MotivoIngresoForm(
         }
         FormTextField(
             value = draft.otrosDetalle,
-            onValueChange = { onOtrosDetalleChange(draft, it) },
+            onValueChange = onOtrosDetalleChange,
             label = { FieldLabel("Detalle si \"Otros\"") },
             readOnly = !enabled,
             modifier = Modifier.fillMaxWidth().testTag("hc_motivo_otros_detalle_field"),
@@ -450,7 +450,7 @@ private fun MotivoIngresoForm(
 private fun FlowOfMotivoOptions(
     draft: MotivoIngreso,
     enabled: Boolean,
-    onOptionChange: (MotivoIngreso, String, Boolean) -> Unit,
+    onOptionChange: (String, Boolean) -> Unit,
 ) {
     BoxWithConstraints {
         val perRow = if (maxWidth < TWO_MOTIVOS_WIDTH) 1 else 2
@@ -462,7 +462,7 @@ private fun FlowOfMotivoOptions(
                             option = option,
                             checked = draft.isChecked(option.key),
                             enabled = enabled && !fieldsLocked,
-                            onCheckedChange = { checked -> onOptionChange(draft, option.key, checked) },
+                            onCheckedChange = { checked -> onOptionChange(option.key, checked) },
                             modifier = Modifier.weight(1f),
                         )
                     }
