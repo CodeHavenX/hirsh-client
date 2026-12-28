@@ -33,6 +33,9 @@ import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
@@ -46,6 +49,7 @@ fun AdmisionScreen(
     onAddServices: (() -> Unit)?,
     onAddBeds: ((serviceId: String) -> Unit)?,
     onAddPhysicians: (() -> Unit)?,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: AdmisionViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -57,9 +61,11 @@ fun AdmisionScreen(
         uiState.createdHospitalizationId?.let(onAdmitted)
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onCancel)
+
     AdmisionScreenContent(
         uiState = uiState,
-        onCancel = onCancel,
+        onCancel = { leaveGuard.leave(onCancel) },
         onServicioChange = viewModel::onServicioChange,
         onCamaChange = viewModel::onCamaChange,
         onMedicoResponsableChange = viewModel::onMedicoResponsableChange,

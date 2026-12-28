@@ -814,4 +814,23 @@ class NuevaEvolucionViewModelTest {
         assertEquals(mapOf(EvoField(EvoFieldKind.DIAGNOSIS, 1) to DX_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
         assertEquals(0, notes.addEvolucionCallCount)
     }
+
+    @Test
+    fun `there is something to lose from the first field until the note is saved`() = runTest(dispatcher) {
+        assertEquals(false, loadedViewModel().uiState.value.hasUnsavedChanges)
+        listOf<NuevaEvolucionViewModel.() -> Unit>(
+            { onPaChange("120/80") },
+            { onDxCodigoChange(0, "F32") },
+            { onExamNombreChange(0, "Hemograma") },
+            { addRxRow(); onRxDoseChange(0, "50 mg") },
+        ).forEach { fill -> assertEquals(true, loadedViewModel().apply(fill).uiState.value.hasUnsavedChanges) }
+
+        val vm = loadedViewModel()
+        vm.addRxRow()
+        assertEquals(false, vm.uiState.value.hasUnsavedChanges)
+        filledState(vm)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.hasUnsavedChanges)
+    }
 }

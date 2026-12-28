@@ -69,6 +69,8 @@ data class HistoriaClinicaUiState(
     val error: String? = null,
     /** A signed Historia Clinica, for users with PDF_EXPORT on a platform that can save files (HCEM-14). */
     val canDownloadPdf: Boolean = false,
+    /** The open section differs from what is saved of it. */
+    val hasUnsavedChanges: Boolean = false,
     val pdfDownload: PdfDownload = PdfDownload.Idle,
 )
 
@@ -133,9 +135,10 @@ class HistoriaClinicaViewModel(
                     val effectiveFieldValues = HC_SECTION_FIELDS[form.activeSection].orEmpty().associate { spec ->
                         spec.key to (form.fieldOverrides[spec.key] ?: persistedFieldMap[spec.key].orEmpty())
                     }
-                    val effectiveMotivo = form.motivoOverrides
-                        ?: historiaClinica.motivoIngreso.data
-                        ?: MotivoIngreso()
+                    val persistedMotivo = historiaClinica.motivoIngreso.data ?: MotivoIngreso()
+                    val effectiveMotivo = form.motivoOverrides ?: persistedMotivo
+                    val isReadOnly = hospitalizacion?.status != EpisodeStatus.ACTIVE ||
+                        historiaClinica.status == NoteStatus.SIGNED || historiaClinica.status == NoteStatus.VOIDED
                     val awaitsSignature = hospitalizacion?.status == EpisodeStatus.ACTIVE && historiaClinica.status == NoteStatus.DRAFT
                     HistoriaClinicaUiState(
                         isLoading = false,
@@ -147,8 +150,11 @@ class HistoriaClinicaViewModel(
                         motivoIngresoDraft = effectiveMotivo,
                         isSaving = form.isSaving,
                         showPrintPreview = form.showPrintPreview,
-                        isReadOnly = hospitalizacion?.status != EpisodeStatus.ACTIVE ||
-                            historiaClinica.status == NoteStatus.SIGNED || historiaClinica.status == NoteStatus.VOIDED,
+                        isReadOnly = isReadOnly,
+                        hasUnsavedChanges = !isReadOnly && (
+                            effectiveMotivo != persistedMotivo ||
+                                effectiveFieldValues.any { (key, value) -> value != persistedFieldMap[key].orEmpty() }
+                            ),
                         canSign = session?.canSign == true && awaitsSignature,
                         needsLicenseToSign = session?.needsLicenseToSign == true && awaitsSignature,
                         isSigning = form.isSigning,

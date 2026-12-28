@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
@@ -29,6 +30,8 @@ import com.cramsan.hirsh.ui.components.ConnectionFailedMessage
 import com.cramsan.hirsh.ui.components.NavItem
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.screens.accesshistory.AccessHistoryScreen
+import com.cramsan.hirsh.ui.forms.LeaveDialog
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.screens.accounts.AccountsScreen
 import com.cramsan.hirsh.ui.screens.admision.AdmisionScreen
 import com.cramsan.hirsh.ui.screens.discharge.DischargeScreen
@@ -274,10 +277,11 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             RequireSession(session, navController, Permission.EPISODE_WRITE) {
+                val leaveGuard = leaveGuard(backStackEntry)
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
-                    onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination) } },
                 ) {
                     AdmisionScreen(
                         patientId = patientId,
@@ -287,6 +291,7 @@ fun AppNavHost(
                             }
                         },
                         onCancel = { navController.popBackStack() },
+                        leaveGuard = leaveGuard,
                         onAddServices = { navController.navigate(Routes.SERVICES) }
                             .takeIf { session?.can(Permission.CATALOG_MANAGE) == true },
                         onAddBeds = { serviceId: String -> navController.navigate(Routes.serviceBeds(serviceId)) }
@@ -335,10 +340,11 @@ fun AppNavHost(
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             val hospId = decodeRouteSegment(backStackEntry.arguments?.read { getString("hospId") }.orEmpty())
             RequireSession(session, navController, Permission.EPISODE_DISCHARGE) {
+                val leaveGuard = leaveGuard(backStackEntry)
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
-                    onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination) } },
                 ) {
                     // Back to the stay either way: it observes the repository, so it shows the
                     // discharge without a reload.
@@ -347,6 +353,7 @@ fun AppNavHost(
                         hospId = hospId,
                         onDischarged = { navController.popBackStack() },
                         onCancel = { navController.popBackStack() },
+                        leaveGuard = leaveGuard,
                     )
                 }
             }
@@ -433,15 +440,21 @@ fun AppNavHost(
                 )
             }
         }
-        composable(Routes.SERVICES) {
+        composable(Routes.SERVICES) { backStackEntry ->
             RequireSession(session, navController) {
                 RequirePermission(session, Permission.CATALOG_MANAGE, navController) {
+                    val admission = rememberAdmissionUnderneath(navController, backStackEntry)
+                    val leaveGuard = leaveGuard(admission ?: backStackEntry)
+                    LeaveDialog(leaveGuard)
                     AppScaffold(
                         items = items,
                         selectedDestination = Routes.SERVICES,
-                        onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
+                        onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination, homeRoute(session)) } },
                     ) {
-                        ServicesScreen(onOpenBeds = { serviceId -> navController.navigate(Routes.serviceBeds(serviceId)) })
+                        ServicesScreen(
+                            onOpenBeds = { serviceId -> navController.navigate(Routes.serviceBeds(serviceId)) },
+                            onBack = admission?.let { { navController.popBackStack() } },
+                        )
                     }
                 }
             }
@@ -453,17 +466,20 @@ fun AppNavHost(
             val serviceId = decodeRouteSegment(backStackEntry.arguments?.read { getString("serviceId") }.orEmpty())
             RequireSession(session, navController) {
                 RequirePermission(session, Permission.CATALOG_MANAGE, navController) {
+                    val admission = rememberAdmissionUnderneath(navController, backStackEntry)
+                    val leaveGuard = leaveGuard(admission ?: backStackEntry)
+                    LeaveDialog(leaveGuard)
                     AppScaffold(
                         items = items,
                         selectedDestination = Routes.SERVICES,
-                        onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
+                        onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination, homeRoute(session)) } },
                     ) {
                         ServiceBedsScreen(serviceId = serviceId, onBack = { navController.popBackStack() })
                     }
                 }
             }
         }
-        composable(Routes.ACCOUNTS) {
+        composable(Routes.ACCOUNTS) { backStackEntry ->
             RequireSession(session, navController) {
                 if (session?.can(Permission.USER_MANAGE) != true) {
                     LaunchedEffect(Unit) {
@@ -472,12 +488,15 @@ fun AppNavHost(
                         }
                     }
                 } else {
+                    val admission = rememberAdmissionUnderneath(navController, backStackEntry)
+                    val leaveGuard = leaveGuard(admission ?: backStackEntry)
+                    LeaveDialog(leaveGuard)
                     AppScaffold(
                         items = items,
                         selectedDestination = Routes.ACCOUNTS,
-                        onNavigate = { destination -> navigateToSidebarItem(navController, destination, homeRoute(session)) },
+                        onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination, homeRoute(session)) } },
                     ) {
-                        AccountsScreen()
+                        AccountsScreen(onBack = admission?.let { { navController.popBackStack() } })
                     }
                 }
             }
@@ -545,6 +564,20 @@ private fun RequirePermission(
         }
     }
 }
+
+/**
+ * The admission form from which [entry]'s page was opened to add what was missing, or null. It waits
+ * to be returned to, so [entry]'s page needs a way back, and leaving it by the menu loses the form.
+ */
+@Composable
+private fun rememberAdmissionUnderneath(navController: NavHostController, entry: NavBackStackEntry): NavBackStackEntry? =
+    remember(entry) {
+        try {
+            navController.getBackStackEntry(Routes.ADMISION)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
 
 /** Pages that take PATIENT_READ can leave [home] out: it is the patient list for whoever sees them. */
 private fun navigateToSidebarItem(navController: NavHostController, destination: String, home: String = Routes.PATIENTS) {

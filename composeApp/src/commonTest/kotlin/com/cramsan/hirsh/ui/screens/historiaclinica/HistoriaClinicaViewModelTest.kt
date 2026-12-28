@@ -812,4 +812,39 @@ class HistoriaClinicaViewModelTest {
         assertEquals(SIGN_FORBIDDEN_ERROR, viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isSigning)
     }
+
+    @Test
+    fun `only what differs from the saved section is unsaved`() = runTest(dispatcher) {
+        val viewModel = loadedViewModel(readyToSign())
+        val savedAge = viewModel.uiState.value.fieldValues.getValue("edad")
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onFieldChange("edad", "99")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onFieldChange("edad", savedAge)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onFieldChange("edad", "99")
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `a ticked reason for admission is unsaved until it is unticked`() = runTest(dispatcher) {
+        val viewModel = loadedViewModel(readyToSign())
+        viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", true)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", false)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
 }

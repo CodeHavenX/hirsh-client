@@ -58,6 +58,9 @@ import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -75,6 +78,7 @@ fun HistoriaClinicaScreen(
     patientId: String,
     hospId: String,
     onClose: () -> Unit,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: HistoriaClinicaViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -83,13 +87,18 @@ fun HistoriaClinicaScreen(
         viewModel.load(patientId, hospId)
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onClose)
+
     HistoriaClinicaScreenContent(
         uiState = uiState,
-        onClose = onClose,
+        onClose = { leaveGuard.leave(onClose) },
         onOpenPrintPreview = viewModel::openPrintPreview,
         onDownloadPdf = viewModel::downloadPdf,
         onClosePrintPreview = viewModel::closePrintPreview,
-        onSelectSection = viewModel::selectSection,
+        // Opening another section drops what isn't saved in this one, as closing the page does.
+        onSelectSection = { section ->
+            if (section != uiState.activeSection) leaveGuard.leave { viewModel.selectSection(section) }
+        },
         onMotivoOptionChange = viewModel::onMotivoOptionChange,
         onMotivoOtrosDetalleChange = viewModel::onMotivoOtrosDetalleChange,
         onFieldChange = viewModel::onFieldChange,

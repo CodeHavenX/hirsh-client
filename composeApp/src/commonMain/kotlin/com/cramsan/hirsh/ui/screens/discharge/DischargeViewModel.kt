@@ -58,7 +58,13 @@ data class DischargeUiState(
     val loadError: LoadError? = null,
     /** The stay's clinical notes still awaiting a signature; discharge is blocked until it's empty. */
     val unsignedNotes: List<String> = emptyList(),
-)
+) {
+    val hasUnsavedChanges: Boolean
+        get() = !discharged && (
+            type != null || condition != null || diagnosis != null ||
+                listOf(diagnosisQuery, nextAppointmentDate, followUpPlan).any { it.isNotBlank() }
+            )
+}
 
 /** The fields of the discharge form that can be invalid, in screen order. */
 enum class DischargeField { TYPE, CONDITION, DIAGNOSIS, NEXT_APPOINTMENT }

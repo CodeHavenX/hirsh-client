@@ -40,6 +40,7 @@ import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenTitle
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TableAction
@@ -54,14 +55,17 @@ import org.koin.compose.viewmodel.koinViewModel
 
 private val CellFontSize = 13.sp
 
+/** [onBack] is null when opened from the menu, with no page to go back to. */
 @Composable
 fun AccountsScreen(
+    onBack: (() -> Unit)? = null,
     viewModel: AccountsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     AccountsScreenContent(
         uiState = uiState,
+        onBack = onBack,
         onOpenAddDialog = viewModel::openAddDialog,
         onOpenEditDialog = viewModel::openEditDialog,
         onOpenResetDialog = viewModel::openResetDialog,
@@ -93,12 +97,20 @@ internal fun AccountsScreenContent(
     onConfirmEdit: () -> Unit,
     onConfirmReset: () -> Unit,
     onConfirmDeactivate: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenTitle("Cuentas de usuario", modifier = Modifier.weight(1f))
+            onBack?.let {
+                SecondaryButton(
+                    text = "‹ Volver",
+                    onClick = it,
+                    modifier = Modifier.padding(end = 10.dp).testTag("accounts_back_button"),
+                )
+            }
             PrimaryButton(
                 text = "+ Agregar cuenta",
                 onClick = onOpenAddDialog,

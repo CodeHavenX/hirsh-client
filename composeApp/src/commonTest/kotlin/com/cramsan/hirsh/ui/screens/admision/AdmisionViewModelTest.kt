@@ -58,7 +58,7 @@ private val BED_03 = BedRef("bed-03", "03")
 
 private class FakeAdmissionCatalogRepository(
     private val bedsByService: Map<String, List<BedRef>> = mapOf(PSIQUIATRIA.id to listOf(BED_12), MEDICINA.id to listOf(BED_03)),
-    private val failServices: Boolean = false,
+    var failServices: Boolean = false,
 ) : AdmissionCatalogRepository {
     val bedRequests = mutableListOf<String>()
 
@@ -578,5 +578,104 @@ class AdmisionViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(PSIQUIATRIA, viewModel.uiState.value.service)
+    }
+
+    /** Everything filled in but the physician, whose account has just been created. */
+    private fun filledWithoutPhysicians(catalog: FakeAdmissionCatalogRepository): AdmisionViewModel {
+        catalog.physicians = emptyList()
+        val viewModel = newViewModel(catalog = catalog)
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        fillRequiredFields(viewModel, physician = false)
+        viewModel.onMotivoChange("Agitacion")
+        catalog.physicians = listOf(DR_PATEL)
+        return viewModel
+    }
+
+    @Test
+    fun `coming back from adding beds keeps the service and physician and offers the new beds`() = runTest(dispatcher) {
+        val catalog = FakeAdmissionCatalogRepository(bedsByService = emptyMap())
+        val viewModel = newViewModel(catalog = catalog)
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onServicioChange(PSIQUIATRIA)
+        viewModel.onMedicoResponsableChange(DR_PATEL)
+        viewModel.onMotivoChange("Agitacion")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        catalog.bedsOverride = listOf(BED_12)
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(PSIQUIATRIA, state.service)
+        assertEquals(DR_PATEL, state.attendingPhysician)
+        assertEquals("Agitacion", state.motivo)
+        assertEquals(listOf(BED_12), state.beds)
+    }
+
+    @Test
+    fun `coming back from adding physicians keeps the service and bed chosen`() = runTest(dispatcher) {
+        val viewModel = filledWithoutPhysicians(FakeAdmissionCatalogRepository())
+
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(PSIQUIATRIA, state.service)
+        assertEquals(BED_12, state.bed)
+        assertEquals(listOf(DR_PATEL), state.physicians)
+    }
+
+    @Test
+    fun `coming back drops the choices that are no longer offered`() = runTest(dispatcher) {
+        val catalog = FakeAdmissionCatalogRepository()
+        val bedTaken = filledWithoutPhysicians(catalog)
+        catalog.bedsOverride = listOf(BED_03)
+        bedTaken.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(PSIQUIATRIA, bedTaken.uiState.value.service)
+        assertEquals(null, bedTaken.uiState.value.bed)
+
+        catalog.bedsOverride = null
+        val serviceClosed = filledWithoutPhysicians(catalog)
+        catalog.services = listOf(MEDICINA)
+        serviceClosed.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(null, serviceClosed.uiState.value.service)
+        assertEquals(null, serviceClosed.uiState.value.bed)
+        assertEquals("Agitacion", serviceClosed.uiState.value.motivo)
+    }
+
+    @Test
+    fun `a failed refresh on coming back keeps the form`() = runTest(dispatcher) {
+        val catalog = FakeAdmissionCatalogRepository()
+        val viewModel = filledWithoutPhysicians(catalog)
+
+        catalog.failServices = true
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals("No se pudo cargar el formulario de admision", state.error)
+        assertEquals(samplePatient, state.patient)
+        assertEquals(PSIQUIATRIA, state.service)
+        assertEquals(BED_12, state.bed)
+        assertEquals("Agitacion", state.motivo)
+    }
+
+    @Test
+    fun `there is something to lose from the first choice until the patient is admitted`() = runTest(dispatcher) {
+        val viewModel = newViewModel()
+        viewModel.load(samplePatient.id)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+
+        fillRequiredFields(viewModel)
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.register()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
     }
 }

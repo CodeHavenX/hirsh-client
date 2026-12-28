@@ -488,4 +488,20 @@ class DischargeViewModelTest {
         assertNull(state.loadError)
         assertEquals(samplePatient, state.patient)
     }
+
+    @Test
+    fun `there is something to lose from the first field until the discharge is done`() = runTest(dispatcher) {
+        assertEquals(false, viewModel().uiState.value.hasUnsavedChanges)
+        listOf<DischargeViewModel.() -> Unit>(
+            { onTypeChange(DischargeType.MEDICAL) },
+            { onDiagnosisQueryChange("F32") },
+            { onFollowUpPlanChange("Control") },
+        ).forEach { fill -> assertEquals(true, viewModel().apply(fill).uiState.value.hasUnsavedChanges) }
+
+        val viewModel = viewModel()
+        viewModel.fillRequired()
+        viewModel.discharge()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
 }

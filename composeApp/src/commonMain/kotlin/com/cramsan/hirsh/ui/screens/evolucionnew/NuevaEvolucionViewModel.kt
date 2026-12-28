@@ -109,6 +109,15 @@ data class NuevaEvolucionUiState(
     /** Per prescription row, the patient's medication allergies its drug matches. */
     val rxAllergies: List<List<Allergy>>
         get() = prescripciones.map { row -> row.drug?.let { patient?.allergiesMatching(it) }.orEmpty() }
+
+    val hasUnsavedChanges: Boolean
+        get() = createdEvolucionId == null && (
+            listOf(
+                subjective, objective, assessment, plan, rx, pa, fc, fr, temp, satO2, fio2,
+                pronostico, resultadoEvolucion, examenesObs,
+            ).any { it.isNotBlank() } ||
+                diagnosticos.any { it != DxRow() } || examenes.any { it != ExamRow() } || prescripciones.any { it != RxRow() }
+            )
 }
 
 enum class EvoFieldKind { SUBJECTIVE, OBJECTIVE, RX_DRUG, RX_DOSE, RX_FREQUENCY, DIAGNOSIS, PROGNOSIS, RESULT }

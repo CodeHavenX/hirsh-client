@@ -60,6 +60,9 @@ import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.FormErrors
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
 import com.cramsan.hirsh.ui.theme.HissInk2
@@ -79,6 +82,7 @@ fun NuevaEvolucionScreen(
     onClose: () -> Unit,
     onDiscarded: () -> Unit,
     onSaved: (evoId: String) -> Unit,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: NuevaEvolucionViewModel = koinViewModel(),
     sessionRepository: SessionRepository = koinInject(),
 ) {
@@ -93,11 +97,13 @@ fun NuevaEvolucionScreen(
         uiState.createdEvolucionId?.let(onSaved)
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onClose)
+
     NuevaEvolucionScreenContent(
         uiState = uiState,
         sessionDisplayName = session?.displayName.orEmpty(),
         showDiscardDialog = showDiscardDialog,
-        onClose = onClose,
+        onClose = { leaveGuard.leave(onClose) },
         onRequestDiscard = { showDiscardDialog = true },
         onDismissDiscardDialog = { showDiscardDialog = false },
         onConfirmDiscard = {
