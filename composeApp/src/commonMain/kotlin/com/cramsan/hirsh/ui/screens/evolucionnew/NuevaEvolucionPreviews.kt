@@ -219,6 +219,56 @@ private fun NuevaEvolucionScreenExamenesTabPreview() {
     }
 }
 
+/** A refused save: an exam has a result but no name. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionScreenExamenesInvalidPreview() {
+    val uiState = previewUiState(selectedTab = EvolucionTab.EXAMENES).copy(
+        examenes = listOf(ExamRow(resultado = "11.2", unidad = "g/dL")),
+        fieldErrors = FormErrors(mapOf(EvoField(EvoFieldKind.EXAM_NAME) to EXAM_NAME_REQUIRED_ERROR)),
+    )
+    HirshTheme {
+        NuevaEvolucionScreenContent(
+            uiState = uiState,
+            sessionDisplayName = "Dr. A. Patel",
+            showDiscardDialog = false,
+            onClose = {},
+            onRequestDiscard = {},
+            onDismissDiscardDialog = {},
+            onConfirmDiscard = {},
+            onSave = {},
+            onSelectTab = {},
+            onSubjectiveChange = {},
+            onObjectiveChange = {},
+            onAssessmentChange = {},
+            onPlanChange = {},
+            onRxChange = {},
+            onPaChange = {},
+            onFcChange = {},
+            onFrChange = {},
+            onTempChange = {},
+            onSatO2Change = {},
+            onFio2Change = {},
+            onPronosticoChange = {},
+            onResultadoEvolucionChange = {},
+            onDxCodigoChange = { _, _ -> },
+            onDxDescripcionChange = { _, _ -> },
+            onRemoveDxRow = {},
+            onAddDxRow = {},
+            onExamTipoChange = { _, _ -> },
+            onExamNombreChange = { _, _ -> },
+            onExamResultadoChange = { _, _ -> },
+            onExamUnidadChange = { _, _ -> },
+            onExamReferenciaChange = { _, _ -> },
+            onExamFechaChange = { _, _ -> },
+            onRemoveExamRow = {},
+            onAddExamRow = {},
+            onExamenesObsChange = {},
+            onRetry = {},
+        )
+    }
+}
+
 private fun previewDrug(id: String, name: String, concentration: String, form: String, group: String) =
     Drug(id, name, concentration, form, RouteOfAdministration.PO, group, isPsychotropic = true)
 

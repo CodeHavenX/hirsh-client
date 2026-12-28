@@ -832,6 +832,29 @@ class NuevaEvolucionViewModelTest {
     }
 
     @Test
+    fun `save refuses an exam's result without its name instead of dropping it`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository()
+        val vm = loadedViewModel(notes = notes)
+        filledState(vm)
+        vm.addExamRow()
+        vm.onExamResultadoChange(1, "11.2")
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(mapOf(EvoField(EvoFieldKind.EXAM_NAME, 1) to EXAM_NAME_REQUIRED_ERROR), vm.uiState.value.fieldErrors.messages)
+        assertEquals(EvolucionTab.EXAMENES, vm.uiState.value.selectedTab)
+        assertEquals(0, notes.addEvolucionCallCount)
+
+        vm.removeExamRow(0)
+        assertEquals(setOf(EvoField(EvoFieldKind.EXAM_NAME, 0)), vm.uiState.value.fieldErrors.messages.keys)
+        vm.onExamNombreChange(0, "Hemoglobina")
+        assertEquals(emptyMap(), vm.uiState.value.fieldErrors.messages)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf("Hemoglobina" to "11.2"), notes.lastAddedEvolucion?.examenes?.map { it.nombre to it.resultado })
+    }
+
+    @Test
     fun `there is something to lose from the first field until the note is saved`() = runTest(dispatcher) {
         assertEquals(false, loadedViewModel().uiState.value.hasUnsavedChanges)
         listOf<NuevaEvolucionViewModel.() -> Unit>(

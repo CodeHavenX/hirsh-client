@@ -56,7 +56,11 @@ data class ExamRow(
     val unidad: String = "",
     val referencia: String = "",
     val fecha: String = "",
-)
+) {
+    /** Something was written in it, but not which exam it is about. */
+    val lacksName: Boolean
+        get() = nombre.isBlank() && listOf(resultado, unidad, referencia, fecha).any { it.isNotBlank() }
+}
 
 /** One prescription being written; [query] is the drug search text until a [drug] is picked. */
 data class RxRow(
@@ -120,13 +124,14 @@ data class NuevaEvolucionUiState(
             )
 }
 
-enum class EvoFieldKind { SUBJECTIVE, OBJECTIVE, RX_DRUG, RX_DOSE, RX_FREQUENCY, DIAGNOSIS, PROGNOSIS, RESULT }
+enum class EvoFieldKind { SUBJECTIVE, OBJECTIVE, RX_DRUG, RX_DOSE, RX_FREQUENCY, DIAGNOSIS, PROGNOSIS, RESULT, EXAM_NAME }
 
-/** A field of the form that can be invalid; [row] tells apart the ones repeated per prescription or diagnosis. */
+/** A field of the form that can be invalid; [row] tells apart the ones repeated per prescription, diagnosis or exam. */
 data class EvoField(val kind: EvoFieldKind, val row: Int = 0)
 
 private val RX_KINDS = setOf(EvoFieldKind.RX_DRUG, EvoFieldKind.RX_DOSE, EvoFieldKind.RX_FREQUENCY)
 private val DX_KINDS = setOf(EvoFieldKind.DIAGNOSIS)
+private val EXAM_KINDS = setOf(EvoFieldKind.EXAM_NAME)
 
 /** Drops the errors of the removed [row] and moves those of the rows after it up by one. */
 private fun FormErrors<EvoField>.withoutRow(kinds: Set<EvoFieldKind>, row: Int): FormErrors<EvoField> = mapFields {
@@ -138,6 +143,7 @@ private fun FormErrors<EvoField>.withoutRow(kinds: Set<EvoFieldKind>, row: Int):
 }
 
 internal const val RX_DRUG_REQUIRED_ERROR = "Busca el medicamento y eligelo de la lista"
+internal const val EXAM_NAME_REQUIRED_ERROR = "Escribe el nombre del examen"
 internal const val DX_REQUIRED_ERROR = "Escribe la descripcion del diagnostico"
 
 /** One-letter searches match most of the formulary; the debounce avoids a request per keystroke. */
@@ -249,7 +255,7 @@ class NuevaEvolucionViewModel(
 
     fun removeExamRow(index: Int) = _uiState.update {
         val updated = it.examenes.filterIndexed { i, _ -> i != index }
-        it.copy(examenes = updated.ifEmpty { listOf(ExamRow()) })
+        it.copy(examenes = updated.ifEmpty { listOf(ExamRow()) }, fieldErrors = it.fieldErrors.withoutRow(EXAM_KINDS, index))
     }
 
     fun onExamTipoChange(index: Int, value: String) = updateExamRow(index) { it.copy(tipo = value) }
@@ -259,7 +265,7 @@ class NuevaEvolucionViewModel(
     fun onExamReferenciaChange(index: Int, value: String) = updateExamRow(index) { it.copy(referencia = value) }
     fun onExamFechaChange(index: Int, value: String) = updateExamRow(index) { it.copy(fecha = value) }
 
-    private fun updateExamRow(index: Int, transform: (ExamRow) -> ExamRow) = _uiState.update {
+    private fun updateExamRow(index: Int, transform: (ExamRow) -> ExamRow) = edit(EvoFieldKind.EXAM_NAME, index) {
         it.copy(examenes = it.examenes.mapIndexed { i, row -> if (i == index) transform(row) else row })
     }
 
@@ -322,10 +328,9 @@ class NuevaEvolucionViewModel(
         }
         val failed = check(state)
         if (failed.isNotEmpty()) {
-            // Every field that can be invalid is on this tab, and saving is possible from the other one.
-            _uiState.update {
-                it.copy(selectedTab = EvolucionTab.EVOLUCION, error = null, fieldErrors = it.fieldErrors.refused(failed))
-            }
+            // The invalid fields can be on the other tab than the one open.
+            val tab = if (failed.keys.all { it.kind in EXAM_KINDS }) EvolucionTab.EXAMENES else EvolucionTab.EVOLUCION
+            _uiState.update { it.copy(selectedTab = tab, error = null, fieldErrors = it.fieldErrors.refused(failed)) }
             return
         }
         val prescriptionRows = state.prescripciones.filterNot { it.isBlank }
@@ -397,6 +402,7 @@ class NuevaEvolucionViewModel(
         *checkDiagnoses(state.diagnosticos),
         EvoField(EvoFieldKind.PROGNOSIS) to requiredChoice(state.pronostico.ifBlank { null }),
         EvoField(EvoFieldKind.RESULT) to requiredChoice(state.resultadoEvolucion.ifBlank { null }),
+        *checkExams(state.examenes),
     )
 
     /**
@@ -423,6 +429,11 @@ class NuevaEvolucionViewModel(
             EvoField(EvoFieldKind.DIAGNOSIS, index) to DX_REQUIRED_ERROR.takeIf { missing }
         }.toTypedArray()
     }
+
+    /** An exam without its name would be dropped on save, along with its result. */
+    private fun checkExams(rows: List<ExamRow>): Array<Pair<EvoField, String?>> = rows.mapIndexed { index, row ->
+        EvoField(EvoFieldKind.EXAM_NAME, index) to EXAM_NAME_REQUIRED_ERROR.takeIf { row.lacksName }
+    }.toTypedArray()
 
     /**
      * "Guardar" finishes the note for whoever can sign it (HCEM-74's decision); anyone else leaves a

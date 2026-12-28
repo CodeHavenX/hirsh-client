@@ -586,6 +586,7 @@ private fun ExamenesPanel(
         FormSectionCaption("Examenes y resultados")
         ExamRows(
             rows = uiState.examenes,
+            errors = uiState.fieldErrors,
             onTipoChange = onExamTipoChange,
             onNombreChange = onExamNombreChange,
             onResultadoChange = onExamResultadoChange,
@@ -609,6 +610,7 @@ private fun ExamenesPanel(
 @Suppress("LongParameterList")
 private fun ExamRows(
     rows: List<ExamRow>,
+    errors: FormErrors<EvoField>,
     onTipoChange: (Int, String) -> Unit,
     onNombreChange: (Int, String) -> Unit,
     onResultadoChange: (Int, String) -> Unit,
@@ -641,11 +643,14 @@ private fun ExamRows(
             if (!narrow) ExamColumnLabels(listOf("Tipo") + fields.map { it.label })
             rows.forEachIndexed { index, row ->
                 if (narrow) {
-                    ExamCard(index, row, tipo, fields, onRemove = { onRemoveRow(index) })
+                    ExamCard(index, row, tipo, fields, errors, onRemove = { onRemoveRow(index) })
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // A message under the name would push the other fields out of line with it.
+                    val isInvalid = errors[EvoField(EvoFieldKind.EXAM_NAME, index)] != null
+                    val alignment = if (isInvalid) Alignment.Top else Alignment.CenterVertically
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = alignment) {
                         tipo(index, Modifier.weight(1f), null)
-                        fields.forEach { field -> ExamTextField(field, index, row, Modifier.weight(1f)) }
+                        fields.forEach { field -> ExamTextField(field, index, row, errors, Modifier.weight(1f)) }
                         RemoveRowButton(
                             onClick = { onRemoveRow(index) },
                             modifier = Modifier.width(36.dp),
@@ -692,6 +697,7 @@ private fun ExamCard(
     row: ExamRow,
     tipo: @Composable (Int, Modifier, String?) -> Unit,
     fields: List<ExamField>,
+    errors: FormErrors<EvoField>,
     onRemove: () -> Unit,
 ) {
     Surface(
@@ -705,10 +711,10 @@ private fun ExamCard(
                 tipo(index, Modifier.weight(1f), "Tipo")
                 RemoveRowButton(onClick = onRemove, testTag = "evo_new_exam_remove_$index")
             }
-            ExamTextField(fields.first(), index, row, Modifier.fillMaxWidth(), labelled = true)
+            ExamTextField(fields.first(), index, row, errors, Modifier.fillMaxWidth(), labelled = true)
             fields.drop(1).chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { field -> ExamTextField(field, index, row, Modifier.weight(1f), labelled = true) }
+                    pair.forEach { field -> ExamTextField(field, index, row, errors, Modifier.weight(1f), labelled = true) }
                 }
             }
         }
@@ -716,13 +722,23 @@ private fun ExamCard(
 }
 
 @Composable
-private fun ExamTextField(field: ExamField, index: Int, row: ExamRow, modifier: Modifier, labelled: Boolean = false) {
+private fun ExamTextField(
+    field: ExamField,
+    index: Int,
+    row: ExamRow,
+    errors: FormErrors<EvoField>,
+    modifier: Modifier,
+    labelled: Boolean = false,
+) {
+    val name = EvoField(EvoFieldKind.EXAM_NAME, index).takeIf { field.key == "nombre" }
     FormTextField(
         value = field.value(row),
         onValueChange = { field.onChange(index, it) },
         label = if (labelled) ({ FieldLabel(field.label) }) else null,
         placeholder = field.placeholder,
-        modifier = modifier.testTag("evo_new_exam_${field.key}_$index"),
+        error = name?.let { errors[it] },
+        modifier = modifier.then(if (name != null) Modifier.revealWhenInvalid(errors, name) else Modifier)
+            .testTag("evo_new_exam_${field.key}_$index"),
     )
 }
 
