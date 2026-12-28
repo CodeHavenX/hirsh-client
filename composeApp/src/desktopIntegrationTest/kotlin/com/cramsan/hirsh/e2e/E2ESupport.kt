@@ -73,7 +73,7 @@ private fun BridgeDriver.settleOn(tag: String, containerTag: String) {
     }
 }
 
-private fun BridgeDriver.waitUntilStill(tag: String): HierarchyNode? {
+fun BridgeDriver.waitUntilStill(tag: String): HierarchyNode? {
     var before = getBounds(tag)
     repeat(20) {
         Thread.sleep(100)
@@ -170,12 +170,19 @@ fun BridgeDriver.clickTag(tag: String, timeoutMs: Long = 10_000) {
  * clipboard + paste (see the run-desktop skill's gotchas), which can race when fired
  * back-to-back into different fields -- the trailing settle delay keeps consecutive
  * calls from stepping on each other on both drivers, at the cost of test speed.
+ *
+ * On a busy machine the paste can get lost all the same, so a field left as it was is typed in again.
+ * What a password field holds can't be read, so [login] makes up for those.
  */
 fun BridgeDriver.type(tag: String, text: String, timeoutMs: Long = 10_000) {
     waitForTag(tag, timeoutMs)
     bringInWhole(tag)
-    setText(tag, text)
-    Thread.sleep(300)
+    val before = getHierarchy().find(tag)?.text
+    repeat(3) {
+        setText(tag, text)
+        Thread.sleep(300)
+        if (before == null || before == text || getHierarchy().find(tag)?.text != before) return
+    }
 }
 
 /**
@@ -221,27 +228,37 @@ fun BridgeDriver.scrollUntilVisible(tag: String, containerTag: String, step: Int
  * here: this suite runs against a real, separately-running backend as of HISS-611, so there's
  * no fixed password to hardcode.
  */
-fun BridgeDriver.loginAsAdmin() {
-    type("login_username_field", System.getenv("HIRSH_ADMIN_USERNAME") ?: error(
+fun BridgeDriver.loginAsAdmin() = login(
+    username = System.getenv("HIRSH_ADMIN_USERNAME") ?: error(
         "HIRSH_ADMIN_USERNAME is not set -- required to log in against the real backend (HISS-611)",
-    ))
-    type("login_password_field", System.getenv("HIRSH_ADMIN_PASSWORD") ?: error(
+    ),
+    password = System.getenv("HIRSH_ADMIN_PASSWORD") ?: error(
         "HIRSH_ADMIN_PASSWORD is not set -- required to log in against the real backend (HISS-611)",
-    ))
-    clickTag("login_submit_button")
-    waitUntilSignedIn()
-}
+    ),
+)
 
 /** Signs in as [account], whatever its role, and waits for the app to open. */
-fun BridgeDriver.login(account: StaffAccount) {
-    type("login_username_field", account.username)
-    type("login_password_field", account.password)
+fun BridgeDriver.login(account: StaffAccount) = login(account.username, account.password)
+
+/** Tries again if it is refused, as the password may have been lost on its way to the field: see [type]. */
+private fun BridgeDriver.login(username: String, password: String) {
+    type("login_username_field", username)
+    type("login_password_field", password)
     clickTag("login_submit_button")
+    fun HierarchyNode.isRefused() = containsText("Usuario o contrasena incorrectos")
+    waitUntil(timeoutMs = 15_000) { it.isSignedIn() || it.isRefused() }
+    // It can still be the answer to an earlier attempt.
+    if (getHierarchy().isRefused()) Thread.sleep(1_000)
+    if (getHierarchy().isRefused()) {
+        type("login_password_field", password)
+        clickTag("login_submit_button")
+    }
     waitUntilSignedIn()
 }
 
-private fun BridgeDriver.waitUntilSignedIn() =
-    waitUntil(timeoutMs = 15_000) { it.containsTag("nav_profile") || it.containsTag("nav_toggle_button") }
+fun BridgeDriver.waitUntilSignedIn() = waitUntil(timeoutMs = 15_000) { it.isSignedIn() }
+
+private fun HierarchyNode.isSignedIn() = containsTag("nav_profile") || containsTag("nav_toggle_button")
 
 /** Finds [patient] in the list and opens their record. */
 fun BridgeDriver.openRecord(patient: PatientOnServer) {
@@ -292,15 +309,7 @@ fun HierarchyNode.showsInARow(vararg texts: String): Boolean =
 fun BridgeDriver.createE2eTestAccount(): String {
     val suffix = System.nanoTime().toString().takeLast(9)
     val username = "e2e$suffix"
-    clickTag("nav_accounts")
-    waitForTag("accounts_add_button")
-    clickTag("accounts_add_button")
-    waitForTag("account_add_first_name_field")
-    type("account_add_first_name_field", "Cuenta")
-    type("account_add_last_name_field", "Zzz")
-    type("account_add_username_field", username)
-    type("account_add_document_number_field", suffix.takeLast(8))
-    selectOption("account_add_role_field", 0)
+    fillNewAccount(username, documentNumber = suffix.takeLast(8))
     clickTag("account_add_confirm_button")
     waitUntil { !it.containsTag("account_add_confirm_button") }
     scrollDown("screen_scroll_container")
@@ -309,6 +318,17 @@ fun BridgeDriver.createE2eTestAccount(): String {
     // more scroll is needed to reach the container's true bottom.
     scrollDown("screen_scroll_container")
     return username
+}
+
+/** Opens the form for a new account from the menu and fills in what it requires, without saving it. */
+fun BridgeDriver.fillNewAccount(username: String, documentNumber: String) {
+    clickTag("nav_accounts")
+    clickTag("accounts_add_button")
+    type("account_add_first_name_field", "Cuenta")
+    type("account_add_last_name_field", "Zzz")
+    type("account_add_username_field", username)
+    type("account_add_document_number_field", documentNumber)
+    selectOption("account_add_role_field", 0)
 }
 
 /** [registerE2eTestPatient]'s result: the two identifiers its callers actually need back. */

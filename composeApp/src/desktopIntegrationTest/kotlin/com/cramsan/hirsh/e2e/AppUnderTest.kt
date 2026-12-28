@@ -31,6 +31,12 @@ interface AppUnderTest {
 
     fun stop()
 
+    /** Closes the app and opens it again, as the same person on the same computer. Doesn't wait for a page to show. */
+    fun reopen()
+
+    /** Presses Enter in the field that was typed in last. */
+    fun pressEnter()
+
     /** The text on the clipboard the app writes to, or null where this JVM can't read it. */
     fun clipboardText(): String? = null
 
@@ -90,15 +96,38 @@ abstract class LiveScenarios(protected val app: AppUnderTest) {
     }
 }
 
-/** The real desktop app, in a process and a home directory of its own. */
-class DesktopApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
+/**
+ * The real desktop app, in a process and a home directory of its own. On a [firstLaunch] it is as just
+ * installed, and doesn't know its server yet.
+ */
+class DesktopApp(
+    private val size: ScreenSize = ScreenSize.DESKTOP,
+    private val firstLaunch: Boolean = false,
+) : AppUnderTest {
 
     private var process: DesktopAppProcess? = null
     private var managedDriver: ManagedBridgeDriver? = null
 
     override val driver: BridgeDriver get() = checkNotNull(managedDriver) { "The app is not running" }
 
-    override fun start() = runBlocking {
+    private val temporaryFiles = File(System.getProperty("java.io.tmpdir"))
+
+    /** Where the app keeps what it remembers between launches. */
+    private var home: File? = null
+
+    override fun start() {
+        if (firstLaunch) File(temporaryFiles, LAUNCH_REQUEST).writeText("")
+        launch()
+        home = newestHome()
+    }
+
+    override fun reopen() {
+        close()
+        File(temporaryFiles, LAUNCH_REQUEST).writeText(checkNotNull(home).absolutePath)
+        launch()
+    }
+
+    private fun launch() = runBlocking {
         val started = DesktopAppProcess.launch(mainClassFor(size))
         process = started
         managedDriver = ManagedBridgeDriver(started, DesktopBridgeDriver.connect(started.host, started.port))
@@ -113,21 +142,33 @@ class DesktopApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTe
     val hasExited: Boolean get() = homes().any { File(it, EXITED).exists() }
 
     /** What the window's own close button does. The driver only reaches what is inside the window, so `DesktopAppMain` does it. */
-    fun closeWindow() {
-        val home = checkNotNull(homes().maxByOrNull { it.lastModified() }) { "The app has no home directory" }
-        File(home, CLOSE_WINDOW_REQUEST).createNewFile()
+    fun closeWindow() = request(CLOSE_WINDOW_REQUEST)
+
+    override fun pressEnter() {
+        request(PRESS_ENTER_REQUEST)
+        Thread.sleep(500)
     }
 
-    private fun homes() =
-        File(System.getProperty("java.io.tmpdir")).listFiles { file -> file.name.startsWith("cmp-bridge-e2e-home") }.orEmpty()
+    private fun request(name: String) {
+        File(newestHome(), name).createNewFile()
+    }
+
+    private fun newestHome() = checkNotNull(homes().maxByOrNull { it.lastModified() }) { "The app has no home directory" }
+
+    private fun homes() = temporaryFiles.listFiles { file -> file.name.startsWith("cmp-bridge-e2e-home") }.orEmpty()
 
     override fun stop() {
+        close()
+        // cmp-bridge leaves the home it made for the app behind, which adds up to gigabytes over a full run.
+        homes().forEach { it.deleteRecursively() }
+        File(temporaryFiles, LAUNCH_REQUEST).delete()
+    }
+
+    private fun close() {
         // Connecting can fail after the process has started, leaving no driver to close it.
         managedDriver?.close() ?: process?.close()
         managedDriver = null
         process = null
-        // cmp-bridge leaves the home it made for the app behind, which adds up to gigabytes over a full run.
-        homes().forEach { it.deleteRecursively() }
     }
 
     /** The app and this JVM share the system clipboard. */
@@ -156,6 +197,15 @@ class WebApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
     override fun stop() {
         webDriver?.close()
         webDriver = null
+    }
+
+    override fun reopen() {
+        checkNotNull(webDriver).page.reload()
+    }
+
+    override fun pressEnter() {
+        checkNotNull(webDriver).page.keyboard().press("Enter")
+        Thread.sleep(500)
     }
 
     /** Tries to leave the page by [way], and says whether the browser asked first. It stays then, unless [thenLeave]. */
