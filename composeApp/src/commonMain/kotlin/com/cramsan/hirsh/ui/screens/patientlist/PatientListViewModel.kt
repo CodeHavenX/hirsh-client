@@ -24,6 +24,8 @@ data class PatientListUiState(
     val loadError: LoadError? = null,
     /** The server hasn't answered the query yet, so it may still find someone. */
     val isSearching: Boolean = false,
+    /** Why the server couldn't be asked, when [patients] are only the matches among those already loaded. */
+    val incompleteSearch: LoadError? = null,
 ) {
     val hasNoMatches: Boolean
         get() = query.isNotBlank() && patients.isEmpty() && !isLoading && !isSearching && loadError == null
@@ -65,6 +67,7 @@ class PatientListViewModel(private val patientRepository: PatientRepository) : V
             query = query,
             loadError = loadError ?: serverSearch.error.takeIf { filtered.isEmpty() },
             isSearching = serverSearch.isPending,
+            incompleteSearch = serverSearch.error.takeIf { filtered.isNotEmpty() },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PatientListUiState())
 
@@ -77,6 +80,9 @@ class PatientListViewModel(private val patientRepository: PatientRepository) : V
         refresh()
         search()
     }
+
+    /** Leaves the list alone: if loading it failed too, the error would take the place of the matches. */
+    fun retrySearch() = search()
 
     private fun search() {
         searchJob?.cancel()

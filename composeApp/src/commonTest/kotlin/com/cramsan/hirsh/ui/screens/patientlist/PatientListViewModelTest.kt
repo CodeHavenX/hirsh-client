@@ -309,10 +309,12 @@ class PatientListViewModelTest {
         viewModel.onQueryChange("HC-00142")
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.loadError, "the list has the patient")
+        assertEquals(LoadError.UNREACHABLE, viewModel.uiState.value.incompleteSearch)
 
         viewModel.onQueryChange("HC-00138")
         advanceUntilIdle()
         assertEquals(LoadError.UNREACHABLE, viewModel.uiState.value.loadError)
+        assertNull(viewModel.uiState.value.incompleteSearch, "the error already takes the place of the list")
 
         repository.failure = null
         repository.found = listOf(otherPatient)
@@ -320,6 +322,30 @@ class PatientListViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.loadError)
         assertEquals(listOf(otherPatient), viewModel.uiState.value.patients)
+    }
+
+    @Test
+    fun `a search that fails keeps the matches of the list but says they may not be all`() = runTest(dispatcher) {
+        val repository = FakePatientRepository(listOf(samplePatient))
+        val viewModel = PatientListViewModel(repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        repository.failure = RuntimeException("Connection refused")
+
+        viewModel.onQueryChange("HC-001")
+        advanceUntilIdle()
+        viewModel.retrySearch()
+        advanceUntilIdle()
+        assertEquals(LoadError.UNREACHABLE, viewModel.uiState.value.incompleteSearch)
+        assertNull(viewModel.uiState.value.loadError)
+        assertEquals(listOf(samplePatient), viewModel.uiState.value.patients)
+
+        repository.failure = null
+        repository.found = listOf(samplePatient, otherPatient)
+        viewModel.retrySearch()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.incompleteSearch)
+        assertEquals(listOf(samplePatient, otherPatient), viewModel.uiState.value.patients)
     }
 
     @Test

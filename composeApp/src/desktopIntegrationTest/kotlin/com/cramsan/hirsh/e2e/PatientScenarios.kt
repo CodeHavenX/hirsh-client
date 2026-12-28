@@ -12,6 +12,7 @@ private const val PAGE = "screen_scroll_container"
 private const val STAY_BUTTON = "leave_cancel_button"
 private const val LEAVE_BUTTON = "leave_confirm_button"
 private const val HALF_TYPED = "A medio escribir"
+private const val INCOMPLETE = "Pueden faltar pacientes"
 
 /** Section 4.3 of `docs/user-journeys.md`, and leaving its forms half filled (EXIT-11). */
 abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
@@ -109,6 +110,38 @@ abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.type("patient_search_field", patient.medicalRecordNumber)
         driver.waitUntil(timeoutMs = 15_000) { it.tagsWithPrefix("patient_row_") == listOf("patient_row_${patient.id}") }
         assertFalse(driver.getHierarchy().containsText("Ningun paciente coincide"))
+    }
+
+    /** FAIL-7: who is missing could be registered twice. */
+    @Test
+    fun aSearchThatOnlyReachesTheLoadedListSaysItMayBeIncomplete() {
+        val lastName = "Parcial${System.nanoTime()}"
+        val loaded = ServerFixtures.patient(lastName)
+        driver.loginAsAdmin()
+        driver.type("patient_search_field", lastName)
+        driver.waitUntil(timeoutMs = 15_000) { it.tagsWithPrefix("patient_row_") == listOf("patient_row_${loaded.id}") }
+        assertFalse(driver.getHierarchy().containsText(INCOMPLETE))
+
+        val missing = ServerFixtures.patient(lastName)
+        ServerConnection.cut()
+        driver.type("patient_search_field", lastName.dropLast(1))
+        assertIncomplete(loaded)
+        driver.clickTag("load_error_retry_button")
+        assertIncomplete(loaded)
+
+        ServerConnection.connect()
+        driver.clickTag("load_error_retry_button")
+        driver.waitUntil(timeoutMs = 15_000) {
+            it.tagsWithPrefix("patient_row_").toSet() == setOf("patient_row_${loaded.id}", "patient_row_${missing.id}")
+        }
+        assertFalse(driver.getHierarchy().containsText(INCOMPLETE))
+    }
+
+    private fun assertIncomplete(loaded: PatientOnServer) {
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText(INCOMPLETE) }
+        val page = driver.getHierarchy()
+        assertTrue(page.containsText("No se pudo conectar con el servidor"))
+        assertEquals(listOf("patient_row_${loaded.id}"), page.tagsWithPrefix("patient_row_"))
     }
 
     /** PAT-8 */

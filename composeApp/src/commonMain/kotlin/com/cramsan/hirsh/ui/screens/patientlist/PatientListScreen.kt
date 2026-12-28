@@ -32,6 +32,7 @@ import com.cramsan.hirsh.model.calculateAge
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
 import com.cramsan.hirsh.ui.components.EmptyBox
+import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.PrimaryButton
@@ -66,6 +67,7 @@ fun PatientListScreen(
         onRegisterPatient = onRegisterPatient,
         onQueryChange = viewModel::onQueryChange,
         onRetry = viewModel::retry,
+        onRetrySearch = viewModel::retrySearch,
     )
 }
 
@@ -78,6 +80,7 @@ internal fun PatientListScreenContent(
     onRegisterPatient: (() -> Unit)?,
     onQueryChange: (String) -> Unit,
     onRetry: () -> Unit,
+    onRetrySearch: () -> Unit,
 ) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
@@ -92,14 +95,26 @@ internal fun PatientListScreenContent(
                 uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
                 uiState.isLoading -> ScreenMessage("Cargando...")
                 uiState.hasNoMatches -> EmptyBox("Ningun paciente coincide con \"${uiState.query.trim()}\".")
-                else -> DataTable(
-                    columns = patientColumns(today = today),
-                    rows = uiState.patients,
-                    onRowClick = { patient -> onPatientSelected(patient.id) },
-                    rowTestTag = { patient -> "patient_row_${patient.id}" },
-                )
+                else -> {
+                    uiState.incompleteSearch?.let { IncompleteSearchNotice(it, onRetry = onRetrySearch) }
+                    DataTable(
+                        columns = patientColumns(today = today),
+                        rows = uiState.patients,
+                        onRowClick = { patient -> onPatientSelected(patient.id) },
+                        rowTestTag = { patient -> "patient_row_${patient.id}" },
+                    )
+                }
             }
         }
+    }
+}
+
+/** Above the matches, as someone who doesn't see the patient among them could register them again. */
+@Composable
+private fun IncompleteSearchNotice(error: LoadError, onRetry: () -> Unit) {
+    Column(modifier = Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Pueden faltar pacientes: la busqueda no se completo.", fontSize = CellFontSize, fontWeight = FontWeight.SemiBold)
+        LoadErrorMessage(error, onRetry = onRetry)
     }
 }
 

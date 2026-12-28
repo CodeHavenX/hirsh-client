@@ -47,6 +47,7 @@ private fun PatientListScreenPreview() {
             onRegisterPatient = {},
             onQueryChange = {},
             onRetry = {},
+            onRetrySearch = {},
         )
     }
 }
@@ -61,6 +62,7 @@ private fun PatientListScreenEmptyPreview() {
             onRegisterPatient = {},
             onQueryChange = {},
             onRetry = {},
+            onRetrySearch = {},
         )
     }
 }
@@ -75,6 +77,7 @@ private fun PatientListScreenNoMatchesPreview() {
             onRegisterPatient = {},
             onQueryChange = {},
             onRetry = {},
+            onRetrySearch = {},
         )
     }
 }
@@ -89,6 +92,28 @@ private fun PatientListScreenLoadErrorPreview() {
             onRegisterPatient = {},
             onQueryChange = {},
             onRetry = {},
+            onRetrySearch = {},
+        )
+    }
+}
+
+/** The list has a match, but the server couldn't be asked for more. */
+@PreviewResponsive
+@Composable
+private fun PatientListScreenIncompleteSearchPreview() {
+    HirshTheme {
+        PatientListScreenContent(
+            uiState = PatientListUiState(
+                isLoading = false,
+                patients = previewPatients.take(1),
+                query = "Gonzalez",
+                incompleteSearch = LoadError.UNREACHABLE,
+            ),
+            onPatientSelected = {},
+            onRegisterPatient = {},
+            onQueryChange = {},
+            onRetry = {},
+            onRetrySearch = {},
         )
     }
 }
@@ -104,6 +129,7 @@ private fun PatientListScreenReadOnlyPreview() {
             onRegisterPatient = null,
             onQueryChange = {},
             onRetry = {},
+            onRetrySearch = {},
         )
     }
 }

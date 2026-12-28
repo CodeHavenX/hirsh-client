@@ -108,7 +108,7 @@ object ServerFixtures {
         StaffAccount(id, username, password)
     }
 
-    fun patient(): PatientOnServer = runBlocking { asAdmin { newPatient(it) } }
+    fun patient(lastName: String = "E2E"): PatientOnServer = runBlocking { asAdmin { newPatient(it, lastName) } }
 
     /** Opens the record of [patient] so many [times], each of which the server logs as an access. */
     fun visits(patient: PatientOnServer, times: Int) = runBlocking {
@@ -255,12 +255,12 @@ object ServerFixtures {
         return ServiceOnServer(service.string("id"), service.string("code"), service.string("name"))
     }
 
-    private suspend fun newPatient(client: HttpClient): PatientOnServer {
+    private suspend fun newPatient(client: HttpClient, lastName: String = "E2E"): PatientOnServer {
         val number = uniqueNumber()
         val patient = KtorPatientRepository(client).addPatient(
             medicalRecordNumber = "HC-E2E-$number",
             firstName = "Paciente",
-            lastName = "E2E",
+            lastName = lastName,
             secondLastName = number,
             documentType = DocumentType.NID,
             documentNumber = number,
