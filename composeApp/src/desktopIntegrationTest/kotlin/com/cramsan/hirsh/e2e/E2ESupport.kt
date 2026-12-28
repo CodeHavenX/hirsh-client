@@ -22,7 +22,11 @@ fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNod
         inView(tag)?.let { return it }
         // There, but not on screen: scrolled away, as more of a page is on a smaller screen.
         if (getHierarchy().containsTag(tag)) outOfView++
-        if (outOfView == 3) scrollTo(tag)
+        if (outOfView == 3) {
+            scrollTo(tag)
+            // Looking for it over a long page can take all the time there was.
+            inView(tag)?.let { return it }
+        }
         Thread.sleep(200)
     }
     val where = if (getHierarchy().containsTag(tag)) "is on the page but can't be scrolled to" else "is not on the page"
@@ -78,13 +82,21 @@ val BridgeDriver.scrollStep: Int get() = if (this is WebBridgeDriver) 200 else 2
 private fun BridgeDriver.scrollTo(tag: String) {
     val container = SCROLL_CONTAINERS.firstOrNull { getBounds(it) != null } ?: return
     listOf(scrollStep, -scrollStep).forEach { step ->
-        do {
-            val before = getHierarchy()
-            scroll(container, step)
-            Thread.sleep(200)
+        while (scrollMoves(container, step)) {
             if (inView(tag) != null) return settleOn(tag, container)
-        } while (getHierarchy() != before)
+        }
     }
+}
+
+/** Scrolls one [step]. False at the end of the page: a browser can take a while to report that it moved. */
+private fun BridgeDriver.scrollMoves(container: String, step: Int): Boolean {
+    val before = getHierarchy()
+    scroll(container, step)
+    repeat(10) {
+        Thread.sleep(100)
+        if (getHierarchy() != before) return true
+    }
+    return false
 }
 
 /** Opens the menu, unless it is always open at this size. */
