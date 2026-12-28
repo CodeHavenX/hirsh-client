@@ -16,6 +16,8 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,6 +44,16 @@ import com.cramsan.hirsh.ui.theme.HissRadiusDefault
  */
 val FieldFontSize = 13.sp
 val fieldShape = RoundedCornerShape(HissRadiusDefault)
+
+private val LocalFieldsLocked = compositionLocalOf { false }
+
+/**
+ * While [locked], the fields in [content] take no input. For a form that closes once saved: what is
+ * typed during the save wouldn't be in it. They keep their looks and the focus, as saves are short.
+ */
+@Composable
+fun LockedFields(locked: Boolean, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalFieldsLocked provides locked, content = content)
 
 @Composable
 fun FormSectionCaption(text: String) {
@@ -102,7 +114,7 @@ fun FormTextField(
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        readOnly = readOnly,
+        readOnly = readOnly || LocalFieldsLocked.current,
         label = label,
         placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
@@ -137,7 +149,7 @@ fun FormTextArea(
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        readOnly = readOnly,
+        readOnly = readOnly || LocalFieldsLocked.current,
         label = label,
         placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
@@ -167,9 +179,10 @@ fun SelectField(
     error: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val canOpen = enabled && !LocalFieldsLocked.current
     ExposedDropdownMenuBox(
-        expanded = expanded && enabled,
-        onExpandedChange = { expanded = it && enabled },
+        expanded = expanded && canOpen,
+        onExpandedChange = { expanded = it && canOpen },
         modifier = (if (testTag != null) modifier.testTag(testTag) else modifier).fillMaxWidth(),
     ) {
         OutlinedTextField(
@@ -182,10 +195,10 @@ fun SelectField(
             shape = fieldShape,
             isError = error != null,
             supportingText = errorText(error),
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && enabled) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = enabled).fillMaxWidth(),
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded && canOpen) },
+            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = canOpen).fillMaxWidth(),
         )
-        ExposedDropdownMenu(expanded = expanded && enabled, onDismissRequest = { expanded = false }) {
+        ExposedDropdownMenu(expanded = expanded && canOpen, onDismissRequest = { expanded = false }) {
             options.forEachIndexed { index, option ->
                 DropdownMenuItem(
                     text = { Text(option) },

@@ -39,6 +39,7 @@ import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.PdfDownload
 import com.cramsan.hirsh.util.FileSaver
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -184,6 +185,9 @@ private class FakeClinicalNoteRepository(historiasClinicas: Map<String, Historia
     /** When set, the next save or sign throws it instead of writing. */
     var writeFailure: Throwable? = null
 
+    /** When set, a save only ends once it completes. */
+    var saveGate: CompletableDeferred<Unit>? = null
+
     override fun getHistoriaClinica(hospId: String): Flow<HistoriaClinica> =
         historiasClinicas.map { it[hospId] ?: HistoriaClinica() }
 
@@ -201,6 +205,7 @@ private class FakeClinicalNoteRepository(historiasClinicas: Map<String, Historia
 
     override suspend fun saveHistoriaClinicaSection(hospId: String, key: HcSectionKey, data: Any) {
         saveCallCount++
+        saveGate?.await()
         writeFailure?.let { throw it }
         lastSavedKey = key
         lastSavedData = data
@@ -830,5 +835,67 @@ class HistoriaClinicaViewModelTest {
         viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", false)
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `text typed while a section is being saved stays, unsaved`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository().apply { saveGate = CompletableDeferred() }
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.onFieldChange("edad", "34")
+        viewModel.onFieldChange("ocupacion", "Docente")
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.onFieldChange("edad", "34 anos")
+        viewModel.onFieldChange("dni", "45678901")
+        notes.saveGate?.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isSaving)
+        assertEquals("34", (notes.lastSavedData as Filiacion).edad)
+        assertEquals("34 anos", state.fieldValues["edad"])
+        assertEquals("45678901", state.fieldValues["dni"])
+        assertEquals("Docente", state.fieldValues["ocupacion"])
+        assertTrue(state.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `a reason ticked while the reasons are being saved stays, unsaved`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository().apply { saveGate = CompletableDeferred() }
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
+        advanceUntilIdle()
+        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "psicosis", true)
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.onMotivoOptionChange(viewModel.uiState.value.motivoIngresoDraft, "adicciones", true)
+        notes.saveGate?.complete(Unit)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(MotivoIngreso(psicosis = true, adicciones = true), state.motivoIngresoDraft)
+        assertTrue(state.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `a save that ends after another section was opened leaves what was typed there`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository().apply { saveGate = CompletableDeferred() }
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.onFieldChange("edad", "34")
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.selectSection(HcSectionKey.PLAN)
+        viewModel.onFieldChange("psicofarmacos", "Sertralina")
+        notes.saveGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("Sertralina", viewModel.uiState.value.fieldValues["psicofarmacos"])
+        assertTrue(viewModel.uiState.value.hasUnsavedChanges)
     }
 }

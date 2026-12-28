@@ -38,6 +38,7 @@ import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenHeader
@@ -122,19 +123,21 @@ internal fun DischargeScreenContent(
                 ScreenMessage("Hospitalizacion no encontrada")
             hospitalizacion.status != EpisodeStatus.ACTIVE ->
                 ScreenMessage("Esta hospitalizacion ya no esta activa.")
-            else -> DischargeForm(
-                uiState = uiState,
-                title = "Alta · ${hospitalizacion.serviceName} · ${patient.fullName}",
-                onCancel = onCancel,
-                onTypeChange = onTypeChange,
-                onConditionChange = onConditionChange,
-                onDiagnosisQueryChange = onDiagnosisQueryChange,
-                onDiagnosisSelected = onDiagnosisSelected,
-                onDiagnosisCleared = onDiagnosisCleared,
-                onNextAppointmentDateChange = onNextAppointmentDateChange,
-                onFollowUpPlanChange = onFollowUpPlanChange,
-                onDischarge = onDischarge,
-            )
+            else -> LockedFields(uiState.isSaving) {
+                DischargeForm(
+                    uiState = uiState,
+                    title = "Alta · ${hospitalizacion.serviceName} · ${patient.fullName}",
+                    onCancel = onCancel,
+                    onTypeChange = onTypeChange,
+                    onConditionChange = onConditionChange,
+                    onDiagnosisQueryChange = onDiagnosisQueryChange,
+                    onDiagnosisSelected = onDiagnosisSelected,
+                    onDiagnosisCleared = onDiagnosisCleared,
+                    onNextAppointmentDateChange = onNextAppointmentDateChange,
+                    onFollowUpPlanChange = onFollowUpPlanChange,
+                    onDischarge = onDischarge,
+                )
+            }
         }
     }
 }

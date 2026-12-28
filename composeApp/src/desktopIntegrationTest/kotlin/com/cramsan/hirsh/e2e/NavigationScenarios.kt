@@ -270,6 +270,15 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertAsksBeforeLosing("hc_field_edad", leaveWith = "encounter_close_button", endsOn = "hosp_open_hc_button")
     }
 
+    /** EXIT-11, for another section of the Historia Clinica, which would drop what isn't saved in this one. */
+    @Test
+    fun openingAnotherSectionAsksFirst() {
+        openStay()
+        driver.clickTag("hosp_open_hc_button")
+        driver.type("hc_field_edad", "A medio escribir")
+        assertAsksBeforeLosing("hc_field_edad", leaveWith = "hc_nav_MOTIVO_INGRESO", endsOn = "hc_motivo_option_riesgoSuicida")
+    }
+
     /** EXIT-11, for an admission */
     @Test
     fun leavingAHalfFilledAdmissionAsksFirst() {

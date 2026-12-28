@@ -51,6 +51,7 @@ import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenMessage
@@ -242,40 +243,42 @@ internal fun NuevaEvolucionScreenContent(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
                 Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container")) {
-                    when (uiState.selectedTab) {
-                        EvolucionTab.EVOLUCION -> EvolucionPanel(
-                            uiState = uiState,
-                            onSubjectiveChange = onSubjectiveChange,
-                            onObjectiveChange = onObjectiveChange,
-                            onAssessmentChange = onAssessmentChange,
-                            onPlanChange = onPlanChange,
-                            onRxChange = onRxChange,
-                            onPaChange = onPaChange,
-                            onFcChange = onFcChange,
-                            onFrChange = onFrChange,
-                            onTempChange = onTempChange,
-                            onSatO2Change = onSatO2Change,
-                            onFio2Change = onFio2Change,
-                            onDxCodigoChange = onDxCodigoChange,
-                            onDxDescripcionChange = onDxDescripcionChange,
-                            onRemoveDxRow = onRemoveDxRow,
-                            onAddDxRow = onAddDxRow,
-                            onPronosticoChange = onPronosticoChange,
-                            onResultadoEvolucionChange = onResultadoEvolucionChange,
-                            prescriptionCallbacks = prescriptionCallbacks,
-                        )
-                        EvolucionTab.EXAMENES -> ExamenesPanel(
-                            uiState = uiState,
-                            onExamTipoChange = onExamTipoChange,
-                            onExamNombreChange = onExamNombreChange,
-                            onExamResultadoChange = onExamResultadoChange,
-                            onExamUnidadChange = onExamUnidadChange,
-                            onExamReferenciaChange = onExamReferenciaChange,
-                            onExamFechaChange = onExamFechaChange,
-                            onRemoveExamRow = onRemoveExamRow,
-                            onAddExamRow = onAddExamRow,
-                            onExamenesObsChange = onExamenesObsChange,
-                        )
+                    LockedFields(uiState.isSaving) {
+                        when (uiState.selectedTab) {
+                            EvolucionTab.EVOLUCION -> EvolucionPanel(
+                                uiState = uiState,
+                                onSubjectiveChange = onSubjectiveChange,
+                                onObjectiveChange = onObjectiveChange,
+                                onAssessmentChange = onAssessmentChange,
+                                onPlanChange = onPlanChange,
+                                onRxChange = onRxChange,
+                                onPaChange = onPaChange,
+                                onFcChange = onFcChange,
+                                onFrChange = onFrChange,
+                                onTempChange = onTempChange,
+                                onSatO2Change = onSatO2Change,
+                                onFio2Change = onFio2Change,
+                                onDxCodigoChange = onDxCodigoChange,
+                                onDxDescripcionChange = onDxDescripcionChange,
+                                onRemoveDxRow = onRemoveDxRow,
+                                onAddDxRow = onAddDxRow,
+                                onPronosticoChange = onPronosticoChange,
+                                onResultadoEvolucionChange = onResultadoEvolucionChange,
+                                prescriptionCallbacks = prescriptionCallbacks,
+                            )
+                            EvolucionTab.EXAMENES -> ExamenesPanel(
+                                uiState = uiState,
+                                onExamTipoChange = onExamTipoChange,
+                                onExamNombreChange = onExamNombreChange,
+                                onExamResultadoChange = onExamResultadoChange,
+                                onExamUnidadChange = onExamUnidadChange,
+                                onExamReferenciaChange = onExamReferenciaChange,
+                                onExamFechaChange = onExamFechaChange,
+                                onRemoveExamRow = onRemoveExamRow,
+                                onAddExamRow = onAddExamRow,
+                                onExamenesObsChange = onExamenesObsChange,
+                            )
+                        }
                     }
                 }
             }

@@ -96,6 +96,16 @@ private data class FormState(
     val error: String? = null,
 )
 
+/** Drops the overrides that [saved] holds, keeping what was typed, or the section opened, during the save. */
+private fun FormState.withoutSaved(saved: HistoriaClinicaUiState): FormState = if (activeSection != saved.activeSection) {
+    this
+} else {
+    copy(
+        fieldOverrides = fieldOverrides.filter { (key, value) -> value != saved.fieldValues[key] },
+        motivoOverrides = motivoOverrides.takeIf { it != saved.motivoIngresoDraft },
+    )
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoriaClinicaViewModel(
     private val patientRepository: PatientRepository,
@@ -268,7 +278,7 @@ class HistoriaClinicaViewModel(
         viewModelScope.launch {
             try {
                 clinicalNoteRepository.saveHistoriaClinicaSection(ids.hospId, state.activeSection, data)
-                formState.update { it.copy(isSaving = false, fieldOverrides = emptyMap(), motivoOverrides = null) }
+                formState.update { it.withoutSaved(state).copy(isSaving = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

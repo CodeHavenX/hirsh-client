@@ -23,6 +23,7 @@ import com.cramsan.hirsh.ui.components.AllergyActions
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ReadOnlyField
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
@@ -99,18 +100,20 @@ internal fun EditPatientScreenContent(
             uiState.isLoading -> ScreenMessage("Cargando...")
             uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry)
             patient == null -> ScreenMessage("Paciente no encontrado")
-            else -> EditPatientForm(
-                uiState = uiState,
-                patientName = patient.fullName,
-                onCancel = onCancel,
-                onFirstNameChange = onFirstNameChange,
-                onLastNameChange = onLastNameChange,
-                onSecondLastNameChange = onSecondLastNameChange,
-                onPhoneChange = onPhoneChange,
-                onBloodTypeChange = onBloodTypeChange,
-                onSave = onSave,
-                allergyActions = allergyActions,
-            )
+            else -> LockedFields(uiState.isSaving) {
+                EditPatientForm(
+                    uiState = uiState,
+                    patientName = patient.fullName,
+                    onCancel = onCancel,
+                    onFirstNameChange = onFirstNameChange,
+                    onLastNameChange = onLastNameChange,
+                    onSecondLastNameChange = onSecondLastNameChange,
+                    onPhoneChange = onPhoneChange,
+                    onBloodTypeChange = onBloodTypeChange,
+                    onSave = onSave,
+                    allergyActions = allergyActions,
+                )
+            }
         }
     }
 }
