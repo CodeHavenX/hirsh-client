@@ -118,6 +118,7 @@ fun SuspendTreatmentDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = instantDialogProperties(),
         title = { Text("Suspender · ${suspension.treatment.drugName}", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

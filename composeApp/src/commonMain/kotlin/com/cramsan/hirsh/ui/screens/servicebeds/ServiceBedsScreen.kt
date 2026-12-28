@@ -49,6 +49,7 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TableAction
 import com.cramsan.hirsh.ui.components.TableActions
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissWarn
 import com.cramsan.hirsh.util.formatDate
@@ -198,6 +199,7 @@ private fun AddBedsDialogView(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
+        properties = instantDialogProperties(),
         title = { Text("Agregar camas", fontWeight = FontWeight.Bold) },
         text = { AddBedsForm(dialog, onNumbersChange, onConfirm) },
         confirmButton = {

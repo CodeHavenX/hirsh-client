@@ -46,6 +46,7 @@ import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TableAction
 import com.cramsan.hirsh.ui.components.TableActions
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
@@ -226,6 +227,7 @@ private fun AddAccountDialog(
     val form = dialog.form
     AlertDialog(
         onDismissRequest = onCloseDialog,
+        properties = instantDialogProperties(),
         title = { Text("Agregar cuenta", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -334,6 +336,7 @@ private fun EditAccountDialog(
 ) {
     AlertDialog(
         onDismissRequest = onCloseDialog,
+        properties = instantDialogProperties(),
         title = { Text("Editar cuenta · ${dialog.account.name}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -450,6 +453,7 @@ private fun ResetPasswordDialog(
     val password = dialog.temporaryPassword
     AlertDialog(
         onDismissRequest = onCloseDialog,
+        properties = instantDialogProperties(),
         title = { Text("Reset contraseña · ${dialog.account.name}", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -502,6 +506,7 @@ private fun DeactivateAccountDialog(
 ) {
     AlertDialog(
         onDismissRequest = onCloseDialog,
+        properties = instantDialogProperties(),
         title = { Text("Desactivar cuenta", fontWeight = FontWeight.Bold) },
         text = {
             Text(

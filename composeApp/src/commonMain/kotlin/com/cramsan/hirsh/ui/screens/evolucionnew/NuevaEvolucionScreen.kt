@@ -59,6 +59,7 @@ import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
@@ -286,6 +287,7 @@ internal fun NuevaEvolucionScreenContent(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = onDismissDiscardDialog,
+            properties = instantDialogProperties(),
             title = { Text("Descartar evolucion") },
             text = { Text("¿Descartar esta evolucion? Se perderan todos los datos ingresados.") },
             confirmButton = {

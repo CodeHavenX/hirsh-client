@@ -47,6 +47,7 @@ import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
@@ -338,6 +339,7 @@ private fun QuestionCard(
 private fun SuicideRiskConfirmation(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = instantDialogProperties(),
         title = { Text("Alerta de riesgo suicida", fontWeight = FontWeight.Bold, color = HissWarn) },
         text = {
             Text(

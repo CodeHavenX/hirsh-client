@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.cramsan.hirsh.model.HcSectionKey
 import com.cramsan.hirsh.model.HistoriaClinica
 import com.cramsan.hirsh.model.MotivoIngreso
@@ -61,6 +60,7 @@ import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
 import com.cramsan.hirsh.ui.forms.LeaveGuard
 import com.cramsan.hirsh.ui.forms.leaveGuard
@@ -176,7 +176,7 @@ internal fun HistoriaClinicaScreenContent(
                 if (uiState.showPrintPreview) {
                     Dialog(
                         onDismissRequest = onClosePrintPreview,
-                        properties = DialogProperties(usePlatformDefaultWidth = false),
+                        properties = instantDialogProperties(usePlatformDefaultWidth = false),
                     ) {
                         HistoriaClinicaPrintable(
                             patient = patient,

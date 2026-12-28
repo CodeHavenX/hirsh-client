@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.NoteStatus
 import com.cramsan.hirsh.model.toDisplayLabel
@@ -57,6 +56,7 @@ import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.components.plainTextClipEntry
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -165,7 +165,7 @@ internal fun EvolucionViewScreenContent(
                 if (uiState.showPrintPreview) {
                     Dialog(
                         onDismissRequest = onClosePrintPreview,
-                        properties = DialogProperties(usePlatformDefaultWidth = false),
+                        properties = instantDialogProperties(usePlatformDefaultWidth = false),
                     ) {
                         EvolucionPrintable(
                             patient = patient,

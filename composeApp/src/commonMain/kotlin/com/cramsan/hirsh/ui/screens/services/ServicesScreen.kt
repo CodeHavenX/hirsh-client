@@ -48,6 +48,7 @@ import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TableAction
 import com.cramsan.hirsh.ui.components.TableActions
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
@@ -196,6 +197,7 @@ private fun EditServiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onClose,
+        properties = instantDialogProperties(),
         title = {
             Text(
                 dialog.service?.let { "Editar servicio · ${it.details.name}" } ?: "Agregar servicio",
@@ -277,6 +279,7 @@ private fun Hint(text: String) {
 private fun DeactivateServiceDialog(dialog: ServiceDialog.Deactivate, onConfirm: () -> Unit, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
+        properties = instantDialogProperties(),
         title = { Text("Desactivar servicio", fontWeight = FontWeight.Bold) },
         text = {
             Text(

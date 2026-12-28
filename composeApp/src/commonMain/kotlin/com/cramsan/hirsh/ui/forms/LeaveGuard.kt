@@ -16,6 +16,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.cramsan.hirsh.ui.components.instantDialogProperties
 
 /**
  * Asks before an action that loses what was typed in a form. A ViewModel so that it lives as long as
@@ -66,6 +67,7 @@ fun LeaveDialog(guard: LeaveGuard) {
     if (!guard.isAsking) return
     AlertDialog(
         onDismissRequest = guard::stay,
+        properties = instantDialogProperties(),
         title = { Text("Hay datos sin guardar") },
         text = { Text("Si continuas, se perdera lo que escribiste y no guardaste.") },
         confirmButton = {
