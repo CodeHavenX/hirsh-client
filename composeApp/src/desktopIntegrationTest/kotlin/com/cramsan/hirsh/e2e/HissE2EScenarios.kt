@@ -561,7 +561,7 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
     @Test
     fun signingAHistoriaClinicaWaitsForWhatIsNotSaved() {
         val stay = ServerFixtures.stay()
-        driver.loginAsAdmin()
+        driver.login(ServerFixtures.account(StaffRole.ATTENDING_PHYSICIAN, canSign = true))
         driver.openOnlyStay(stay.patient)
         driver.writeHistoriaClinica()
 
