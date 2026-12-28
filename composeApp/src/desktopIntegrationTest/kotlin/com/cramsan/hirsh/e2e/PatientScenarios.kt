@@ -66,6 +66,28 @@ abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitUntil { it.containsText(existing.fullName) }
     }
 
+    /** PAT-7: the loaded list doesn't have them, as it can miss some patients (hirsh #26). */
+    @Test
+    fun aPossibleDuplicateMissingFromTheLoadedListIsFound() {
+        openRegistration()
+        val lastName = "Repetido${System.nanoTime()}"
+        val existing = ServerFixtures.patient(lastName)
+        listOf(
+            Triple("register_last_name_field", lastName, "register_first_name_field"),
+            Triple("register_mrn_field", existing.medicalRecordNumber, "register_first_name_field"),
+            Triple("register_dni_field", existing.documentNumber, "register_phone_field"),
+        ).forEach { (field, value, next) ->
+            driver.type(field, value)
+            driver.clickTag(next)
+            driver.waitForTag("register_duplicate_view_existing_link")
+            assertTrue(driver.getHierarchy().containsText(existing.fullName))
+
+            driver.type(field, "0")
+            driver.clickTag(next)
+            driver.waitUntil { !it.containsTag("register_duplicate_view_existing_link") }
+        }
+    }
+
     /** EXIT-11, for editing a patient */
     @Test
     fun leavingAHalfFilledEditAsksFirst() {

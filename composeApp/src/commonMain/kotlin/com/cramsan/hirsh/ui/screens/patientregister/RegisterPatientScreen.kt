@@ -154,6 +154,7 @@ internal fun RegisterPatientScreenContent(
                         enabled = editable,
                         error = uiState.fieldErrors[RegisterField.MEDICAL_RECORD_NUMBER],
                         modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.MEDICAL_RECORD_NUMBER)
+                            .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                             .testTag("register_mrn_field"),
                     )
                     FormTextField(
@@ -183,6 +184,7 @@ internal fun RegisterPatientScreenContent(
                         enabled = editable,
                         error = uiState.fieldErrors[RegisterField.SECOND_LAST_NAME],
                         modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.SECOND_LAST_NAME)
+                            .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
                             .testTag("register_second_last_name_field"),
                     )
                     FormTextField(

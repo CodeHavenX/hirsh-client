@@ -25,6 +25,7 @@ import com.cramsan.hirsh.ui.forms.requiredText
 import com.cramsan.hirsh.ui.forms.toFieldErrors
 import com.cramsan.hirsh.util.Clock
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,6 +79,32 @@ data class RegisterPatientUiState(
                     .any { it.isNotBlank() }
         }
 }
+
+private fun RegisterPatientUiState.exactDuplicateIn(patients: List<Patient>): Patient? {
+    val document = documentNumber.trim()
+    val record = medicalRecordNumber.trim()
+    return patients.find { document.isNotEmpty() && it.documentNumber == document }
+        ?: patients.find { record.isNotEmpty() && it.medicalRecordNumber == record }
+}
+
+private fun RegisterPatientUiState.duplicateIn(patients: List<Patient>): Patient? {
+    val name = typedName()
+    return exactDuplicateIn(patients) ?: patients.find { name.isNotEmpty() && it.fullName.contains(name, ignoreCase = true) }
+}
+
+private fun RegisterPatientUiState.typedName() = assembleFullName(firstName.trim(), lastName.trim(), secondLastName.trim())
+
+/**
+ * The server looks for a text in each of a patient's names separately, so the whole name would find nobody. Single
+ * words do, whichever field they were typed in. The last names go first, as fewer people share them.
+ */
+private fun RegisterPatientUiState.nameSearches(): List<String> =
+    listOf(lastName, secondLastName, firstName)
+        .mapNotNull { name -> name.split(" ").maxByOrNull { it.length }?.takeIf { it.isNotEmpty() } }
+        .distinct()
+
+private fun RegisterPatientUiState.hasSameIdentityAs(other: RegisterPatientUiState): Boolean =
+    documentNumber == other.documentNumber && medicalRecordNumber == other.medicalRecordNumber && typedName() == other.typedName()
 
 /** The fields of the registration form that can be invalid, in screen order. */
 enum class RegisterField {
@@ -199,19 +226,51 @@ class RegisterPatientViewModel(
         state.allergyDraft?.let { state.copy(allergyDraft = transform(it)) } ?: state
     }
 
+    private var duplicateJob: Job? = null
+
     /**
-     * Mirrors the prototype's checkDuplicate(): a name substring match or an
-     * exact DNI match against existing patients. Called on name/DNI blur,
-     * not on every keystroke.
+     * Warns about a patient with the same document or record number, or else with the name typed in theirs.
+     * Called on blur, not on every keystroke. The loaded list answers at once, but it can miss patients
+     * (see [PatientRepository.search]), so the server is asked too. Without an answer from it the form goes on
+     * as usual: registering is refused anyway if the document or record number is taken.
      */
     fun checkDuplicate() {
-        val state = _uiState.value
-        val name = assembleFullName(state.firstName, state.lastName, state.secondLastName)
-        val match = patientRepository.patients.value.find { patient ->
-            (name.isNotBlank() && patient.fullName.contains(name, ignoreCase = true)) ||
-                (state.documentNumber.isNotBlank() && patient.documentNumber == state.documentNumber)
+        val asked = _uiState.value
+        if (asked.isLocked || asked.registeredPatientId != null) return
+        duplicateJob?.cancel()
+        val listed = patientRepository.patients.value
+        // Not while saving: by then the list can have the very patient being registered.
+        if (!asked.isSaving) {
+            // The current warning may be about someone only the server knows of.
+            _uiState.update { it.copy(duplicateWarning = it.duplicateIn(listOfNotNull(it.duplicateWarning) + listed)) }
         }
-        _uiState.update { it.copy(duplicateWarning = match) }
+        duplicateJob = viewModelScope.launch {
+            val found = try {
+                searchDuplicate(asked, listed)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            } ?: return@launch
+            _uiState.first { !it.isSaving }
+            _uiState.update {
+                val stillApplies = it.hasSameIdentityAs(asked) && !it.isLocked && it.registeredPatientId == null
+                if (stillApplies) it.copy(duplicateWarning = found) else it
+            }
+        }
+    }
+
+    /** Who the server knows of that is a better match for [asked] than anyone [listed], if there is someone. */
+    private suspend fun searchDuplicate(asked: RegisterPatientUiState, listed: List<Patient>): Patient? {
+        if (asked.exactDuplicateIn(listed) != null) return null
+        listOf(asked.documentNumber, asked.medicalRecordNumber).map { it.trim() }.filter { it.isNotEmpty() }.forEach { number ->
+            asked.exactDuplicateIn(patientRepository.search(number))?.let { return it }
+        }
+        if (asked.duplicateIn(listed) != null) return null
+        asked.nameSearches().forEach { word ->
+            asked.duplicateIn(patientRepository.search(word))?.let { return it }
+        }
+        return null
     }
 
     fun register() {

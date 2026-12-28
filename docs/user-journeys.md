@@ -198,7 +198,7 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | PAT-4 | Registering with blank fields marks each one that is missing | ✅ `test09` |
 | PAT-5 | A registered patient opens with the data that was typed | ✅ `test11` |
 | PAT-6 | Registering with allergies saves each one | ✅ `test11b` |
-| PAT-7 | A possible duplicate is warned about, with a link to the existing patient | ✅ `test10` |
+| PAT-7 | A possible duplicate is warned about, with a link to the existing patient | ✅ `test10`, and `aPossibleDuplicateMissing…` for one the loaded list misses |
 | PAT-8 | A record number or document already in use is explained | ✅ `aNumberAlready…` |
 | PAT-9 | Editing the phone saves it | ✅ `test12` |
 | PAT-10 | Editing the name and blood type saves them | ✅ `editingTheName…` |

@@ -27,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +37,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
@@ -56,7 +59,24 @@ private val existingPatient = Patient(
 private class FakePatientRepository(patients: List<Patient> = listOf(existingPatient)) : PatientRepository {
     private val _patients = MutableStateFlow(patients)
     override val patients: StateFlow<List<Patient>> = _patients.asStateFlow()
-    override suspend fun search(text: String): List<Patient> = error("not used here")
+
+    /** Patients the server has and [patients] misses. */
+    var unlisted: List<Patient> = emptyList()
+    var searchFailure: Exception? = null
+
+    /** While set, the server doesn't answer until it completes. */
+    var searchGate: CompletableDeferred<Unit>? = null
+    val searches = mutableListOf<String>()
+
+    /** Like the backend, matches each name on its own and never the whole name. */
+    override suspend fun search(text: String): List<Patient> {
+        searches += text
+        searchGate?.await()
+        searchFailure?.let { throw it }
+        return (patients.value + unlisted).filter { patient ->
+            (patient.fullName.split(" ") + patient.documentNumber + patient.medicalRecordNumber).any { it.contains(text, ignoreCase = true) }
+        }
+    }
     override suspend fun refresh() = Unit
     override fun getPatient(id: String): Flow<Patient?> = patients.map { list -> list.find { it.id == id } }
 
@@ -269,6 +289,111 @@ class RegisterPatientViewModelTest {
             assertNull(awaitItem().duplicateWarning)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun `checkDuplicate finds on the server who the loaded list misses`() = runTest(dispatcher) {
+        val edits = listOf<(RegisterPatientViewModel) -> Unit>(
+            { it.onNationalIdChange(" 45678901 ") },
+            { it.onMedicalRecordNumberChange("HC-00142") },
+            { it.onLastNameChange("gonzalez") },
+            { it.onFirstNameChange("Maria"); it.onLastNameChange("Gonzalez Huerta") },
+        )
+        edits.forEachIndexed { index, edit ->
+            val repository = FakePatientRepository(patients = emptyList()).apply { unlisted = listOf(existingPatient) }
+            val viewModel = RegisterPatientViewModel(repository, FixedClock)
+            edit(viewModel)
+            viewModel.checkDuplicate()
+            advanceUntilIdle()
+            assertEquals(existingPatient, viewModel.uiState.value.duplicateWarning, "edit $index")
+        }
+    }
+
+    @Test
+    fun `an exact document or record number wins over a name`() = runTest(dispatcher) {
+        val namesake = existingPatient.copy(id = "namesake", medicalRecordNumber = "HC-9", documentNumber = "11111111")
+        val byDocument = FakePatientRepository(listOf(namesake)).apply { unlisted = listOf(existingPatient) }
+        val viewModel = RegisterPatientViewModel(byDocument, FixedClock)
+        viewModel.onFirstNameChange("Maria")
+        viewModel.onNationalIdChange("45678901")
+
+        viewModel.checkDuplicate()
+        assertEquals(namesake, viewModel.uiState.value.duplicateWarning, "the loaded list answers at once")
+        advanceUntilIdle()
+        assertEquals(existingPatient, viewModel.uiState.value.duplicateWarning)
+
+        val byRecord = RegisterPatientViewModel(FakePatientRepository(listOf(namesake, existingPatient)), FixedClock)
+        byRecord.onFirstNameChange("Maria")
+        byRecord.onMedicalRecordNumberChange("HC-00142")
+        byRecord.checkDuplicate()
+        assertEquals(existingPatient, byRecord.uiState.value.duplicateWarning)
+    }
+
+    @Test
+    fun `a partial document or record number is no duplicate`() = runTest(dispatcher) {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
+        viewModel.onNationalIdChange("4567")
+        viewModel.onMedicalRecordNumberChange("HC-001")
+        viewModel.checkDuplicate()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.duplicateWarning)
+    }
+
+    @Test
+    fun `a late answer is dropped once what it was asked for has changed`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakePatientRepository(patients = emptyList()).apply {
+            unlisted = listOf(existingPatient)
+            searchGate = gate
+        }
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
+        viewModel.onNationalIdChange("45678901")
+        viewModel.checkDuplicate()
+        runCurrent()
+        viewModel.onNationalIdChange("45678902")
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("45678901"), repository.searches)
+        assertNull(viewModel.uiState.value.duplicateWarning)
+    }
+
+    @Test
+    fun `the patient just registered is not a duplicate of themselves`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakePatientRepository().apply {
+            searchGate = gate
+            failingDescriptions += "Penicilina"
+        }
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
+        fillRequiredFields(viewModel)
+        addLocalAllergy(viewModel, AllergyType.MEDICATION, "Penicilina")
+        viewModel.checkDuplicate()
+        runCurrent()
+        viewModel.register()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        // The fields lose the focus as the form is locked.
+        viewModel.checkDuplicate()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isLocked)
+        assertNull(viewModel.uiState.value.duplicateWarning)
+    }
+
+    @Test
+    fun `registering is still possible when the server can't be asked for duplicates`() = runTest(dispatcher) {
+        val repository = FakePatientRepository().apply { searchFailure = RuntimeException("Connection refused") }
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
+        fillRequiredFields(viewModel)
+        viewModel.checkDuplicate()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.duplicateWarning)
+        assertNull(viewModel.uiState.value.error)
+
+        viewModel.register()
+        advanceUntilIdle()
+        assertEquals("new-patient-id", viewModel.uiState.value.registeredPatientId)
     }
 
     private fun addLocalAllergy(
