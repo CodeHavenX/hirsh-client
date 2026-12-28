@@ -74,7 +74,12 @@ private class EmptyCatalog : AdmissionCatalogRepository {
 
 private class SignedInAdmin : SessionRepository {
     override val session = MutableStateFlow<Session?>(
-        Session("admin", "Admin", permissions = setOf(Permission.CATALOG_MANAGE.name, Permission.USER_MANAGE.name)),
+        Session(
+            "admin",
+            "Admin",
+            permissions = setOf(Permission.PATIENT_READ, Permission.EPISODE_WRITE, Permission.CATALOG_MANAGE, Permission.USER_MANAGE)
+                .map { it.name }.toSet(),
+        ),
     )
     override val isRestoring = MutableStateFlow(false)
 
