@@ -13,15 +13,15 @@ a real backend and database (see "Running the test suite against a real backend"
 |---|---|
 | ✅ | Written and passing. The scenario's name is given. |
 | ⬜ | To write. We expect the app to pass. |
-| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D5 refer to the [decisions](#decisions). |
+| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D10 refer to the [decisions](#decisions). |
 | ⛔ | Can't be tested yet; the reason is given. |
 
 A test is done when it passes everywhere it runs; see the next section. If it only makes sense in some
 places, it says so.
 
-Names such as `test05` are in `HissE2EScenarios.kt`, and the others in `RoleScenarios.kt`,
-`NavigationScenarios.kt` and `FailureScenarios.kt`. Tests that start from the server's side are named
-in full.
+Names such as `test05` are in `HissE2EScenarios.kt`, and the others there too or in `RoleScenarios.kt`,
+`NavigationScenarios.kt`, `LeavingTheAppScenarios.kt` and `FailureScenarios.kt`. Tests that start from
+the server's side are named in full.
 
 ## Where every test runs
 
@@ -38,8 +38,26 @@ The names of the test classes say where they run: `WebPhoneRolesTest` is the rol
 size of a phone, and `DesktopRolesTest` the roles in the installed app at its usual size. To run one
 size, use for example `scripts/live-tests.sh --tests '*Phone*'`.
 
-A new group of tests goes into a `…Scenarios` class, with a class for each of the six places. The
-statuses below are for the desktop size.
+A new group of tests goes into a `…Scenarios` class, with a class for each of the six places.
+
+### Last complete run
+
+On 2026-12-27, against the backend at commit `29b8d83`, in 1 hour 33 minutes. The number of tests that passed:
+
+| Classes | Installed: phone | tablet | desktop | Browser: phone | tablet | desktop |
+|---|---|---|---|---|---|---|
+| `…E2ETest` | 27 | 27 | 27 | 27 | 27 | 27 |
+| `…NavigationTest` | 20 | 20 | 20 | 20 | 20 (1) | 20 (1) |
+| `…RolesTest` | 13 | 13 | 13 | 13 | 13 | 13 |
+| `…FailuresTest` | 2 | 2 | 2 | 2 | 2 | 2 |
+| `…WindowCloseTest`, `…TabCloseTest` | 3 | 3 | 3 | 3 | 3 | 3 |
+| `…CollapsedMenuTest` | 1 | 1 | – | 1 | 1 | – |
+
+(1) `bedsCanBeAdded…` failed in the complete run, as the test didn't scroll a long dropdown. It was
+corrected, and then every `…NavigationTest` passed at all sizes.
+
+Two more tests of each `…E2ETest` are switched off with `@Ignore`: `test02` and `test15b`. Another 17
+tests, mostly of the network layer against the real backend, have no size, and passed.
 
 ## Order of work
 
@@ -82,6 +100,7 @@ the server would refuse should not be there.
 | Apply a scale | ✓ | ✓ | ✓ | – | ✓ | – |
 | Download a PDF | ✓ | ✓ | – | – | ✓ | – |
 | See who accessed a record | ✓ | – | – | – | – | ✓ |
+| See the accesses to all records ("Registro de accesos" in the menu) | ✓ | – | – | – | – | ✓ |
 | Manage accounts | ✓ | – | – | – | – | – |
 | Manage services and beds | ✓ | – | – | – | – | – |
 
@@ -131,6 +150,8 @@ the server would refuse should not be there.
 | EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ✅ `cancellingAnAccountDialog…`, `cancellingAServiceOrBedDialog…`, `cancellingASuspension…` |
 | EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
 | EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…`, `leavingAHalfFilled…` and, between sections of the Historia Clinica, `openingAnotherSection…`; `AdmissionTripTest` for going back with Esc, and for the menu of a page opened from the admission |
+| EXIT-12 | Closing the window of the installed app on a half-filled form asks first, and doesn't on an untouched or saved one | ✅ `closingTheWindow…` (desktop only) |
+| EXIT-13 | Closing or reloading the browser's tab, or going back in the browser, asks first in the same cases | ✅ `leavingTheTab…` (browser only) |
 
 ## 4. Features
 
@@ -179,6 +200,7 @@ the server would refuse should not be there.
 | PAT-13 | A record with an open stay shows it and doesn't offer another admission | ✅ `test06` |
 | PAT-14 | After a discharge, the record offers a new admission and keeps the old stay | ⬜ |
 | PAT-15 | The access history lists real visits to that patient | ✅ `test08` |
+| PAT-16 | Searching finds a patient that the list is missing. The server can leave some out of the list when there are over 100 patients and several share a name | ✅ `PatientListViewModelTest`; not on purpose in a live test, but the complete run passes 100 patients |
 
 ### 4.4 Admission and stay
 
@@ -207,6 +229,7 @@ the server would refuse should not be there.
 | HC-5 | Once signed, it can be read but not changed | ⬜ |
 | HC-6 | The print preview opens and closes | ⬜ |
 | HC-7 | Once signed, it downloads as a PDF | ⬜ |
+| HC-8 | With unsaved text in the open section, "Firmar" can't be used and the page says to save first | ✅ `signingAHistoriaClinica…` |
 
 ### 4.6 Notes (evoluciones)
 
@@ -272,6 +295,13 @@ the server would refuse should not be there.
 | BED-4 | Only available beds are offered when admitting | ⬜ |
 | BED-5 | An occupied bed shows its patient and can't be changed | ⬜ |
 
+### 4.11 Registro de accesos
+
+| ID | Test | Status |
+|---|---|---|
+| AUDIT-1 | An auditor pages through the accesses to all records, 50 at a time, and back | ✅ `auditorPages…` |
+| AUDIT-2 | The accesses can be filtered by patient, by day and by kind of action | ✅ `auditorFilters…`; by user in `AccessHistoryViewModelTest` |
+
 ## 5. When things go wrong
 
 | ID | Test | Status |
@@ -294,6 +324,15 @@ What the app should do where its code didn't settle it. Agreed on 2026-12-27.
 | D4 | A temporary password must be changed before anything else can be opened |
 | D5 | A note can't be added after discharge: the button is hidden |
 | D6 | The role table is used as it is, but **someone from the hospital still has to confirm it**. Nursing can sign but not admit, for example, and signing takes a CMP number, which nurses don't normally have |
+| D7 | "Firmar" is blocked while the open section of the Historia Clinica has unsaved text, with a message to save it first |
+| D8 | Leaving the app with a half-filled form (D3) asks first too. The installed app asks itself; in a browser, the browser does, in its own words. The browser's back button leaves the app, as the app has no history there |
+| D9 | Administrators keep "Registro de accesos" in their menu, like auditors |
+| D10 | "Registro de accesos" has pages and filters, those the server has. Its days should be local days. That is decided, but waits on the backend's PR #27: until then they are days in UTC, and the page says so |
+
+### Open questions
+
+- **May an auditor see the names of the staff and patients in "Registro de accesos"?** The page shows
+  shortened ids until the hospital decides. The server doesn't give auditors the names either.
 
 ## Not covered here
 

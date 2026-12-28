@@ -216,7 +216,7 @@ the real app, on desktop and in a browser, at phone, tablet and desktop size, an
 [docs/user-journeys.md](docs/user-journeys.md) lists what they cover.
 
 ```
-scripts/live-tests.sh                                 # every live test, over 20 minutes
+scripts/live-tests.sh                                 # every live test, about an hour and a half
 scripts/live-tests.sh --tests '*DesktopRolesTest'     # only some
 scripts/live-tests.sh --tests '*Phone*'               # one screen size: Phone or Tablet
 ```
