@@ -45,16 +45,17 @@ A new group of tests goes into a `…Scenarios` class, with a class for each of 
 
 ### Last complete run
 
-On 2026-12-28, against the backend at commit `29b8d83`, at all three sizes, as two runs at the same time:
+On 2026-12-28, with the app at commit `7594829`, at all three sizes, as two runs at the same time. The backend was
+its `main` (`29b8d83`) together with its pull requests #27, #28 and #29, which weren't merged yet:
 
 | Run | Passed | Failed | Skipped | Time |
 |---|---|---|---|---|
-| Installed app: `--tests '*.Desktop*'` | 361 | 1 | 0 | 1 h 7 min |
-| Browser and network layer: `--tests '*.Web*' --tests '*RealBackend*' --tests '*UnreachableBackendTest'` | 357 | 1 | 0 | 1 h 26 min |
+| Installed app: `--tests '*.Desktop*'` | 395 | 0 | 0 | 1 h 15 min |
+| Browser and network layer: `--tests '*.Web*' --tests '*RealBackend*' --tests '*UnreachableBackendTest'` | 390 | 1 | 0 | 1 h 36 min |
 
-Both failures were `openingAPossibleDuplicate…` at tablet size: the app only looked for duplicates in
-the patients it had loaded. It now asks the server too, and that test and the new
-`aPossibleDuplicateMissing…` then passed at all sizes on both platforms. The complete run wasn't repeated.
+The failure was `WebTabCloseTest.leavingTheTabOnceTheFormIsSaved…`: a click on a patient in the list, after the
+page was reloaded, didn't open their record. The cause is unknown. The test then passed 16 times in a row, but on its
+own with an almost empty database, so if a click gets lost there again, it deserves a closer look.
 
 ## Order of work
 
