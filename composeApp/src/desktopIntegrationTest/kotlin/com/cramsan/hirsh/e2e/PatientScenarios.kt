@@ -248,7 +248,16 @@ abstract class PatientWindowCloseScenarios(private val desktop: DesktopApp) : Li
     }
 
     @Test
-    fun closingTheWindowOnAnUntouchedPatientFormDoesNotAsk() {
+    fun closingTheWindowOnAnUntouchedRegistrationDoesNotAsk() {
+        driver.loginAsAdmin()
+        driver.clickTag("patient_register_button")
+        driver.waitForTag("register_mrn_field")
+        desktop.closeWindow()
+        assertCloses()
+    }
+
+    @Test
+    fun closingTheWindowOnAnUntouchedEditDoesNotAsk() {
         val patient = ServerFixtures.patient()
         driver.loginAsAdmin()
         driver.openRecord(patient)
