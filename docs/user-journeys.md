@@ -166,7 +166,7 @@ the server would refuse should not be there.
 | AUTH-8 | A blank password change shows which fields are missing | ✅ `test15` |
 | AUTH-9 | A password change works: the new password signs in and the old one doesn't | ✅ `aPasswordIsChanged…` |
 | AUTH-10 | A wrong current password is explained | ✅ `aPasswordIsChanged…` |
-| AUTH-11 | Whoever signs in with a temporary password must choose a new one | ⛔ D4: the server doesn't tell who has a temporary password. `POST /auth/login` and `GET /auth/me` need to say so, until the password is changed |
+| AUTH-11 | Whoever has a temporary password must choose a new one before anything else opens: after signing in, after reopening the app, and in a session already open when an administrator resets it | ✅ `aTemporaryPassword…`, `aResetPassword…`; both need a backend with [hirsh#29](https://github.com/EspinozaCarlos/hirsh/pull/29) and fail without it |
 
 ### 4.2 Connecting to a server
 
@@ -274,7 +274,7 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | ID | Test | Status |
 |---|---|---|
 | ACC-1 | A new account shows in the list | ✅ `test16` |
-| ACC-2 | The new account signs in with its temporary password | ✅ `theTemporaryPasswords…` |
+| ACC-2 | The new account signs in with its temporary password, which it then has to replace (AUTH-11) | ✅ `theTemporaryPasswords…` |
 | ACC-3 | Creating an account with blank fields, or a username already in use, is explained | ✅ `anAccountThatCannot…` |
 | ACC-4 | Editing an account saves it | ✅ `test17` |
 | ACC-5 | Resetting a password shows the new one | ✅ `test18` |
@@ -324,7 +324,7 @@ What the app should do where its code didn't settle it. Agreed on 2026-12-27.
 | D1 | An auditor gets a page of their own, listing accesses across all patients |
 | D2 | The pages opened from a half-filled admission have a back button, and the form is kept as it was |
 | D3 | Leaving a half-filled new note, Historia Clinica, admission, discharge, patient registration, patient edit or scale asks first. Only what would really be lost counts: an untouched or saved form doesn't ask |
-| D4 | A temporary password must be changed before anything else can be opened |
+| D4 | A temporary password must be changed before anything else can be opened. The server refuses everything else until then. Accounts that existed before the server knew about this aren't asked, and neither is anybody on an older server |
 | D5 | A note can't be added after discharge: the button is hidden |
 | D6 | The role table is used as it is, but **someone from the hospital still has to confirm it**. Nursing can sign but not admit, for example, and signing takes a CMP number, which nurses don't normally have |
 | D7 | "Firmar" is blocked while the open section of the Historia Clinica has unsaved text, with a message to save it first |
