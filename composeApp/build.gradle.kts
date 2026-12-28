@@ -196,6 +196,14 @@ tasks.register<Test>("desktopIntegrationTest") {
     systemProperty("e2e.webApp", layout.buildDirectory.dir("dist/wasmJs/developmentExecutable").get().asFile.absolutePath)
     systemProperty("e2e.webReports", layout.buildDirectory.dir("reports/webSmokeTest").get().asFile.absolutePath)
     systemProperty("e2e.failures", layout.buildDirectory.dir("reports/liveTestFailures").get().asFile.absolutePath)
+    // Each desktop test gives the app a home of its own, some 20 MB that nothing deletes. Kept in the
+    // build folder rather than in /tmp, which is often held in memory, and cleared around every run.
+    val temporaryFiles = layout.buildDirectory.dir("tmp/liveTests").get().asFile
+    systemProperty("java.io.tmpdir", temporaryFiles.absolutePath)
+    doFirst {
+        temporaryFiles.deleteRecursively()
+        temporaryFiles.mkdirs()
+    }
 }
 
 // CI has no OS-level Playwright dependencies preinstalled (WebE2ETest's headless browser

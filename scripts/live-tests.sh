@@ -19,7 +19,7 @@ database=
 stop() {
     if [ -n "$backend_pid" ]; then kill "$backend_pid" 2>/dev/null || true; wait "$backend_pid" 2>/dev/null || true; fi
     if [ -n "$database" ]; then docker rm -f "$database" >/dev/null; fi
-    rm -rf "$work"
+    rm -rf "$work" "$client/composeApp/build/tmp/liveTests"
 }
 trap stop EXIT
 trap 'exit 130' INT TERM
@@ -54,7 +54,7 @@ export E2E_CONNECTION_PORT=$(free_port)
 export HIRSH_ADMIN_USERNAME=admin HIRSH_ADMIN_PASSWORD=live-tests-only
 DB_PORT=$(docker port "$database" 5432/tcp | head -n 1 | sed 's/.*://') DB_PASSWORD=live-tests \
     SERVER_PORT=${E2E_SERVER_URL##*:} CORS_ALLOWED_ORIGIN="http://localhost:$E2E_WEB_PORT" STORAGE_BASE_PATH="$work/storage" \
-    java -Xmx512m -jar "$work/backend.jar" >"$work/backend.log" 2>&1 &
+    java -Xmx512m -Djava.io.tmpdir="$work" -jar "$work/backend.jar" >"$work/backend.log" 2>&1 &
 backend_pid=$!
 wait_for "The backend" 120 curl -s -o /dev/null "$E2E_SERVER_URL/actuator/health"
 

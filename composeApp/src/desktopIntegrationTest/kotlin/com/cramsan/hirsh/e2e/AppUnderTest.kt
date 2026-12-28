@@ -110,6 +110,9 @@ class DesktopApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTe
         managedDriver?.close() ?: process?.close()
         managedDriver = null
         process = null
+        // cmp-bridge leaves the home it made for the app behind, which adds up to gigabytes over a full run.
+        File(System.getProperty("java.io.tmpdir")).listFiles { file -> file.name.startsWith("cmp-bridge-e2e-home") }
+            ?.forEach { it.deleteRecursively() }
     }
 
     /** The app and this JVM share the system clipboard. */
