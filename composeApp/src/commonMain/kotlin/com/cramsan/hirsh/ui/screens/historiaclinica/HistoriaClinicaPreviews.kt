@@ -248,6 +248,28 @@ private fun HistoriaClinicaScreenNeedsLicensePreview() {
     }
 }
 
+/** Ready to sign, once what was typed in the open section is saved. */
+@PreviewResponsive
+@Composable
+private fun HistoriaClinicaScreenUnsavedPreview() {
+    val historiaClinica = previewHistoriaClinica(partial = false)
+    HirshTheme {
+        HistoriaClinicaScreenContent(
+            uiState = previewUiState(historiaClinica).copy(canSign = true, hasUnsavedChanges = true),
+            onClose = {},
+            onOpenPrintPreview = {},
+            onClosePrintPreview = {},
+            onSelectSection = {},
+            onMotivoOptionChange = { _, _, _ -> },
+            onMotivoOtrosDetalleChange = { _, _ -> },
+            onFieldChange = { _, _ -> },
+            onSave = {},
+            onSign = {},
+            onRetry = {},
+        )
+    }
+}
+
 /** Signed: the sections stay readable, but there is nothing left to save or sign. */
 @PreviewResponsive
 @Composable

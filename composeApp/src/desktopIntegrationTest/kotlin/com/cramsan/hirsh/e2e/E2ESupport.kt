@@ -428,6 +428,15 @@ fun BridgeDriver.writeNote(subjective: String) {
 
 /** Fills in and signs the Historia Clinica of the stay that is open, and returns to it. */
 fun BridgeDriver.writeAndSignHistoriaClinica() {
+    writeHistoriaClinica()
+    clickTag("hc_sign_button")
+    waitUntil { !it.containsTag("hc_sign_button") }
+    clickTag("encounter_close_button")
+    waitForTag("hosp_discharge_button")
+}
+
+/** Fills in and saves the six sections of the Historia Clinica of the stay that is open. Ends on the last, ready to sign. */
+fun BridgeDriver.writeHistoriaClinica() {
     clickTag("hosp_open_hc_button")
     waitForTag("hc_field_edad")
     type("hc_field_edad", "34")
@@ -446,10 +455,6 @@ fun BridgeDriver.writeAndSignHistoriaClinica() {
         type(field, "E2E")
         saveHistoriaClinicaSection(completed = index + 3)
     }
-    clickTag("hc_sign_button")
-    waitUntil { !it.containsTag("hc_sign_button") }
-    clickTag("encounter_close_button")
-    waitForTag("hosp_discharge_button")
 }
 
 /** Saves the open section, whose button is below the fold, and waits for it to count as [completed]. */

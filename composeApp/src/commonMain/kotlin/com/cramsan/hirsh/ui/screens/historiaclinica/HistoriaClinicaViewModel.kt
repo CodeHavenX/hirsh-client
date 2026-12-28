@@ -72,13 +72,17 @@ data class HistoriaClinicaUiState(
     /** The open section differs from what is saved of it. */
     val hasUnsavedChanges: Boolean = false,
     val pdfDownload: PdfDownload = PdfDownload.Idle,
-)
+) {
+    /** Everything is ready to be signed, except that the open section would be signed without what was typed. */
+    val mustSaveBeforeSigning: Boolean get() = canSign && hasUnsavedChanges && historiaClinica.isReadyToSign()
+}
 
 internal const val SAVE_CONFLICT_ERROR = "Otro usuario modifico la historia; revisa y guarda de nuevo"
 internal const val SIGN_CONFLICT_ERROR = "La historia fue modificada por otro usuario; revisala antes de firmar"
 internal const val SIGN_FORBIDDEN_ERROR = "Tu cuenta no puede firmar: necesita el permiso de firma y un numero de colegiatura (CMP)"
 internal const val SAVE_ERROR = "No se pudo guardar la seccion"
 internal const val SIGN_ERROR = "No se pudo firmar la historia clinica"
+internal const val SIGN_UNSAVED_ERROR = "Guarda la seccion abierta antes de firmar: tiene cambios sin guardar"
 internal const val SIGN_INCOMPLETE_ERROR = "Completa todas las secciones antes de firmar"
 
 private data class RequestedIds(val patientId: String, val hospId: String)
@@ -222,7 +226,7 @@ class HistoriaClinicaViewModel(
     fun save() {
         val ids = requestedIds.value ?: return
         val state = uiState.value
-        if (formState.value.isSaving || state.hospitalizacion == null || state.isReadOnly) {
+        if (formState.value.isSaving || formState.value.isSigning || state.hospitalizacion == null || state.isReadOnly) {
             return
         }
         val data: Any = when (state.activeSection) {
@@ -304,6 +308,10 @@ class HistoriaClinicaViewModel(
         if (!state.canSign || state.isSigning) return
         if (!state.historiaClinica.isReadyToSign()) {
             formState.update { it.copy(error = SIGN_INCOMPLETE_ERROR) }
+            return
+        }
+        if (state.mustSaveBeforeSigning) {
+            formState.update { it.copy(error = SIGN_UNSAVED_ERROR) }
             return
         }
         formState.update { it.copy(isSigning = true, error = null) }

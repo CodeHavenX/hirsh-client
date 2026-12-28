@@ -52,6 +52,7 @@ import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.HcStatusBadge
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
@@ -60,6 +61,7 @@ import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
+import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
 import com.cramsan.hirsh.ui.forms.LeaveGuard
@@ -155,7 +157,7 @@ internal fun HistoriaClinicaScreenContent(
                             PrimaryButton(
                                 text = "Firmar",
                                 onClick = onSign,
-                                enabled = !uiState.isSigning && historiaClinica.isReadyToSign(),
+                                enabled = !uiState.isSigning && !uiState.mustSaveBeforeSigning && historiaClinica.isReadyToSign(),
                                 modifier = Modifier.testTag("hc_sign_button"),
                             )
                         }
@@ -173,6 +175,14 @@ internal fun HistoriaClinicaScreenContent(
                 if (uiState.needsLicenseToSign) {
                     SigningNeedsLicenseNotice(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
                 }
+                if (uiState.mustSaveBeforeSigning) {
+                    Text(
+                        SIGN_UNSAVED_ERROR,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).testTag("hc_sign_unsaved"),
+                    )
+                }
                 if (uiState.showPrintPreview) {
                     Dialog(
                         onDismissRequest = onClosePrintPreview,
@@ -187,7 +197,10 @@ internal fun HistoriaClinicaScreenContent(
                     }
                 }
                 val section = @Composable {
-                    OpenSection(uiState, onMotivoOptionChange, onMotivoOtrosDetalleChange, onFieldChange, onSave)
+                    // Once signed nothing more can be saved, so what is typed meanwhile would be lost.
+                    LockedFields(uiState.isSigning) {
+                        OpenSection(uiState, onMotivoOptionChange, onMotivoOtrosDetalleChange, onFieldChange, onSave)
+                    }
                 }
                 val scrollState = rememberScrollState()
                 LaunchedEffect(uiState.activeSection) { scrollState.scrollTo(0) }
@@ -258,7 +271,7 @@ private fun OpenSection(
             PrimaryButton(
                 text = "Guardar seccion",
                 onClick = onSave,
-                enabled = !uiState.isSaving,
+                enabled = !uiState.isSaving && !uiState.isSigning,
                 modifier = Modifier.testTag("hc_save_section_button"),
             )
         }
@@ -448,7 +461,7 @@ private fun FlowOfMotivoOptions(
                         MotivoOptionChip(
                             option = option,
                             checked = draft.isChecked(option.key),
-                            enabled = enabled,
+                            enabled = enabled && !fieldsLocked,
                             onCheckedChange = { checked -> onOptionChange(draft, option.key, checked) },
                             modifier = Modifier.weight(1f),
                         )

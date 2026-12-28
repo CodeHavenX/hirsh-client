@@ -746,6 +746,44 @@ class HistoriaClinicaViewModelTest {
     }
 
     @Test
+    fun `signing waits until the open section is saved`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val viewModel = loadedViewModel(readyToSign(), notes = notes)
+        assertFalse(viewModel.uiState.value.mustSaveBeforeSigning)
+        viewModel.onFieldChange("edad", "35")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.mustSaveBeforeSigning)
+
+        viewModel.sign()
+        advanceUntilIdle()
+        assertEquals(0, notes.signCallCount)
+        assertEquals(SIGN_UNSAVED_ERROR, viewModel.uiState.value.error)
+
+        viewModel.save()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.mustSaveBeforeSigning)
+        viewModel.sign()
+        advanceUntilIdle()
+        assertEquals(1, notes.signCallCount)
+        assertEquals("35", viewModel.uiState.value.historiaClinica.filiacion.data?.edad)
+    }
+
+    @Test
+    fun `signing waits for a save in progress`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign())).apply { saveGate = CompletableDeferred() }
+        val viewModel = loadedViewModel(readyToSign(), notes = notes)
+        viewModel.onFieldChange("edad", "35")
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+
+        viewModel.sign()
+        advanceUntilIdle()
+
+        assertEquals(0, notes.signCallCount)
+    }
+
+    @Test
     fun `an exporter downloads a signed historia as a pdf, but not a draft`() = runTest(dispatcher) {
         val exporter = Session("dr", "Dr. Reyes", permissions = setOf(Permission.PDF_EXPORT.name))
         assertFalse(loadedViewModel(readyToSign(), session = exporter).uiState.value.canDownloadPdf)

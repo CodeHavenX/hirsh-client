@@ -1,6 +1,7 @@
 package com.cramsan.hirsh.e2e
 
 import com.cramsan.cmpbridge.driver.BridgeDriver
+import com.cramsan.cmpbridge.find
 import org.junit.FixMethodOrder
 import org.junit.Ignore
 import org.junit.Test
@@ -554,6 +555,27 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
         // the backend's ICD-10 catalog (seeded with placeholder Chapter V codes for now).
         driver.discharge()
         assertFalse(driver.getHierarchy().containsTag("hosp_discharge_button"), "a discharged hospitalization must be Alta and hide the discharge action")
+    }
+
+    /** HC-8 */
+    @Test
+    fun signingAHistoriaClinicaWaitsForWhatIsNotSaved() {
+        val stay = ServerFixtures.stay()
+        driver.loginAsAdmin()
+        driver.openOnlyStay(stay.patient)
+        driver.writeHistoriaClinica()
+
+        driver.type("hc_field_lugarHospitalizacion", "Escrito al final")
+        driver.clickTag("hc_sign_button")
+        driver.waitForTag("hc_sign_unsaved")
+        assertTrue(driver.getHierarchy().containsTag("hc_sign_button"), "it must not be signed without what was typed")
+
+        driver.scrollDown("screen_scroll_container")
+        driver.clickTag("hc_save_section_button")
+        driver.waitUntil { !it.containsTag("hc_sign_unsaved") }
+        driver.clickTag("hc_sign_button")
+        driver.waitUntil { !it.containsTag("hc_sign_button") }
+        assertEquals("Escrito al final", driver.getHierarchy().find("hc_field_lugarHospitalizacion")?.text)
     }
 
     @Test

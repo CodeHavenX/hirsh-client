@@ -13,6 +13,7 @@ import com.cramsan.hirsh.model.EpisodeStatus
 import com.cramsan.hirsh.model.Drug
 import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.EvolucionResultado
+import com.cramsan.hirsh.model.HcSectionKey
 import com.cramsan.hirsh.model.Hospitalizacion
 import com.cramsan.hirsh.model.Icd10Code
 import com.cramsan.hirsh.model.Pronostico
@@ -30,6 +31,8 @@ import com.cramsan.hirsh.ui.screens.discharge.DischargeScreenContent
 import com.cramsan.hirsh.ui.screens.discharge.DischargeUiState
 import com.cramsan.hirsh.ui.screens.evolucionnew.NuevaEvolucionScreenContent
 import com.cramsan.hirsh.ui.screens.evolucionnew.NuevaEvolucionUiState
+import com.cramsan.hirsh.ui.screens.historiaclinica.HistoriaClinicaScreenContent
+import com.cramsan.hirsh.ui.screens.historiaclinica.HistoriaClinicaUiState
 import com.cramsan.hirsh.ui.screens.patientedit.EditPatientScreenContent
 import com.cramsan.hirsh.ui.screens.patientedit.EditPatientUiState
 import com.cramsan.hirsh.ui.screens.evolucionnew.RxRow
@@ -163,6 +166,29 @@ class FormsWhileSavingTest {
             onLastNameChange = {}, onSecondLastNameChange = {}, onNationalIdChange = {}, onDateOfBirthChange = {},
             onPhoneChange = {}, onSexChange = {}, onCheckDuplicate = {}, onBloodTypeChange = {},
             allergyActions = allergyActions, onRegister = {}, onRetryAllergies = {}, onGoToRecord = {},
+        )
+    }
+
+    /** Signing closes the Historia Clinica for good, so what is typed meanwhile could never be saved. */
+    @Test
+    fun `a historia clinica takes no typing while it is signed`() = assertLockedWhileSaving("hc_field_edad") { HistoriaClinicaForm(it) }
+
+    @Test
+    fun `a historia clinica can't be saved while it is signed`() = assertDisabledWhileSaving("hc_save_section_button") { HistoriaClinicaForm(it) }
+
+    @Test
+    fun `the reasons of a historia clinica can't be ticked while it is signed`() =
+        assertDisabledWhileSaving("hc_motivo_option_psicosis") { HistoriaClinicaForm(it, HcSectionKey.MOTIVO_INGRESO) }
+
+    @Composable
+    private fun HistoriaClinicaForm(isSigning: Boolean, section: HcSectionKey = HcSectionKey.FILIACION) {
+        HistoriaClinicaScreenContent(
+            uiState = HistoriaClinicaUiState(
+                isLoading = false, patient = patient, hospitalizacion = stay, isSigning = isSigning, activeSection = section,
+            ),
+            onClose = {}, onOpenPrintPreview = {}, onClosePrintPreview = {}, onSelectSection = {},
+            onMotivoOptionChange = { _, _, _ -> }, onMotivoOtrosDetalleChange = { _, _ -> }, onFieldChange = { _, _ -> },
+            onSave = {}, onSign = {}, onRetry = {},
         )
     }
 
