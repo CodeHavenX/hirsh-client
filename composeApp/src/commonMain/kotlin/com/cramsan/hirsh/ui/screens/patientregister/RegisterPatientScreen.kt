@@ -37,6 +37,7 @@ import com.cramsan.hirsh.ui.components.AllergyList
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenHeader
@@ -135,100 +136,102 @@ internal fun RegisterPatientScreenContent(
             DuplicateWarningBanner(duplicate = duplicate, onViewExisting = { onViewExistingPatient(duplicate.id) })
         }
 
-        TwoPanes(
-            first = {
-                FormSectionCaption("Datos personales")
-                FormTextField(
-                    value = uiState.medicalRecordNumber,
-                    onValueChange = onMedicalRecordNumberChange,
-                    label = { RequiredFieldLabel("N° Historia Clinica") },
-                    placeholder = "Ej: HC-2026-004312",
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.MEDICAL_RECORD_NUMBER],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.MEDICAL_RECORD_NUMBER)
-                        .testTag("register_mrn_field"),
-                )
-                FormTextField(
-                    value = uiState.firstName,
-                    onValueChange = onFirstNameChange,
-                    label = { RequiredFieldLabel("Nombres") },
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.FIRST_NAME],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.FIRST_NAME)
-                        .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
-                        .testTag("register_first_name_field"),
-                )
-                FormTextField(
-                    value = uiState.lastName,
-                    onValueChange = onLastNameChange,
-                    label = { RequiredFieldLabel("Apellido paterno") },
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.LAST_NAME],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.LAST_NAME)
-                        .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
-                        .testTag("register_last_name_field"),
-                )
-                FormTextField(
-                    value = uiState.secondLastName,
-                    onValueChange = onSecondLastNameChange,
-                    label = { Text("Apellido materno", fontSize = 12.sp, color = optionalLabelColor) },
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.SECOND_LAST_NAME],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.SECOND_LAST_NAME)
-                        .testTag("register_second_last_name_field"),
-                )
-                FormTextField(
-                    value = uiState.documentNumber,
-                    onValueChange = onNationalIdChange,
-                    label = { RequiredFieldLabel("DNI") },
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.DOCUMENT_NUMBER],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.DOCUMENT_NUMBER)
-                        .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
-                        .testTag("register_dni_field"),
-                )
-                FormTextField(
-                    value = uiState.birthDate,
-                    onValueChange = onDateOfBirthChange,
-                    label = { RequiredFieldLabel("Fecha de nacimiento") },
-                    placeholder = "DD/MM/AAAA",
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.BIRTH_DATE],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.BIRTH_DATE)
-                        .testTag("register_dob_field"),
-                )
-                FormTextField(
-                    value = uiState.phone,
-                    onValueChange = onPhoneChange,
-                    label = { RequiredFieldLabel("Telefono de contacto") },
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.PHONE],
-                    modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.PHONE)
-                        .testTag("register_phone_field"),
-                )
-                SelectField(
-                    label = { RequiredFieldLabel("Sexo") },
-                    options = listOf("Masculino", "Femenino"),
-                    selected = uiState.sex?.toDisplayLabel().orEmpty(),
-                    onSelect = { label -> onSexChange(if (label == "Masculino") Sex.MALE else Sex.FEMALE) },
-                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, RegisterField.SEX),
-                    testTag = "register_sex_field",
-                    enabled = editable,
-                    error = uiState.fieldErrors[RegisterField.SEX],
-                )
-            },
-            second = {
-                FormSectionCaption("Datos medicos (opcional)")
-                SelectField(
-                    label = { Text("Grupo sanguineo", fontSize = 12.sp, color = optionalLabelColor) },
-                    options = bloodTypeOptions,
-                    selected = uiState.bloodType,
-                    onSelect = onBloodTypeChange,
-                    enabled = editable,
-                )
-                RegisterAllergySection(uiState = uiState, actions = allergyActions, editable = editable)
-            },
-        )
+        LockedFields(uiState.isSaving) {
+            TwoPanes(
+                first = {
+                    FormSectionCaption("Datos personales")
+                    FormTextField(
+                        value = uiState.medicalRecordNumber,
+                        onValueChange = onMedicalRecordNumberChange,
+                        label = { RequiredFieldLabel("N° Historia Clinica") },
+                        placeholder = "Ej: HC-2026-004312",
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.MEDICAL_RECORD_NUMBER],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.MEDICAL_RECORD_NUMBER)
+                            .testTag("register_mrn_field"),
+                    )
+                    FormTextField(
+                        value = uiState.firstName,
+                        onValueChange = onFirstNameChange,
+                        label = { RequiredFieldLabel("Nombres") },
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.FIRST_NAME],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.FIRST_NAME)
+                            .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
+                            .testTag("register_first_name_field"),
+                    )
+                    FormTextField(
+                        value = uiState.lastName,
+                        onValueChange = onLastNameChange,
+                        label = { RequiredFieldLabel("Apellido paterno") },
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.LAST_NAME],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.LAST_NAME)
+                            .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
+                            .testTag("register_last_name_field"),
+                    )
+                    FormTextField(
+                        value = uiState.secondLastName,
+                        onValueChange = onSecondLastNameChange,
+                        label = { Text("Apellido materno", fontSize = 12.sp, color = optionalLabelColor) },
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.SECOND_LAST_NAME],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.SECOND_LAST_NAME)
+                            .testTag("register_second_last_name_field"),
+                    )
+                    FormTextField(
+                        value = uiState.documentNumber,
+                        onValueChange = onNationalIdChange,
+                        label = { RequiredFieldLabel("DNI") },
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.DOCUMENT_NUMBER],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.DOCUMENT_NUMBER)
+                            .onFocusChanged { if (!it.isFocused) onCheckDuplicate() }
+                            .testTag("register_dni_field"),
+                    )
+                    FormTextField(
+                        value = uiState.birthDate,
+                        onValueChange = onDateOfBirthChange,
+                        label = { RequiredFieldLabel("Fecha de nacimiento") },
+                        placeholder = "DD/MM/AAAA",
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.BIRTH_DATE],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.BIRTH_DATE)
+                            .testTag("register_dob_field"),
+                    )
+                    FormTextField(
+                        value = uiState.phone,
+                        onValueChange = onPhoneChange,
+                        label = { RequiredFieldLabel("Telefono de contacto") },
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.PHONE],
+                        modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, RegisterField.PHONE)
+                            .testTag("register_phone_field"),
+                    )
+                    SelectField(
+                        label = { RequiredFieldLabel("Sexo") },
+                        options = listOf("Masculino", "Femenino"),
+                        selected = uiState.sex?.toDisplayLabel().orEmpty(),
+                        onSelect = { label -> onSexChange(if (label == "Masculino") Sex.MALE else Sex.FEMALE) },
+                        modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, RegisterField.SEX),
+                        testTag = "register_sex_field",
+                        enabled = editable,
+                        error = uiState.fieldErrors[RegisterField.SEX],
+                    )
+                },
+                second = {
+                    FormSectionCaption("Datos medicos (opcional)")
+                    SelectField(
+                        label = { Text("Grupo sanguineo", fontSize = 12.sp, color = optionalLabelColor) },
+                        options = bloodTypeOptions,
+                        selected = uiState.bloodType,
+                        onSelect = onBloodTypeChange,
+                        enabled = editable,
+                    )
+                    RegisterAllergySection(uiState = uiState, actions = allergyActions, editable = editable)
+                },
+            )
+        }
 
         FormErrorSummary(uiState.fieldErrors, uiState.error)
 

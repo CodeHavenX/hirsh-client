@@ -42,11 +42,13 @@ import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.HissCard
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.LockedFields
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissAccent
@@ -155,23 +157,25 @@ internal fun ApplyScaleScreenContent(
                             scale.instructions?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall, color = HissInk2)
                             }
-                            scale.questions.forEachIndexed { index, question ->
-                                QuestionCard(
-                                    number = index + 1,
-                                    question = question,
-                                    selected = uiState.answers[question.id],
-                                    error = uiState.fieldErrors[question.id],
-                                    modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, question.id),
-                                    onAnswer = { value -> onAnswer(question.id, value) },
+                            LockedFields(uiState.isSaving) {
+                                scale.questions.forEachIndexed { index, question ->
+                                    QuestionCard(
+                                        number = index + 1,
+                                        question = question,
+                                        selected = uiState.answers[question.id],
+                                        error = uiState.fieldErrors[question.id],
+                                        modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, question.id),
+                                        onAnswer = { value -> onAnswer(question.id, value) },
+                                    )
+                                }
+                                FormTextArea(
+                                    value = uiState.observations,
+                                    onValueChange = onObservationsChange,
+                                    label = { Text("Observaciones clinicas", fontSize = 12.sp, color = HissInk2) },
+                                    minLines = 2,
+                                    modifier = Modifier.fillMaxWidth().testTag("scale_observations_field"),
                                 )
                             }
-                            FormTextArea(
-                                value = uiState.observations,
-                                onValueChange = onObservationsChange,
-                                label = { Text("Observaciones clinicas", fontSize = 12.sp, color = HissInk2) },
-                                minLines = 2,
-                                modifier = Modifier.fillMaxWidth().testTag("scale_observations_field"),
-                            )
                             FormActions(
                                 canChangeScale = uiState.scales.size > 1,
                                 isSaving = uiState.isSaving,
@@ -316,6 +320,7 @@ private fun QuestionCard(
                     val active = option.value == selected
                     Surface(
                         onClick = { onAnswer(option.value) },
+                        enabled = !fieldsLocked,
                         shape = RoundedCornerShape(HissRadiusDefault),
                         color = if (active) HissAccentWash else Color.Transparent,
                         border = BorderStroke(1.5.dp, if (active) HissAccent else HissFaint),

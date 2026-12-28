@@ -47,6 +47,10 @@ val fieldShape = RoundedCornerShape(HissRadiusDefault)
 
 private val LocalFieldsLocked = compositionLocalOf { false }
 
+/** Whether a [LockedFields] around this holds changes back. For what changes a form without being one of the fields here. */
+val fieldsLocked: Boolean
+    @Composable get() = LocalFieldsLocked.current
+
 /**
  * While [locked], the fields in [content] take no input. For a form that closes once saved: what is
  * typed during the save wouldn't be in it. They keep their looks and the focus, as saves are short.
@@ -114,7 +118,7 @@ fun FormTextField(
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        readOnly = readOnly || LocalFieldsLocked.current,
+        readOnly = readOnly || fieldsLocked,
         label = label,
         placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
@@ -149,7 +153,7 @@ fun FormTextArea(
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        readOnly = readOnly || LocalFieldsLocked.current,
+        readOnly = readOnly || fieldsLocked,
         label = label,
         placeholder = placeholder?.let { { Text(it, fontSize = FieldFontSize) } },
         textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = FieldFontSize),
@@ -179,7 +183,7 @@ fun SelectField(
     error: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val canOpen = enabled && !LocalFieldsLocked.current
+    val canOpen = enabled && !fieldsLocked
     ExposedDropdownMenuBox(
         expanded = expanded && canOpen,
         onExpandedChange = { expanded = it && canOpen },

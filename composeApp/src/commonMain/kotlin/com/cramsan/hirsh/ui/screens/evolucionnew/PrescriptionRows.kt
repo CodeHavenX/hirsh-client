@@ -28,6 +28,7 @@ import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissFaint
@@ -173,7 +174,7 @@ private fun DrugSearchField(index: Int, query: String, search: DrugSearch?, call
                 results.forEachIndexed { option, drug ->
                     if (option > 0) HorizontalDivider(color = HissFaint)
                     Column(
-                        modifier = Modifier.fillMaxWidth().clickable { callbacks.onDrugSelected(index, drug) }
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !fieldsLocked) { callbacks.onDrugSelected(index, drug) }
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .testTag("evo_new_rx_drug_option_${index}_$option"),
                     ) {
@@ -200,7 +201,7 @@ private fun SelectedDrug(index: Int, drug: Drug, onClear: () -> Unit) {
             Text(drug.displayName, fontSize = FieldFontSize, fontWeight = FontWeight.SemiBold)
             drug.therapeuticGroup?.let { Text(it, fontSize = 11.sp, color = HissInk2) }
         }
-        TextButton(onClick = onClear, modifier = Modifier.testTag("evo_new_rx_drug_clear_$index")) {
+        TextButton(onClick = onClear, enabled = !fieldsLocked, modifier = Modifier.testTag("evo_new_rx_drug_clear_$index")) {
             Text("Cambiar", fontSize = FieldFontSize)
         }
     }

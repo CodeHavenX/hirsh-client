@@ -47,6 +47,7 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
 import com.cramsan.hirsh.ui.forms.LeaveGuard
@@ -289,6 +290,7 @@ private fun DiagnosisPicker(
                 )
                 TextButton(
                     onClick = onCleared,
+                    enabled = !fieldsLocked,
                     modifier = Modifier.align(Alignment.End).testTag("discharge_diagnosis_clear_button"),
                 ) {
                     Text("Cambiar", fontSize = FieldFontSize)
@@ -316,7 +318,7 @@ private fun DiagnosisPicker(
                     results.forEachIndexed { index, code ->
                         if (index > 0) HorizontalDivider(color = HissFaint)
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onSelected(code) }
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !fieldsLocked) { onSelected(code) }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                                 .testTag("discharge_diagnosis_option_$index"),
                         ) {

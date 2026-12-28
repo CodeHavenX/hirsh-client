@@ -60,6 +60,7 @@ import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
+import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.FormErrors
@@ -730,6 +731,7 @@ private fun ExamTextField(field: ExamField, index: Int, row: ExamRow, modifier: 
 internal fun GhostSmallButton(text: String, onClick: () -> Unit, testTag: String) {
     OutlinedButton(
         onClick = onClick,
+        enabled = !fieldsLocked,
         shape = fieldShape,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -743,6 +745,7 @@ internal fun GhostSmallButton(text: String, onClick: () -> Unit, testTag: String
 internal fun RemoveRowButton(onClick: () -> Unit, modifier: Modifier = Modifier, testTag: String) {
     OutlinedButton(
         onClick = onClick,
+        enabled = !fieldsLocked,
         shape = fieldShape,
         border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
