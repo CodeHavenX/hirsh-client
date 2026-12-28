@@ -61,7 +61,7 @@ abstract class FacilityScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitUntil { it.containsText("Pabellon 2") && it.containsText("Camas autorizadas: 24") }
     }
 
-    /** SVC-4. What the message under the field says is checked by `ServicesViewModelTest`. */
+    /** SVC-4. */
     @Test
     fun aServiceCodeAlreadyInUseIsExplained() {
         val existing = ServerFixtures.emptyService()
@@ -72,8 +72,7 @@ abstract class FacilityScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.type("service_code_field", existing.code)
         driver.selectOption("service_type_field", "Hospitalizacion")
         driver.clickTag("service_confirm_button")
-        driver.waitUntil { it.containsText("Revisa el campo marcado") }
-        assertTrue(driver.isMarkedInvalid("service_code_field", unmarkedTag = "service_name_field"))
+        driver.waitUntil { it.containsText("Ya existe un servicio con ese codigo") }
 
         driver.type("service_code_field", code)
         driver.clickTag("service_confirm_button")
@@ -95,20 +94,20 @@ abstract class FacilityScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertTrue(driver.getHierarchy().containsText("Total 4 · Disponibles 4"))
     }
 
-    /** BED-2. What the message under the field says is checked by `ServiceBedsViewModelTest`. */
+    /** BED-2. */
     @Test
     fun bedNumbersThatCannotBeAddedAreExplained() {
         val service = ServerFixtures.emptyService()
         ServerFixtures.bed(service, "02")
         openBeds(service)
         driver.clickTag("service_beds_add_button")
-        val unmarked = driver.waitForTag("beds_numbers_field").height
-        listOf("05-01", "01-03").forEach { refused ->
-            driver.type("beds_numbers_field", refused)
-            driver.waitUntil { it.find("beds_numbers_field")?.height == unmarked }
-            driver.clickTag("beds_confirm_button")
-            driver.waitUntil { checkNotNull(it.find("beds_numbers_field")).height > unmarked }
-        }
+        driver.type("beds_numbers_field", "05-01")
+        driver.clickTag("beds_confirm_button")
+        driver.waitUntil { it.containsText("Escribe el rango de menor a mayor") }
+
+        driver.type("beds_numbers_field", "01-03")
+        driver.clickTag("beds_confirm_button")
+        driver.waitUntil { it.containsText("Ya existe en este servicio: 02") }
 
         driver.type("beds_numbers_field", "01, 03")
         driver.clickTag("beds_confirm_button")

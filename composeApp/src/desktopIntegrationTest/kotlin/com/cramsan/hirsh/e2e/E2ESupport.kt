@@ -454,12 +454,6 @@ fun BridgeDriver.writeNote(subjective: String) {
     waitForTag("evo_view_print_button")
 }
 
-/** Whether [fieldTag] shows a message under it, which makes it taller. The message itself is not in the hierarchy. */
-fun BridgeDriver.isMarkedInvalid(fieldTag: String, unmarkedTag: String): Boolean {
-    val page = getHierarchy()
-    return checkNotNull(page.find(fieldTag)).height > checkNotNull(page.find(unmarkedTag)).height
-}
-
 /** Fills in and signs the Historia Clinica of the stay that is open, and returns to it. */
 fun BridgeDriver.writeAndSignHistoriaClinica() {
     writeHistoriaClinica()

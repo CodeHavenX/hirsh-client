@@ -125,12 +125,12 @@ abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.type("register_phone_field", "555-0100")
         driver.selectOption("register_sex_field", 0)
         driver.clickTag("register_submit_button")
-        assertExplainsDuplicate("register_mrn_field", notIn = "register_dni_field")
+        assertExplainsDuplicate("Ya existe un paciente con este N° de historia clinica")
 
         driver.type("register_mrn_field", "HC-E2E-$number")
         driver.type("register_dni_field", existing.documentNumber)
         driver.clickTag("register_submit_button")
-        assertExplainsDuplicate("register_dni_field", notIn = "register_mrn_field")
+        assertExplainsDuplicate("Ya existe un paciente con este DNI")
 
         // Nothing else has to be typed again.
         driver.type("register_dni_field", number)
@@ -207,12 +207,9 @@ abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertEquals(typed, driver.getHierarchy().find(field)?.text)
     }
 
-    /** What the message under the field says is checked by `RegisterPatientViewModelTest`. */
-    private fun assertExplainsDuplicate(field: String, notIn: String) {
-        driver.waitUntil { it.containsText("Revisa el campo marcado") }
+    private fun assertExplainsDuplicate(message: String) {
+        driver.waitUntil { it.containsText("Revisa el campo marcado") && it.containsText(message) }
         driver.waitForTag("register_duplicate_view_existing_link")
-        driver.waitForTag(field)
-        assertTrue(driver.isMarkedInvalid(field, unmarkedTag = notIn), "$field must be the one marked")
     }
 }
 
