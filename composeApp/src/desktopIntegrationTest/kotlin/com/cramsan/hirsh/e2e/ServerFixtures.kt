@@ -89,6 +89,11 @@ object ServerFixtures {
 
     fun patient(): PatientOnServer = runBlocking { asAdmin { newPatient(it) } }
 
+    /** Opens the record of [patient] so many [times], each of which the server logs as an access. */
+    fun visits(patient: PatientOnServer, times: Int) = runBlocking {
+        asAdmin { client -> repeat(times) { client.get("/api/v1/patients/${patient.id}") } }
+    }
+
     /** One for all stays: the app only lists the first 100 services. */
     private val sharedService by lazy { runBlocking { asAdmin { newService(it) } } }
 

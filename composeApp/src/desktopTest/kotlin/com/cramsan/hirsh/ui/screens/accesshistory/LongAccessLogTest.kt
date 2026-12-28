@@ -43,7 +43,7 @@ class LongAccessLogTest {
     fun `the history of all patients scrolls to its last access`() = assertScrollsToTheLast {
         AccessHistoryScreenContent(
             uiState = AccessHistoryUiState(isLoading = false, entries = entries, totalEntries = 132),
-            onRetry = {},
+            actions = AccessHistoryActions(),
         )
     }
 }

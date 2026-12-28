@@ -14,9 +14,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cramsan.hirsh.repository.ACCESS_LOG_PAGE_SIZE
 import com.cramsan.hirsh.ui.components.AccessLogTable
 import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
@@ -77,11 +79,25 @@ internal fun PatientHistoryScreenContent(
                         "history_error",
                     )
                     uiState.entries.isEmpty() -> HistoryMessage("Sin accesos registrados.", "history_empty")
-                    else -> AccessLogTable(uiState.entries, uiState.totalEntries)
+                    else -> {
+                        if (uiState.totalEntries > uiState.entries.size) TruncatedNote(uiState.totalEntries)
+                        AccessLogTable(uiState.entries)
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun TruncatedNote(totalEntries: Long) {
+    Text(
+        "Mostrando los $ACCESS_LOG_PAGE_SIZE accesos mas recientes de $totalEntries.",
+        fontFamily = FontFamily.Monospace,
+        fontSize = 11.sp,
+        color = HissInk2,
+        modifier = Modifier.testTag("history_truncated_note"),
+    )
 }
 
 @Composable

@@ -1,11 +1,13 @@
 package com.cramsan.hirsh.repository
 
+import com.cramsan.hirsh.model.AccessLogFilter
 import com.cramsan.hirsh.model.AccessLogPage
 import com.cramsan.hirsh.network.dto.AccessLogEntryDto
 import com.cramsan.hirsh.network.dto.PageResponse
 import com.cramsan.hirsh.network.dto.toDomain
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import kotlinx.coroutines.flow.Flow
@@ -24,22 +26,30 @@ interface AccessLogRepository {
      */
     fun getPatientAccessLog(patientId: String): Flow<AccessLogPage>
 
-    /** As [getPatientAccessLog], across all patients. */
-    fun getAccessLog(): Flow<AccessLogPage>
+    /** The entries of all patients that [filter] lets through, newest first: the [page]th [ACCESS_LOG_PAGE_SIZE] of them, from 0. */
+    fun getAccessLog(filter: AccessLogFilter, page: Int): Flow<AccessLogPage>
 }
 
 const val ACCESS_LOG_PAGE_SIZE = 50
 
 class KtorAccessLogRepository(private val httpClient: HttpClient) : AccessLogRepository {
     override fun getPatientAccessLog(patientId: String): Flow<AccessLogPage> =
-        newestEntries("/api/v1/patients/$patientId/access-logs")
+        entries("/api/v1/patients/$patientId/access-logs", page = 0)
 
-    override fun getAccessLog(): Flow<AccessLogPage> = newestEntries("/api/v1/access-logs")
+    override fun getAccessLog(filter: AccessLogFilter, page: Int): Flow<AccessLogPage> = entries("/api/v1/access-logs", page) {
+        // A null parameter is left out.
+        parameter("action", filter.action?.name)
+        parameter("userId", filter.userId)
+        parameter("patientId", filter.patientId)
+        parameter("occurredFrom", filter.from)
+        parameter("occurredTo", filter.to)
+    }
 
-    private fun newestEntries(path: String): Flow<AccessLogPage> = flow {
+    private fun entries(path: String, page: Int, filters: HttpRequestBuilder.() -> Unit = {}): Flow<AccessLogPage> = flow {
         val response = httpClient.get(path) {
-            parameter("page", 0)
+            parameter("page", page)
             parameter("size", ACCESS_LOG_PAGE_SIZE)
+            filters()
         }.body<PageResponse<AccessLogEntryDto>>()
         emit(AccessLogPage(entries = response.content.map { it.toDomain() }, totalEntries = response.page.totalElements))
     }

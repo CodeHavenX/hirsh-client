@@ -1,5 +1,7 @@
 package com.cramsan.hirsh.model
 
+import kotlinx.datetime.LocalDate
+
 /**
  * One entry of a patient's access trail (`GET /api/v1/patients/{patientId}/access-logs`, HISS-624)
  * -- written automatically by the backend's audit filter on every request touching the patient.
@@ -54,11 +56,23 @@ fun AccessAction.toDisplayLabel(): String = when (this) {
     AccessAction.OTHER -> "Otra accion"
 }
 
-/** The first 8 characters of [userId] -- enough to tell accounts apart until names can be resolved. */
-fun AccessLogEntry.shortUserId(): String = userId?.take(8) ?: "—"
+/** Enough of an [id] to tell accounts or patients apart until names can be resolved. */
+fun shortId(id: String): String = id.take(8)
+
+/** [shortId] of who did it. */
+fun AccessLogEntry.shortUserId(): String = userId?.let(::shortId) ?: "—"
 
 /** As [shortUserId], for the patient. */
-fun AccessLogEntry.shortPatientId(): String = patientId?.take(8) ?: "—"
+fun AccessLogEntry.shortPatientId(): String = patientId?.let(::shortId) ?: "—"
 
 /** One page of the trail, newest first, plus how many entries exist in total. */
 data class AccessLogPage(val entries: List<AccessLogEntry>, val totalEntries: Long)
+
+/** What to list of the trail of all patients; null lets everything through. The server counts [from] and [to] as days in UTC. */
+data class AccessLogFilter(
+    val action: AccessAction? = null,
+    val userId: String? = null,
+    val patientId: String? = null,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+)

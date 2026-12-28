@@ -2,6 +2,7 @@ package com.cramsan.hirsh.repository
 
 import com.cramsan.hirsh.model.AccessAction
 import com.cramsan.hirsh.model.AccessLogEntry
+import com.cramsan.hirsh.model.AccessLogFilter
 import com.cramsan.hirsh.model.shortPatientId
 import com.cramsan.hirsh.model.shortUserId
 import com.cramsan.hirsh.network.ApiError
@@ -20,6 +21,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -87,13 +89,34 @@ class KtorAccessLogRepositoryTest {
         var requested: HttpRequestData? = null
         val repository = KtorAccessLogRepository(clientResponding(HttpStatusCode.OK, PAGE_JSON) { requested = it })
 
-        val page = repository.getAccessLog().first()
+        val page = repository.getAccessLog(AccessLogFilter(), page = 0).first()
 
         val request = checkNotNull(requested)
         assertEquals("/api/v1/access-logs", request.url.encodedPath)
         assertEquals(ACCESS_LOG_PAGE_SIZE.toString(), request.url.parameters["size"])
         assertEquals(listOf(PATIENT_ID, null), page.entries.map { it.patientId })
         assertEquals(listOf("8f14e45f", "—"), page.entries.map { it.shortPatientId() })
+    }
+
+    @Test
+    fun `asks the server for one page of what the filter lets through`() = runTest {
+        var requested: HttpRequestData? = null
+        val repository = KtorAccessLogRepository(clientResponding(HttpStatusCode.OK, PAGE_JSON) { requested = it })
+
+        repository.getAccessLog(AccessLogFilter(), page = 0).first()
+        assertEquals(setOf("page", "size"), checkNotNull(requested).url.parameters.names())
+
+        val filter = AccessLogFilter(AccessAction.RECORD_READ, "user", PATIENT_ID, LocalDate(2026, 9, 1), LocalDate(2026, 9, 24))
+        repository.getAccessLog(filter, page = 2).first()
+
+        val sent = checkNotNull(requested).url.parameters
+        assertEquals(
+            mapOf(
+                "page" to "2", "size" to "50", "action" to "RECORD_READ", "userId" to "user", "patientId" to PATIENT_ID,
+                "occurredFrom" to "2026-09-01", "occurredTo" to "2026-09-24",
+            ),
+            sent.names().associateWith { sent[it] },
+        )
     }
 
     @Test

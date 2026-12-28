@@ -64,7 +64,8 @@ fun birthDate(value: String, today: LocalDate): String? {
     }
 }
 
-private fun String.toDisplayDate(): LocalDate? {
+/** The date written here as `dd/MM/yyyy`, or null if it isn't one. */
+internal fun String.toDisplayDate(): LocalDate? {
     val (day, month, year) = DATE_FORMAT.matchEntire(trim())?.destructured ?: return null
     return try {
         LocalDate(year.toInt(), month.toInt(), day.toInt())

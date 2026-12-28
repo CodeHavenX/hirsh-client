@@ -3,6 +3,7 @@ package com.cramsan.hirsh.ui.screens.patienthistory
 import app.cash.turbine.test
 import com.cramsan.hirsh.model.AccessAction
 import com.cramsan.hirsh.model.AccessLogEntry
+import com.cramsan.hirsh.model.AccessLogFilter
 import com.cramsan.hirsh.model.AccessLogPage
 import com.cramsan.hirsh.model.Allergy
 import com.cramsan.hirsh.model.AllergyType
@@ -97,7 +98,7 @@ private class FakeAccessLogRepository(
         emit(page)
     }
 
-    override fun getAccessLog(): Flow<AccessLogPage> = error("not used by PatientHistoryViewModel")
+    override fun getAccessLog(filter: AccessLogFilter, page: Int): Flow<AccessLogPage> = error("not used by PatientHistoryViewModel")
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

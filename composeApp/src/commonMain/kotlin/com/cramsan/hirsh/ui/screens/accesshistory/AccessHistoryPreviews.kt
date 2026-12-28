@@ -3,9 +3,11 @@ package com.cramsan.hirsh.ui.screens.accesshistory
 import androidx.compose.runtime.Composable
 import com.cramsan.hirsh.model.AccessAction
 import com.cramsan.hirsh.model.AccessLogEntry
+import com.cramsan.hirsh.model.AccessLogFilter
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.preview.PreviewResponsive
 import com.cramsan.hirsh.ui.theme.HirshTheme
+import kotlinx.datetime.LocalDate
 
 private const val PHYSICIAN = "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
 private const val NURSE = "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
@@ -24,7 +26,27 @@ private fun AccessHistoryScreenPreview() {
     HirshTheme {
         AccessHistoryScreenContent(
             uiState = AccessHistoryUiState(isLoading = false, entries = previewEntries, totalEntries = 132),
-            onRetry = {},
+            actions = AccessHistoryActions(),
+        )
+    }
+}
+
+/** The second page of what one user did since a day, with the other date half typed. */
+@PreviewResponsive
+@Composable
+private fun AccessHistoryScreenFilteredPreview() {
+    HirshTheme {
+        AccessHistoryScreenContent(
+            uiState = AccessHistoryUiState(
+                isLoading = false,
+                entries = previewEntries.filter { it.userId == NURSE },
+                totalEntries = 52,
+                filter = AccessLogFilter(userId = NURSE, from = LocalDate(2026, 9, 1)),
+                from = "01/09/2026",
+                to = "24/09",
+                page = 1,
+            ),
+            actions = AccessHistoryActions(),
         )
     }
 }
@@ -33,7 +55,7 @@ private fun AccessHistoryScreenPreview() {
 @Composable
 private fun AccessHistoryScreenEmptyPreview() {
     HirshTheme {
-        AccessHistoryScreenContent(uiState = AccessHistoryUiState(isLoading = false), onRetry = {})
+        AccessHistoryScreenContent(uiState = AccessHistoryUiState(isLoading = false), actions = AccessHistoryActions())
     }
 }
 
@@ -43,7 +65,7 @@ private fun AccessHistoryScreenLoadErrorPreview() {
     HirshTheme {
         AccessHistoryScreenContent(
             uiState = AccessHistoryUiState(isLoading = false, loadError = LoadError.UNREACHABLE),
-            onRetry = {},
+            actions = AccessHistoryActions(),
         )
     }
 }

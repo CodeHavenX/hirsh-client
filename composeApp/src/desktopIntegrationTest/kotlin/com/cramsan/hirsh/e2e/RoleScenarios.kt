@@ -65,6 +65,60 @@ abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertFalse(page.containsTag("nav_patients"), "an auditor can't read patients")
     }
 
+    /** AUDIT-1 */
+    @Test
+    fun auditorPagesThroughTheAccesses() {
+        ServerFixtures.visits(ServerFixtures.patient(), 55)
+        driver.login(ServerFixtures.account(AUDITOR))
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText("Accesos 1 a 50 de") }
+        val newest = driver.getHierarchy().tagsWithPrefix("history_row_").toSet()
+
+        driver.scrollUntilVisible("access_history_next_button", "screen_scroll_container")
+        driver.clickTag("access_history_next_button")
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText("Accesos 51 a") }
+        val older = driver.getHierarchy().tagsWithPrefix("history_row_").toSet()
+        assertTrue(older.isNotEmpty())
+        // Nothing the auditor does here is logged, so no access moves on to the next page meanwhile.
+        assertEquals(emptySet(), newest intersect older)
+
+        driver.clickTag("access_history_previous_button")
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText("Accesos 1 a 50 de") }
+        assertEquals(newest, driver.getHierarchy().tagsWithPrefix("history_row_").toSet())
+    }
+
+    /** AUDIT-2 */
+    @Test
+    fun auditorFiltersTheAccesses() {
+        val patient = ServerFixtures.patient()
+        ServerFixtures.visits(patient, 2)
+        val other = ServerFixtures.patient()
+        ServerFixtures.visits(other, 1)
+        driver.login(ServerFixtures.account(AUDITOR))
+        fun rows() = driver.getHierarchy().tagsWithPrefix("history_row_")
+        fun shortened(id: String) = id.take(8)
+
+        // By patient: a click on one, wherever it shows.
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText(shortened(patient.id)) && it.containsText(shortened(other.id)) }
+        driver.clickTag(checkNotNull(driver.getHierarchy().tagOfNodeContaining(shortened(patient.id), "history_patient_")))
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText("Accesos 1 a 2 de 2") }
+        assertFalse(driver.getHierarchy().containsText(shortened(other.id)))
+
+        // By day as well.
+        driver.type("access_history_from_field", "01/01/2099")
+        driver.waitForTag("history_empty")
+        driver.type("access_history_from_field", "")
+        driver.waitUntil(timeoutMs = 15_000) { rows().size == 2 }
+
+        // By action instead of by patient.
+        driver.clickTag("access_history_clear_patient")
+        driver.waitUntil(timeoutMs = 15_000) { it.containsText(shortened(other.id)) }
+        driver.clickTag("access_history_action_field")
+        val login = "Inicio de sesion"
+        driver.waitUntil { it.tagOfNodeContaining(login, "access_history_action_field_option_") != null }
+        driver.clickTag(checkNotNull(driver.getHierarchy().tagOfNodeContaining(login, "access_history_action_field_option_")))
+        driver.waitUntil(timeoutMs = 15_000) { page -> rows().isNotEmpty() && !page.containsText(shortened(patient.id)) }
+    }
+
     /** ROLE-3 */
     @Test
     fun attendingPhysicianTakesAPatientFromAdmissionToDischarge() {

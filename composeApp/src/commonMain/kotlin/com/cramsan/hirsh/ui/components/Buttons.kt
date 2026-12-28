@@ -37,14 +37,16 @@ fun SecondaryButton(
     enabled: Boolean = true,
     color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
+    // As faint as Material makes a disabled button, which a color of one's own replaces.
+    val shownColor = if (enabled) color else color.copy(alpha = 0.38f)
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         shape = fieldShape,
-        border = BorderStroke(1.5.dp, color),
+        border = BorderStroke(1.5.dp, shownColor),
         contentPadding = ButtonPadding,
         modifier = modifier,
     ) {
-        Text(text, fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = color)
+        Text(text, fontSize = FieldFontSize, fontWeight = FontWeight.Medium, color = shownColor)
     }
 }
