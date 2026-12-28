@@ -48,6 +48,14 @@ private fun BridgeDriver.inView(tag: String): HierarchyNode? {
     return bounds.takeIf { it.y + it.height / 2 in page.y..page.y + page.height }
 }
 
+/** Scrolls in the rest of [tag] if an edge of the page cuts it: a click on the sliver of a field that shows misses it. */
+private fun BridgeDriver.bringInWhole(tag: String) {
+    val tree = getHierarchy()
+    val page = SCROLL_CONTAINERS.firstNotNullOfOrNull { name -> tree.find(name)?.takeIf { it.height > 0 } } ?: return
+    val field = page.children.firstNotNullOfOrNull { it.find(tag) } ?: return
+    if (field.y <= page.y || field.y + field.height >= page.y + page.height) settleOn(tag, checkNotNull(page.testTag))
+}
+
 /** Waits for the page to stop, as it glides on after the wheel, and brings in the rest of [tag] if an edge cuts it. */
 private fun BridgeDriver.settleOn(tag: String, containerTag: String) {
     repeat(3) {
@@ -150,6 +158,7 @@ fun HierarchyNode.tagOfNodeContaining(text: String, tagPrefix: String): String? 
 fun BridgeDriver.clickTag(tag: String, timeoutMs: Long = 10_000) {
     if (tag.isMenuEntry()) openMenu()
     waitForTag(tag, timeoutMs)
+    bringInWhole(tag)
     click(tag)
     Thread.sleep(300)
     // Where the menu covers the page, it takes a moment to slide away.
@@ -164,6 +173,7 @@ fun BridgeDriver.clickTag(tag: String, timeoutMs: Long = 10_000) {
  */
 fun BridgeDriver.type(tag: String, text: String, timeoutMs: Long = 10_000) {
     waitForTag(tag, timeoutMs)
+    bringInWhole(tag)
     setText(tag, text)
     Thread.sleep(300)
 }
@@ -249,6 +259,27 @@ fun BridgeDriver.openOnlyStay(patient: PatientOnServer) {
     clickTag(getHierarchy().tagsWithPrefix("hosp_card_").single())
     waitForTag("hosp_open_hc_button")
 }
+
+/** Opens the scale to apply on [noteId], a note of [stay], from the patient list. */
+fun BridgeDriver.openNewScale(stay: StayOnServer, noteId: String) {
+    openOnlyStay(stay.patient)
+    clickTag("evo_card_$noteId")
+    clickTag("evo_view_apply_scale_button")
+    waitForTag("scale_item_q1")
+}
+
+/** The texts on the page, in order, without repeating what a browser gives each parent of its children's. */
+fun HierarchyNode.leafTexts(): List<String> {
+    val below = children.flatMap { it.leafTexts() }
+    return below.ifEmpty { listOfNotNull(text?.trim()?.takeIf { it.isNotEmpty() }) }
+}
+
+/** What the field [tag] holds. */
+fun BridgeDriver.valueOf(tag: String): String? = getHierarchy().find(tag)?.text
+
+/** Whether [texts] are on the page right after one another. */
+fun HierarchyNode.showsInARow(vararg texts: String): Boolean =
+    leafTexts().windowed(texts.size).any { it == texts.toList() }
 
 /**
  * Creates a fresh account through the real Accounts form (HISS-652) and returns its username,
