@@ -126,7 +126,14 @@ private fun VisitCardPreview() {
 
 @PreviewComponent
 @Composable
-private fun PrintableSummaryPreview() {
+private fun PrintableSummaryPreview() = SamplePrintableSummary()
+
+@PreviewResponsive
+@Composable
+private fun PrintableSummaryPagePreview() = SamplePrintableSummary()
+
+@Composable
+private fun SamplePrintableSummary() {
     HirshTheme {
         PrintableSummary(
             title = "VISTA PREVIA · HISTORIA CLINICA",

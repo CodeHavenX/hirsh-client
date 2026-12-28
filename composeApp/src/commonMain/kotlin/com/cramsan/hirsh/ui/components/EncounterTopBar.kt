@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -51,13 +52,16 @@ fun EncounterTopBar(
     ) {
         if (maxWidth < NARROW_LAYOUT_WIDTH) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TitleAndMeta(title, onClose, meta)
-                // The width leaves the actions no room beside the title.
+                CloseAndTitle(onClose) { Text(title, style = MaterialTheme.typography.titleSmall) }
+                BarRow(content = meta)
                 BarRow(content = actions)
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TitleAndMeta(title, onClose, meta, modifier = Modifier.weight(1f))
+                CloseAndTitle(onClose, modifier = Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall)
+                    BarRow(content = meta)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
             }
         }
@@ -65,7 +69,7 @@ fun EncounterTopBar(
 }
 
 @Composable
-private fun TitleAndMeta(title: String, onClose: () -> Unit, meta: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier) {
+private fun CloseAndTitle(onClose: () -> Unit, modifier: Modifier = Modifier, texts: @Composable ColumnScope.() -> Unit) {
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -81,10 +85,7 @@ private fun TitleAndMeta(title: String, onClose: () -> Unit, meta: @Composable R
         ) {
             Icon(painterResource(Res.drawable.close), contentDescription = "Cerrar", tint = HissInk2, modifier = Modifier.size(16.dp))
         }
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            BarRow(content = meta)
-        }
+        Column(content = texts)
     }
 }
 
