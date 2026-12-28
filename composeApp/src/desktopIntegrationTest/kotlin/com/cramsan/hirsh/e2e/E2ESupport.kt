@@ -65,6 +65,14 @@ private fun BridgeDriver.settleOn(tag: String, containerTag: String) {
     }
 }
 
+/** A list's edge can cover the middle of what it cuts, as its padding counts as part of it, and the click would miss. */
+private fun BridgeDriver.settleIfCut(tag: String) {
+    val bounds = getBounds(tag) ?: return
+    val page = SCROLL_CONTAINERS.firstNotNullOfOrNull { getBounds(it) } ?: return
+    if (tag == page.testTag || !page.containsTag(tag)) return
+    if (bounds.y < page.y || bounds.y + bounds.height > page.y + page.height) settleOn(tag, checkNotNull(page.testTag))
+}
+
 fun BridgeDriver.waitUntilStill(tag: String): HierarchyNode? {
     var before = getBounds(tag)
     repeat(20) {
@@ -150,6 +158,7 @@ fun HierarchyNode.tagOfNodeContaining(text: String, tagPrefix: String): String? 
 fun BridgeDriver.clickTag(tag: String, timeoutMs: Long = 10_000) {
     if (tag.isMenuEntry()) openMenu()
     waitForTag(tag, timeoutMs)
+    settleIfCut(tag)
     click(tag)
     Thread.sleep(300)
     // Where the menu covers the page, it takes a moment to slide away.
