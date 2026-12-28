@@ -254,6 +254,7 @@ class KtorPatientRepositoryTest {
 
         repository.updatePatient(
             id = original.id,
+            original = original,
             newValues = original.copy(phone = "999-999-999"),
         )
 
@@ -263,6 +264,20 @@ class KtorPatientRepositoryTest {
         assertTrue("documentNumber" !in patchRequest.body)
         assertTrue("birthDate" !in patchRequest.body)
         assertTrue("\"sex\"" !in patchRequest.body)
+    }
+
+    @Test
+    fun `updatePatient sends only what was changed, and an emptied field as blank`() = runTest {
+        val recorded = mutableListOf<RecordedRequest>()
+        val repository = KtorPatientRepository(mockClient(recorded) { jsonResponse(HttpStatusCode.OK, patientResponseJson(phone = "555-0100")) })
+        val original = flowFirst(repository.getPatient(PATIENT_ID))!!
+
+        repository.updatePatient(original.id, original, original.copy(firstName = "Luisa", secondLastName = ""))
+        repository.updatePatient(original.id, original, original.copy(phone = ""))
+        repository.updatePatient(original.id, original, original)
+
+        val sent = recorded.filter { it.method == HttpMethod.Patch }.map { it.body }
+        assertEquals(listOf("""{"firstName":"Luisa","secondLastName":""}""", """{"phone":""}"""), sent, "saving no change asks nothing")
     }
 
     @Test
@@ -279,6 +294,7 @@ class KtorPatientRepositoryTest {
 
         repository.updatePatient(
             id = "8f14e45f-9c4b-4d1e-8a2f-6b3c5d7e9a10",
+            original = repository.patients.value.single(),
             newValues = repository.patients.value.single().copy(phone = "999-999-999"),
         )
 
@@ -300,6 +316,7 @@ class KtorPatientRepositoryTest {
         assertFailsWith<ApiException> {
             repository.updatePatient(
                 id = original.id,
+                original = original,
                 newValues = original.copy(phone = "999-999-999"),
             )
         }
@@ -453,6 +470,21 @@ class KtorPatientRepositoryTest {
         assertTrue("description" !in patch.body)
         assertTrue("allergyType" !in patch.body)
         assertEquals(Severity.MILD, updated.severity)
+    }
+
+    @Test
+    fun `updateAllergy sends only what it is given`() = runTest {
+        val recorded = mutableListOf<RecordedRequest>()
+        val client = mockClient(recorded) {
+            jsonResponse(HttpStatusCode.OK, """{"id":"a1","allergyType":"MEDICATION","description":"Penicilina","severity":"SEVERE"}""")
+        }
+        val repository = KtorPatientRepository(client)
+
+        val updated = repository.updateAllergy(PATIENT_ID, "a1", severity = null, observations = "")
+        repository.updateAllergy(PATIENT_ID, "a1", Severity.MILD, observations = null)
+
+        assertEquals(listOf("""{"observations":""}""", """{"severity":"MILD"}"""), recorded.map { it.body })
+        assertEquals(Severity.SEVERE, updated.severity, "what someone else changed is read back")
     }
 
     @Test

@@ -335,7 +335,10 @@ private fun NuevaEvolucionPrescriptionsPreview() {
         RxRow(drug = previewValproico, dose = "500 mg", frequency = "Cada 12 h", route = RouteOfAdministration.PO),
     )
     val allergic = previewPatient.copy(
-        allergies = listOf(Allergy("a1", AllergyType.MEDICATION, "Acido valproico", Severity.SEVERE)),
+        allergies = listOf(
+            Allergy("a2", AllergyType.FOOD, "Mariscos", severity = null),
+            Allergy("a1", AllergyType.MEDICATION, "Acido valproico", Severity.SEVERE),
+        ),
     )
     val uiState = previewUiState().copy(
         patient = allergic,
@@ -352,7 +355,32 @@ private fun NuevaEvolucionPrescriptionsPreview() {
                 PrescriptionRows(
                     rows = uiState.prescripciones,
                     allergies = uiState.rxAllergies,
+                    recorded = RecordedAllergies(allergic.allergies),
                     search = uiState.drugSearch,
+                    callbacks = PrescriptionCallbacks(),
+                )
+            }
+        }
+    }
+}
+
+/** Allergies that couldn't be read again, over a drug that matches none of them by name and another being searched. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionPrescriptionsAllergiesPreview() {
+    val recorded = listOf(
+        Allergy("a1", AllergyType.ENVIRONMENTAL, "Polen", Severity.MILD),
+        Allergy("a2", AllergyType.FOOD, "Mariscos", severity = null),
+        Allergy("a3", AllergyType.MEDICATION, "Penicilina", Severity.SEVERE, "Urticaria generalizada tras la primera dosis, 2019."),
+    )
+    HirshTheme {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                PrescriptionRows(
+                    rows = listOf(RxRow(drug = previewSertralina, route = RouteOfAdministration.PO), RxRow(query = "quet")),
+                    allergies = emptyList(),
+                    recorded = RecordedAllergies(recorded, outdated = true),
+                    search = null,
                     callbacks = PrescriptionCallbacks(),
                 )
             }
@@ -370,6 +398,7 @@ private fun NuevaEvolucionDrugSearchFailedPreview() {
                 PrescriptionRows(
                     rows = listOf(RxRow(query = "quet")),
                     allergies = emptyList(),
+                    recorded = RecordedAllergies(emptyList()),
                     search = DrugSearch(row = 0, query = "quet", results = emptyList(), error = LoadError.UNREACHABLE),
                     callbacks = PrescriptionCallbacks(),
                 )
@@ -444,7 +473,10 @@ private fun NuevaEvolucionPrescriptionsInvalidPreview() {
         RxRow(drug = previewValproico, dose = "500 mg", frequency = "Cada 12 h", route = RouteOfAdministration.PO),
     )
     val allergic = previewPatient.copy(
-        allergies = listOf(Allergy("a1", AllergyType.MEDICATION, "Acido valproico", Severity.SEVERE)),
+        allergies = listOf(
+            Allergy("a2", AllergyType.FOOD, "Mariscos", severity = null),
+            Allergy("a1", AllergyType.MEDICATION, "Acido valproico", Severity.SEVERE),
+        ),
     )
     val uiState = previewUiState().copy(
         patient = allergic,
@@ -461,6 +493,7 @@ private fun NuevaEvolucionPrescriptionsInvalidPreview() {
                 PrescriptionRows(
                     rows = uiState.prescripciones,
                     allergies = uiState.rxAllergies,
+                    recorded = RecordedAllergies(allergic.allergies),
                     search = uiState.drugSearch,
                     callbacks = PrescriptionCallbacks(),
                     errors = FormErrors(

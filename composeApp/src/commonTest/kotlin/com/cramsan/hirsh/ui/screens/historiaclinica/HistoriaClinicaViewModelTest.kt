@@ -121,7 +121,7 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
         emitAll(patients.map { list -> list.find { it.id == id } })
     }
 
-    override suspend fun updatePatient(id: String, newValues: Patient) = Unit
+    override suspend fun updatePatient(id: String, original: Patient, newValues: Patient) = Unit
 
     override suspend fun addPatient(
         medicalRecordNumber: String,
@@ -144,7 +144,7 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
         observations: String,
     ): Allergy = error("not used by this test")
 
-    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String): Allergy =
+    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String?): Allergy =
         error("not used by this test")
 
     override suspend fun deleteAllergy(patientId: String, allergyId: String) = error("not used by this test")
@@ -186,6 +186,12 @@ private class FakeClinicalNoteRepository(historiasClinicas: Map<String, Historia
     /** When set, the next save or sign throws it instead of writing. */
     var writeFailure: Throwable? = null
 
+    /** When set, the next save is refused, as someone else has saved this meanwhile. */
+    var savedByOther: Pair<HcSectionKey, Any>? = null
+
+    /** The other also signed it. */
+    var signedByOther = false
+
     /** When set, a save only ends once it completes. */
     var saveGate: CompletableDeferred<Unit>? = null
 
@@ -208,8 +214,20 @@ private class FakeClinicalNoteRepository(historiasClinicas: Map<String, Historia
         saveCallCount++
         saveGate?.await()
         writeFailure?.let { throw it }
+        savedByOther?.let { (otherKey, otherData) ->
+            savedByOther = null
+            store(hospId, otherKey, otherData)
+            if (signedByOther) {
+                historiasClinicas.update { all -> all + (hospId to all.getValue(hospId).copy(status = NoteStatus.SIGNED)) }
+            }
+            throw ApiException(ApiError.Conflict(""))
+        }
         lastSavedKey = key
         lastSavedData = data
+        store(hospId, key, data)
+    }
+
+    private fun store(hospId: String, key: HcSectionKey, data: Any) {
         historiasClinicas.update { all ->
             val hc = all[hospId] ?: HistoriaClinica()
             val updatedHc = when (key) {
@@ -850,6 +868,198 @@ class HistoriaClinicaViewModelTest {
         advanceUntilIdle()
 
         assertEquals(others.copy(adicciones = true), notes.lastSavedData)
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    /** Filiacion saved by both: [others] first, so that saving what was typed here is refused. */
+    private fun TestScope.refusedSave(
+        notes: FakeClinicalNoteRepository,
+        others: Filiacion,
+        vararg typed: Pair<String, String>,
+    ): HistoriaClinicaViewModel {
+        val viewModel = loadedViewModel(null, notes = notes)
+        typed.forEach { (key, value) -> viewModel.onFieldChange(key, value) }
+        advanceUntilIdle()
+        notes.savedByOther = HcSectionKey.FILIACION to others
+        viewModel.save()
+        advanceUntilIdle()
+        return viewModel
+    }
+
+    @Test
+    fun `a refused save shows what both wrote, and just the new value of what only the other changed`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val others = sampleFiliacion().copy(edad = "15 anos", dni = "111", sexo = "Masculino")
+        val viewModel = refusedSave(notes, others, "edad" to "14 anos", "ocupacion" to "Ninguna", "sexo" to "Masculino")
+
+        val state = viewModel.uiState.value
+        assertEquals(mapOf("edad" to "15 anos"), state.conflicts, "both chose the same sex")
+        assertEquals("14 anos", state.fieldValues["edad"])
+        assertEquals("Ninguna", state.fieldValues["ocupacion"])
+        assertEquals("111", state.fieldValues["dni"])
+        assertEquals(SAVE_CONFLICT_ERROR, state.error)
+        assertEquals("edad", state.conflictErrors.firstInvalid)
+        assertTrue(state.hasUnsavedChanges)
+
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(CONFLICTS_LEFT_ERROR, viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.conflictErrors.attempt > state.conflictErrors.attempt, "it scrolls there again")
+        assertEquals(1, notes.saveCallCount, "nothing is written over before choosing")
+    }
+
+    @Test
+    fun `the user's own text is kept, also once combined by hand`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val others = sampleFiliacion().copy(edad = "15 anos")
+        val viewModel = refusedSave(notes, others, "edad" to "14 anos")
+        viewModel.onFieldChange("edad", "14 o 15 anos")
+        advanceUntilIdle()
+        assertEquals(mapOf("edad" to "15 anos"), viewModel.uiState.value.conflicts, "what the other wrote stays in view")
+
+        viewModel.keepMine("edad")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.conflicts.isEmpty())
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(others.copy(edad = "14 o 15 anos"), notes.lastSavedData)
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `the other's text is taken`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val others = sampleFiliacion().copy(edad = "15 anos")
+        val viewModel = refusedSave(notes, others, "edad" to "14 anos", "dni" to "222")
+
+        viewModel.takeTheirs("edad")
+        advanceUntilIdle()
+        assertEquals("15 anos", viewModel.uiState.value.fieldValues["edad"])
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(others.copy(dni = "222"), notes.lastSavedData)
+    }
+
+    @Test
+    fun `what the other writes after a choice is asked about again`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val others = sampleFiliacion().copy(edad = "15 anos")
+        val viewModel = refusedSave(notes, others, "edad" to "14 anos")
+        viewModel.keepMine("edad")
+        advanceUntilIdle()
+
+        notes.savedByOther = HcSectionKey.FILIACION to others.copy(edad = "16 anos")
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(mapOf("edad" to "16 anos"), viewModel.uiState.value.conflicts)
+        assertEquals("14 anos", viewModel.uiState.value.fieldValues["edad"])
+        assertNull(notes.lastSavedData)
+    }
+
+    @Test
+    fun `a field changed and put back shows what the other wrote`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val others = sampleFiliacion().copy(edad = "15 anos")
+        val viewModel = refusedSave(notes, others, "edad" to "14", "edad" to sampleFiliacion().edad, "dni" to "222")
+
+        assertTrue(viewModel.uiState.value.conflicts.isEmpty())
+        assertEquals("15 anos", viewModel.uiState.value.fieldValues["edad"])
+    }
+
+    @Test
+    fun `what is typed during a save does not conflict with that save`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign())).apply { saveGate = CompletableDeferred() }
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.onFieldChange("edad", "14")
+        advanceUntilIdle()
+        viewModel.save()
+        advanceUntilIdle()
+        viewModel.onFieldChange("edad", "14 anos")
+        notes.saveGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.conflicts.isEmpty())
+        assertEquals("14 anos", viewModel.uiState.value.fieldValues["edad"])
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals("14 anos", (notes.lastSavedData as Filiacion).edad)
+    }
+
+    @Test
+    fun `of the reasons for admission only the detail can differ once both changed them`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign()))
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
+        viewModel.onMotivoOptionChange("adicciones", true)
+        viewModel.onMotivoOptionChange("psicosis", false)
+        viewModel.onMotivoOtrosDetalleChange("Mio")
+        advanceUntilIdle()
+        // Also ticks one more, and leaves the one unticked here as it was.
+        notes.savedByOther = HcSectionKey.MOTIVO_INGRESO to
+            MotivoIngreso(psicosis = true, adicciones = true, riesgoSuicida = true, otrosDetalle = "Suyo")
+        viewModel.save()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(mapOf(OTROS_DETALLE to "Suyo"), state.conflicts)
+        assertEquals(MotivoIngreso(adicciones = true, riesgoSuicida = true, otrosDetalle = "Mio"), state.motivoIngresoDraft)
+
+        // Unticking the one both ticked is a change to what is there now, not a conflict.
+        viewModel.onMotivoOptionChange("adicciones", false)
+        viewModel.keepMine(OTROS_DETALLE)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.conflicts.isEmpty())
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(MotivoIngreso(riesgoSuicida = true, otrosDetalle = "Mio"), notes.lastSavedData)
+    }
+
+    @Test
+    fun `once someone else signed it only what was signed shows, and what was typed is kept apart`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign())).apply { signedByOther = true }
+        val others = sampleFiliacion().copy(edad = "15 anos", dni = "111")
+        val viewModel = refusedSave(notes, others, "edad" to "14 anos", "ocupacion" to "", "dni" to "111")
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isReadOnly)
+        assertEquals("15 anos", state.fieldValues["edad"])
+        assertEquals(others.ocupacion, state.fieldValues["ocupacion"])
+        assertEquals(mapOf("edad" to "14 anos", "ocupacion" to ""), state.unsavedText, "both wrote the same document")
+        assertEquals(SIGNED_MEANWHILE, state.closedMeanwhile)
+        assertNull(state.error, "it can't be saved again")
+        assertTrue(state.conflicts.isEmpty())
+        assertTrue(state.hasUnsavedChanges, "leaving would lose it")
+
+        viewModel.selectSection(HcSectionKey.PLAN)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.closedMeanwhile)
+        assertFalse(viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `reasons ticked when someone else signed are kept apart too`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign())).apply { signedByOther = true }
+        val viewModel = loadedViewModel(null, notes = notes)
+        viewModel.selectSection(HcSectionKey.MOTIVO_INGRESO)
+        viewModel.onMotivoOptionChange("adicciones", true)
+        advanceUntilIdle()
+        val signed = MotivoIngreso(psicosis = true)
+        notes.savedByOther = HcSectionKey.MOTIVO_INGRESO to signed
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(signed, viewModel.uiState.value.motivoIngresoDraft)
+        assertEquals(mapOf("adicciones" to "true"), viewModel.uiState.value.unsavedText)
+    }
+
+    @Test
+    fun `a save refused by a signature is explained with nothing typed to keep`() = runTest(dispatcher) {
+        val notes = FakeClinicalNoteRepository(mapOf("h1" to readyToSign())).apply { signedByOther = true }
+        val viewModel = refusedSave(notes, sampleFiliacion())
+
+        assertEquals(SIGNED_MEANWHILE, viewModel.uiState.value.closedMeanwhile)
+        assertTrue(viewModel.uiState.value.unsavedText.isEmpty())
         assertFalse(viewModel.uiState.value.hasUnsavedChanges)
     }
 

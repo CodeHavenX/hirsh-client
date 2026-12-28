@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -46,6 +48,7 @@ import com.cramsan.hirsh.model.isReadyToSign
 import com.cramsan.hirsh.model.serviceName
 import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.EncounterTopBar
+import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FieldLabel
 import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
@@ -59,19 +62,25 @@ import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
+import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
+import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.components.fieldsLocked
 import com.cramsan.hirsh.ui.components.instantDialogProperties
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
 import com.cramsan.hirsh.ui.forms.LeaveGuard
 import com.cramsan.hirsh.ui.forms.leaveGuard
+import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissAccent
 import com.cramsan.hirsh.ui.theme.HissAccentWash
 import com.cramsan.hirsh.ui.theme.HissFaint
+import com.cramsan.hirsh.ui.theme.HissInk
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissSuccess
+import com.cramsan.hirsh.ui.theme.HissWarn
+import com.cramsan.hirsh.ui.theme.HissWarnWash
 import hirsh_client.composeapp.generated.resources.Res
 import hirsh_client.composeapp.generated.resources.check
 import hirsh_client.composeapp.generated.resources.radio_button_unchecked
@@ -80,6 +89,8 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Two reasons for admission fit side by side from here, checkboxes and all: a tablet has room beside the sections. */
 private val TWO_MOTIVOS_WIDTH = 400.dp
+
+private const val OTROS_DETALLE_LABEL = "Detalle si \"Otros\""
 
 @Composable
 fun HistoriaClinicaScreen(
@@ -110,6 +121,8 @@ fun HistoriaClinicaScreen(
         onMotivoOptionChange = viewModel::onMotivoOptionChange,
         onMotivoOtrosDetalleChange = viewModel::onMotivoOtrosDetalleChange,
         onFieldChange = viewModel::onFieldChange,
+        onKeepMine = viewModel::keepMine,
+        onTakeTheirs = viewModel::takeTheirs,
         onSave = viewModel::save,
         onSign = viewModel::sign,
         onRetry = viewModel::retry,
@@ -131,6 +144,8 @@ internal fun HistoriaClinicaScreenContent(
     onSign: () -> Unit,
     onRetry: () -> Unit,
     onDownloadPdf: () -> Unit = {},
+    onKeepMine: (String) -> Unit = {},
+    onTakeTheirs: (String) -> Unit = {},
 ) {
     val patient = uiState.patient
     val hospitalizacion = uiState.hospitalizacion
@@ -199,17 +214,19 @@ internal fun HistoriaClinicaScreenContent(
                 val section = @Composable {
                     // Once signed nothing more can be saved, so what is typed meanwhile would be lost.
                     LockedFields(uiState.isSigning) {
-                        OpenSection(uiState, onMotivoOptionChange, onMotivoOtrosDetalleChange, onFieldChange, onSave)
+                        OpenSection(uiState, onMotivoOptionChange, onMotivoOtrosDetalleChange, onFieldChange, onKeepMine, onTakeTheirs, onSave)
                     }
                 }
                 val scrollState = rememberScrollState()
-                LaunchedEffect(uiState.activeSection) { scrollState.scrollTo(0) }
+                // Also once the page says it was signed meanwhile, which is at the top.
+                LaunchedEffect(uiState.activeSection, uiState.closedMeanwhile) { scrollState.scrollTo(0) }
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     if (maxWidth < NARROW_LAYOUT_WIDTH) {
                         Column(
                             modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(24.dp).testTag("screen_scroll_container"),
                             verticalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
+                            ClosedMeanwhileNotice(uiState)
                             HcSectionPicker(historiaClinica, uiState.activeSection, onSelectSection)
                             Column { section() }
                         }
@@ -217,6 +234,7 @@ internal fun HistoriaClinicaScreenContent(
                         Row(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                             HcSectionNav(historiaClinica, uiState.activeSection, onSelectSection)
                             Column(modifier = Modifier.weight(1f).verticalScroll(scrollState).testTag("screen_scroll_container")) {
+                                ClosedMeanwhileNotice(uiState, modifier = Modifier.padding(bottom = 24.dp))
                                 section()
                             }
                         }
@@ -234,8 +252,13 @@ private fun OpenSection(
     onMotivoOptionChange: (String, Boolean) -> Unit,
     onMotivoOtrosDetalleChange: (String) -> Unit,
     onFieldChange: (String, String) -> Unit,
+    onKeepMine: (String) -> Unit,
+    onTakeTheirs: (String) -> Unit,
     onSave: () -> Unit,
 ) {
+    val withConflict = @Composable { key: String, field: @Composable () -> Unit ->
+        FieldWithConflict(uiState, key, onKeepMine, onTakeTheirs, field)
+    }
     FormSectionCaption(sectionLabel(uiState.activeSection))
     Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (uiState.activeSection == HcSectionKey.MOTIVO_INGRESO) {
@@ -244,6 +267,7 @@ private fun OpenSection(
                 enabled = !uiState.isReadOnly,
                 onOptionChange = onMotivoOptionChange,
                 onOtrosDetalleChange = onMotivoOtrosDetalleChange,
+                withConflict = withConflict,
             )
         } else {
             SectionForm(
@@ -251,6 +275,7 @@ private fun OpenSection(
                 values = uiState.fieldValues,
                 enabled = !uiState.isReadOnly,
                 onFieldChange = onFieldChange,
+                withConflict = withConflict,
             )
         }
     }
@@ -275,6 +300,97 @@ private fun OpenSection(
                 modifier = Modifier.testTag("hc_save_section_button"),
             )
         }
+    }
+}
+
+/** [field], followed by what another user wrote in it meanwhile if the open section has a conflict there. */
+@Composable
+private fun FieldWithConflict(
+    uiState: HistoriaClinicaUiState,
+    key: String,
+    onKeepMine: (String) -> Unit,
+    onTakeTheirs: (String) -> Unit,
+    field: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier.revealWhenInvalid(uiState.conflictErrors, key),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        field()
+        uiState.conflicts[key]?.let { theirs ->
+            ConflictNotice(
+                theirs = theirs,
+                testTag = "hc_conflict_$key",
+                onKeepMine = { onKeepMine(key) },
+                onTakeTheirs = { onTakeTheirs(key) },
+            )
+        }
+    }
+}
+
+/** What another user wrote in the field above, which the user can also copy from to combine both. */
+@Composable
+private fun ConflictNotice(theirs: String, testTag: String, onKeepMine: () -> Unit, onTakeTheirs: () -> Unit) {
+    WarningPanel(Modifier.testTag(testTag)) {
+        if (theirs.isBlank()) {
+            Text("Otro usuario dejo este campo vacio", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
+        } else {
+            Text("Otro usuario escribio en este campo:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
+            SelectionContainer { Text(theirs, fontSize = FieldFontSize, color = HissInk) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SecondaryButton("Conservar lo mio", onKeepMine, Modifier.testTag("${testTag}_mine"), color = HissInk)
+            SecondaryButton("Usar lo del otro", onTakeTheirs, Modifier.testTag("${testTag}_theirs"), color = HissInk)
+        }
+    }
+}
+
+/** That the page can't be saved any more, and what the user had typed in it, apart from what was signed so they can copy it. */
+@Composable
+private fun ClosedMeanwhileNotice(uiState: HistoriaClinicaUiState, modifier: Modifier = Modifier) {
+    val reason = uiState.closedMeanwhile ?: return
+    WarningPanel(modifier.testTag("hc_unsaved_text")) {
+        Text(reason, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = HissWarn)
+        if (uiState.unsavedText.isNotEmpty()) {
+            Text(
+                "Lo que habias escrito en ${sectionLabel(uiState.activeSection)} no se guardo. Copialo antes de salir si lo necesitas:",
+                fontSize = 12.sp,
+                color = HissInk,
+            )
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    uiState.unsavedText.forEach { (key, value) ->
+                        Column {
+                            Text(fieldLabel(uiState.activeSection, key), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = HissInk)
+                            Text(unsavedValue(key, value), fontSize = FieldFontSize, color = HissInk)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun fieldLabel(section: HcSectionKey, key: String): String =
+    HC_SECTION_FIELDS[section]?.find { it.key == key }?.label
+        ?: MOTIVO_INGRESO_OPTIONS.find { it.key == key }?.label
+        ?: OTROS_DETALLE_LABEL
+
+private fun unsavedValue(key: String, value: String): String = when {
+    MOTIVO_INGRESO_OPTIONS.any { it.key == key } -> if (value.toBoolean()) "Marcado" else "Sin marcar"
+    value.isBlank() -> "Lo dejaste vacio"
+    else -> value
+}
+
+/** The wash is light in both themes, so its text stays ink. */
+@Composable
+private fun WarningPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = fieldShape, color = HissWarnWash, border = BorderStroke(1.dp, HissWarn), modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            content = content,
+        )
     }
 }
 
@@ -393,34 +509,37 @@ private fun SectionForm(
     values: Map<String, String>,
     enabled: Boolean,
     onFieldChange: (String, String) -> Unit,
+    withConflict: @Composable (key: String, field: @Composable () -> Unit) -> Unit,
 ) {
-    specs.forEach { spec ->
-        val value = values[spec.key].orEmpty()
-        when (spec.type) {
-            HcFieldType.SELECT -> SelectField(
-                label = { FieldLabel(spec.label) },
-                options = spec.options,
-                selected = value,
-                onSelect = { onFieldChange(spec.key, it) },
-                testTag = "hc_field_${spec.key}",
-                enabled = enabled,
-            )
-            HcFieldType.TEXTAREA -> FormTextArea(
-                value = value,
-                onValueChange = { onFieldChange(spec.key, it) },
-                label = { FieldLabel(spec.label) },
-                minLines = spec.rows,
-                readOnly = !enabled,
-                modifier = Modifier.fillMaxWidth().testTag("hc_field_${spec.key}"),
-            )
-            HcFieldType.TEXT -> FormTextField(
-                value = value,
-                onValueChange = { onFieldChange(spec.key, it) },
-                label = { FieldLabel(spec.label) },
-                readOnly = !enabled,
-                modifier = Modifier.fillMaxWidth().testTag("hc_field_${spec.key}"),
-            )
-        }
+    specs.forEach { spec -> withConflict(spec.key) { SectionField(spec, values[spec.key].orEmpty(), enabled, onFieldChange) } }
+}
+
+@Composable
+private fun SectionField(spec: HcFieldSpec, value: String, enabled: Boolean, onFieldChange: (String, String) -> Unit) {
+    when (spec.type) {
+        HcFieldType.SELECT -> SelectField(
+            label = { FieldLabel(spec.label) },
+            options = spec.options,
+            selected = value,
+            onSelect = { onFieldChange(spec.key, it) },
+            testTag = "hc_field_${spec.key}",
+            enabled = enabled,
+        )
+        HcFieldType.TEXTAREA -> FormTextArea(
+            value = value,
+            onValueChange = { onFieldChange(spec.key, it) },
+            label = { FieldLabel(spec.label) },
+            minLines = spec.rows,
+            readOnly = !enabled,
+            modifier = Modifier.fillMaxWidth().testTag("hc_field_${spec.key}"),
+        )
+        HcFieldType.TEXT -> FormTextField(
+            value = value,
+            onValueChange = { onFieldChange(spec.key, it) },
+            label = { FieldLabel(spec.label) },
+            readOnly = !enabled,
+            modifier = Modifier.fillMaxWidth().testTag("hc_field_${spec.key}"),
+        )
     }
 }
 
@@ -430,19 +549,22 @@ private fun MotivoIngresoForm(
     enabled: Boolean,
     onOptionChange: (String, Boolean) -> Unit,
     onOtrosDetalleChange: (String) -> Unit,
+    withConflict: @Composable (key: String, field: @Composable () -> Unit) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FieldLabel("Motivos de ingreso (marcar los que correspondan)")
             FlowOfMotivoOptions(draft = draft, enabled = enabled, onOptionChange = onOptionChange)
         }
-        FormTextField(
-            value = draft.otrosDetalle,
-            onValueChange = onOtrosDetalleChange,
-            label = { FieldLabel("Detalle si \"Otros\"") },
-            readOnly = !enabled,
-            modifier = Modifier.fillMaxWidth().testTag("hc_motivo_otros_detalle_field"),
-        )
+        withConflict(OTROS_DETALLE) {
+            FormTextField(
+                value = draft.otrosDetalle,
+                onValueChange = onOtrosDetalleChange,
+                label = { FieldLabel(OTROS_DETALLE_LABEL) },
+                readOnly = !enabled,
+                modifier = Modifier.fillMaxWidth().testTag("hc_motivo_otros_detalle_field"),
+            )
+        }
     }
 }
 

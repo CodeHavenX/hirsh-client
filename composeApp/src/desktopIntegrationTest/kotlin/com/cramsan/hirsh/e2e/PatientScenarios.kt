@@ -3,6 +3,7 @@ package com.cramsan.hirsh.e2e
 import com.cramsan.cmpbridge.find
 import com.cramsan.hirsh.e2e.ScreenSize.PHONE
 import com.cramsan.hirsh.e2e.ScreenSize.TABLET
+import com.cramsan.hirsh.model.Severity
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -219,6 +220,73 @@ abstract class PatientScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitUntil(timeoutMs = 15_000) { it.tagsWithPrefix("patient_row_") == listOf("patient_row_${patient.id}") }
         driver.clickTag("patient_row_${patient.id}")
         driver.waitUntil { it.containsText("Maria Jose $lastName") && "AB+" in it.allTexts() }
+    }
+
+    /** PAT-17 */
+    @Test
+    fun savingAnEditLeavesWhatSomeoneElseChanged() {
+        val patient = ServerFixtures.patient()
+        openEdit(patient)
+        ServerFixtures.changePatient(patient, "phone" to "555-0199", "bloodType" to "AB+")
+        driver.type("edit_first_name_field", "Maria Jose")
+        driver.type("edit_second_last_name_field", "")
+        saveEdit()
+        driver.waitUntil { it.containsText("Maria Jose E2E") && it.containsText("555-0199") }
+        with(ServerFixtures.patientNow(patient)) {
+            assertEquals(listOf("Maria Jose", "E2E", "", "555-0199", "AB+"), listOf(firstName, lastName, secondLastName, phone, bloodType))
+        }
+
+        // The other way round. A phone can be changed but not left empty.
+        driver.clickTag("record_edit_button")
+        driver.waitForTag("edit_phone_field")
+        ServerFixtures.changePatient(patient, "secondLastName" to "Vega")
+        driver.type("edit_phone_field", "")
+        driver.clickTag("edit_save_button")
+        driver.waitUntil { it.containsText("Completa este campo") }
+        driver.type("edit_phone_field", "555-0123")
+        saveEdit()
+        with(ServerFixtures.patientNow(patient)) {
+            assertEquals(listOf("Maria Jose", "Vega", "555-0123", "AB+"), listOf(firstName, secondLastName, phone, bloodType))
+        }
+    }
+
+    /** PAT-18 */
+    @Test
+    fun savingAnAllergyLeavesWhatSomeoneElseChangedOfIt() {
+        val patient = ServerFixtures.patient()
+        ServerFixtures.allergy(patient, "Penicilina", severity = Severity.MILD)
+        openEdit(patient)
+        driver.clickTag("allergy_edit_0")
+        ServerFixtures.changeAllergy(patient, "severity" to "SEVERE")
+        driver.type("allergy_observations_field", "Urticaria")
+        saveAllergy()
+        driver.waitUntil { it.find("allergy_row_0")?.containsText("Severa") == true }
+        assertEquals(Severity.SEVERE to "Urticaria", allergyNow(patient))
+
+        // The notes can be emptied on purpose.
+        driver.clickTag("allergy_edit_0")
+        driver.type("allergy_observations_field", "")
+        saveAllergy()
+        assertEquals(Severity.SEVERE to "", allergyNow(patient))
+
+        driver.clickTag("allergy_edit_0")
+        ServerFixtures.changeAllergy(patient, "observations" to "Nota de otra persona")
+        driver.selectOption("allergy_severity_field", "Moderada")
+        saveAllergy()
+        assertEquals(Severity.MODERATE to "Nota de otra persona", allergyNow(patient))
+    }
+
+    private fun allergyNow(patient: PatientOnServer): Pair<Severity?, String> =
+        ServerFixtures.patientNow(patient).allergies.single().let { it.severity to it.observations }
+
+    private fun saveAllergy() {
+        driver.clickTag("allergy_save_button")
+        driver.waitUntil { !it.containsTag("allergy_form") }
+    }
+
+    private fun saveEdit() {
+        driver.clickTag("edit_save_button")
+        driver.waitUntil { it.containsTag("record_edit_button") && !it.containsTag("edit_last_name_field") }
     }
 
     /** PAT-14 */

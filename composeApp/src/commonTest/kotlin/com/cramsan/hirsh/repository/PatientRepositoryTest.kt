@@ -29,7 +29,7 @@ class PatientRepositoryTest {
         val repository = InMemoryPatientRepository()
         val current = repository.patients.value.first { it.id == PATIENT_ID }
 
-        repository.updatePatient(id = PATIENT_ID, newValues = current.copy())
+        repository.updatePatient(id = PATIENT_ID, original = current, newValues = current.copy())
 
         assertEquals(current.jpaVersion, repository.patients.value.first { it.id == PATIENT_ID }.jpaVersion)
     }
@@ -42,6 +42,7 @@ class PatientRepositoryTest {
 
         repository.updatePatient(
             id = PATIENT_ID,
+            original = current,
             newValues = current.copy(phone = "999-999-999"),
         )
 
@@ -56,6 +57,7 @@ class PatientRepositoryTest {
         val exception = assertFailsWith<ApiException> {
             repository.updatePatient(
                 id = PATIENT_ID,
+                original = current,
                 newValues = current.copy(phone = "999-999-999", jpaVersion = current.jpaVersion + 1),
             )
         }
@@ -81,6 +83,7 @@ class PatientRepositoryTest {
 
         repository.updatePatient(
             id = "does-not-exist",
+            original = bogus,
             newValues = bogus,
         )
 

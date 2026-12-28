@@ -18,6 +18,12 @@ data class Allergy(
     val observations: String = "",
 )
 
+/** Severe ones first. One that nobody graded comes before the mild ones, as it could be worse. */
+fun List<Allergy>.bySeverity(): List<Allergy> {
+    val order = listOf(Severity.SEVERE, Severity.MODERATE, null, Severity.MILD)
+    return sortedBy { order.indexOf(it.severity) }
+}
+
 enum class AllergyType { MEDICATION, FOOD, ENVIRONMENTAL, OTHER }
 
 enum class Severity { MILD, MODERATE, SEVERE }

@@ -15,9 +15,11 @@ import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.EvolucionResultado
 import com.cramsan.hirsh.model.HcSectionKey
 import com.cramsan.hirsh.model.HistoriaClinica
+import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Prescripcion
 import com.cramsan.hirsh.model.Pronostico
 import com.cramsan.hirsh.model.ServiceRef
+import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.model.UserRef
 import com.cramsan.hirsh.model.Vitals
@@ -43,6 +45,7 @@ import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
@@ -200,8 +203,29 @@ object ServerFixtures {
     }
 
     /** One the patient's record lists as a medication, unless [type] says otherwise. */
-    fun allergy(patient: PatientOnServer, description: String, type: AllergyType = AllergyType.MEDICATION): Unit = runBlocking {
-        asAdmin { KtorPatientRepository(it).addAllergy(patient.id, type, description, severity = null, observations = "") }
+    fun allergy(
+        patient: PatientOnServer,
+        description: String,
+        type: AllergyType = AllergyType.MEDICATION,
+        severity: Severity? = null,
+    ): Unit = runBlocking {
+        asAdmin { KtorPatientRepository(it).addAllergy(patient.id, type, description, severity, observations = "") }
+    }
+
+    /** Changes only [fields] of the patient, as another person would from another computer. */
+    fun changePatient(patient: PatientOnServer, vararg fields: Pair<String, String>) = runBlocking {
+        asAdmin { it.patchJson("/api/v1/patients/${patient.id}", fields.toMap()) }
+    }
+
+    /** Changes only [fields] of the patient's one allergy. */
+    fun changeAllergy(patient: PatientOnServer, vararg fields: Pair<String, String>) = runBlocking {
+        val allergy = patientNow(patient).allergies.single()
+        asAdmin { it.patchJson("/api/v1/patients/${patient.id}/allergies/${allergy.id}", fields.toMap()) }
+    }
+
+    /** What the server has now. */
+    fun patientNow(patient: PatientOnServer): Patient = runBlocking {
+        asAdmin { checkNotNull(KtorPatientRepository(it).getPatient(patient.id).first()) }
     }
 
     /** Writes a section of the Historia Clinica over whatever is there, as another person would from another computer. */
@@ -212,6 +236,11 @@ object ServerFixtures {
     /** What the server has now. */
     fun historiaClinica(stay: StayOnServer): HistoriaClinica = runBlocking {
         asAdmin { KtorClinicalNoteRepository(it).getHistoriaClinica(stay.id).first() }
+    }
+
+    /** Every section with a form must be saved. */
+    fun signHistoriaClinica(stay: StayOnServer, signer: StaffAccount) = runBlocking {
+        signedIn(signer.username, signer.password) { KtorClinicalNoteRepository(it).signHistoriaClinica(stay.id) }
     }
 
     fun notes(stay: StayOnServer): List<Evolucion> = runBlocking {
@@ -326,6 +355,13 @@ object ServerFixtures {
         contentType(ContentType.Application.Json)
         setBody(body)
     }.body()
+
+    private suspend fun HttpClient.patchJson(path: String, fields: Map<String, String>) {
+        patch(path) {
+            contentType(ContentType.Application.Json)
+            setBody(fields)
+        }
+    }
 
     private fun JsonObject.string(key: String): String = getValue(key).jsonPrimitive.content
 

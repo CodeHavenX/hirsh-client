@@ -177,7 +177,7 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
         emitAll(patients.map { list -> list.find { it.id == id } })
     }
 
-    override suspend fun updatePatient(id: String, newValues: Patient) = Unit
+    override suspend fun updatePatient(id: String, original: Patient, newValues: Patient) = Unit
 
     override suspend fun addPatient(
         medicalRecordNumber: String,
@@ -200,7 +200,7 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
         observations: String,
     ): Allergy = error("not used by this test")
 
-    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String): Allergy =
+    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String?): Allergy =
         error("not used by this test")
 
     override suspend fun deleteAllergy(patientId: String, allergyId: String) = error("not used by this test")

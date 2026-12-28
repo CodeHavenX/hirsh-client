@@ -84,6 +84,9 @@ val HC_SECTION_FIELDS: Map<HcSectionKey, List<HcFieldSpec>> = mapOf(
     ),
 )
 
+/** The key of the text beside the reasons for admission, as those have theirs in [MOTIVO_INGRESO_OPTIONS]. */
+internal const val OTROS_DETALLE = "otrosDetalle"
+
 /** Ported 1:1 from prototype/shared/data.js's MOTIVO_INGRESO_OPTIONS. */
 data class MotivoIngresoOption(val key: String, val label: String)
 

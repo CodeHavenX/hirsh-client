@@ -1,14 +1,20 @@
 package com.cramsan.hirsh.e2e
 
+import com.cramsan.cmpbridge.HierarchyNode
+import com.cramsan.cmpbridge.find
 import com.cramsan.hirsh.e2e.ScreenSize.PHONE
 import com.cramsan.hirsh.e2e.ScreenSize.TABLET
 import com.cramsan.hirsh.e2e.StaffRole.ATTENDING_PHYSICIAN
 import com.cramsan.hirsh.model.AllergyType
 import com.cramsan.hirsh.model.RouteOfAdministration
+import com.cramsan.hirsh.model.Severity
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+private const val ALLERGIES = "evo_new_rx_allergies"
+private const val NOT_READ_AGAIN = "No se pudieron volver a leer las alergias"
 
 /** Section 4.7 of `docs/user-journeys.md`. */
 abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
@@ -64,6 +70,37 @@ abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertTrue(driver.getHierarchy().containsText("2 medicamentos"))
     }
 
+    /** RX-8 */
+    @Test
+    fun changingTheDrugAsksForItsDoseAgain() {
+        val stay = ServerFixtures.stay()
+        openNewNote(stay.patient)
+        writeRequiredFields()
+        driver.clickTag("evo_new_rx_add_button")
+        // Written before the drug is chosen, it can only be meant for that one.
+        driver.type("evo_new_rx_dose_0", "50 mg")
+        chooseDrug(0, "Sertralina", "Tableta")
+        assertEquals("50 mg", driver.valueOf("evo_new_rx_dose_0"))
+        val kept = mapOf("frequency" to "Cada 24 h", "duration" to "30 dias", "instructions" to "Con el desayuno")
+        kept.forEach { (field, text) -> driver.type("evo_new_rx_${field}_0", text) }
+
+        driver.clickTag("evo_new_rx_drug_clear_0")
+        chooseDrug(0, "Haloperidol", "Ampolla")
+        assertEquals("", driver.valueOf("evo_new_rx_dose_0").orEmpty(), "50 mg of haloperidol would be dangerous")
+        kept.forEach { (field, text) -> assertEquals(text, driver.valueOf("evo_new_rx_${field}_0"), field) }
+
+        driver.clickTag("evo_new_save_button")
+        driver.waitForTag("form_error_summary")
+        assertEquals(emptyList(), ServerFixtures.notes(stay), "it can't be saved without a dose")
+
+        driver.type("evo_new_rx_dose_0", "5 mg")
+        driver.clickTag("evo_new_save_button")
+        driver.waitForTag("evo_view_print_button")
+        val saved = ServerFixtures.notes(stay).single().prescripciones.single()
+        assertTrue(saved.drugName.startsWith("Haloperidol"), saved.drugName)
+        assertEquals(listOf("5 mg", "Cada 24 h", "30 dias", "Con el desayuno"), with(saved) { listOf(dose, frequency, duration, instructions) })
+    }
+
     /** RX-4 */
     @Test
     fun aDrugThePatientIsAllergicToIsWarnedAboutBeforeSaving() {
@@ -89,6 +126,57 @@ abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertTrue(driver.getHierarchy().containsText("Alergia registrada: haloperidól"))
         assertFalse(driver.getHierarchy().containsTag("evo_new_rx_allergy_0"), "only the drug itself is marked")
         assertEquals(emptyList(), ServerFixtures.notes(stay), "it must warn before anything is saved")
+    }
+
+    /** RX-9 */
+    @Test
+    fun theRecordedAllergiesAreShownWhilePrescribing() {
+        val stay = ServerFixtures.stay()
+        ServerFixtures.allergy(stay.patient, "Penicilina", severity = Severity.SEVERE)
+        ServerFixtures.allergy(stay.patient, "Mariscos", AllergyType.FOOD)
+        openNewNote(stay.patient)
+
+        // They are read again once a drug is added. If that fails, what was read is kept and may be missing some.
+        ServerConnection.cut()
+        driver.clickTag("evo_new_rx_add_button")
+        driver.waitUntil { it.containsText(NOT_READ_AGAIN) }
+        assertEquals(listOf("Penicilina", "Mariscos"), driver.getHierarchy().allergiesShown())
+        listOf("Severa", "Sin graduar", "La app solo compara nombres").forEach {
+            assertTrue(driver.getHierarchy().find(ALLERGIES)!!.containsText(it), "$it must be shown")
+        }
+
+        ServerConnection.connect()
+        ServerFixtures.allergy(stay.patient, "Polen", AllergyType.ENVIRONMENTAL, Severity.MILD)
+        chooseDrug(0, "Paracetamol", "Tableta")
+        driver.waitUntil { it.allergiesShown() == listOf("Penicilina", "Mariscos", "Polen") }
+        assertFalse(driver.getHierarchy().containsText(NOT_READ_AGAIN), "they have been read again")
+        assertFalse(driver.getHierarchy().containsTag("evo_new_rx_allergy_0"), "no name matches")
+
+        // The list can be out of sight by the second drug, so its search repeats the names.
+        driver.clickTag("evo_new_rx_add_button")
+        driver.waitForTag("evo_new_rx_drug_field_1")
+        driver.waitForTag("evo_new_rx_allergy_reminder_1")
+        assertTrue(driver.getHierarchy().find("evo_new_rx_allergy_reminder_1")!!.containsText("Penicilina (Severa), Mariscos, Polen (Leve)"))
+        ServerFixtures.allergy(stay.patient, "Haloperidol", severity = Severity.SEVERE)
+        chooseDrug(1, "Haloperidol", "Ampolla")
+        driver.waitForTag("evo_new_rx_allergy_1")
+        assertEquals(listOf("Haloperidol", "Penicilina", "Mariscos", "Polen"), driver.getHierarchy().allergiesShown())
+    }
+
+    /** RX-9 */
+    @Test
+    fun aPatientWithoutRecordedAllergiesIsNotSaidToHaveNone() {
+        val stay = ServerFixtures.stay()
+        openNewNote(stay.patient)
+        driver.waitForTag(ALLERGIES)
+        val none = "Ninguna registrada. Eso no confirma que el paciente no tenga alergias."
+        assertTrue(driver.getHierarchy().find(ALLERGIES)!!.containsText(none))
+
+        // Recorded by someone else once the page was open.
+        ServerFixtures.allergy(stay.patient, "Penicilina")
+        driver.clickTag("evo_new_rx_add_button")
+        driver.waitUntil { it.allergiesShown() == listOf("Penicilina") }
+        assertFalse(driver.getHierarchy().containsText(none))
     }
 
     /** FAIL-6 */
@@ -129,6 +217,11 @@ abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitUntil { it.containsTag("load_error_retry_button") || it.containsText("Sin resultados") }
         assertFalse(driver.getHierarchy().containsText("Sin resultados"), "nobody has looked for it")
         assertTrue(driver.getHierarchy().containsText("No se pudo conectar con el servidor"))
+    }
+
+    private fun HierarchyNode.allergiesShown(): List<String> {
+        val texts = find(ALLERGIES)?.leafTexts().orEmpty()
+        return texts.filter { it in setOf("Penicilina", "Mariscos", "Polen", "Haloperidol") }
     }
 
     private fun openNewNote(patient: PatientOnServer) {

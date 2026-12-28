@@ -13,7 +13,7 @@ a real backend and database (see "Running the test suite against a real backend"
 |---|---|
 | ✅ | Written and passing. The scenario's name is given. |
 | ⬜ | To write. We expect the app to pass. |
-| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D10 refer to the [decisions](#decisions). |
+| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D16 refer to the [decisions](#decisions). |
 | ⛔ | Can't be tested yet; the reason is given. |
 
 A test is done when it passes everywhere it runs; see the next section. If it only makes sense in some
@@ -113,7 +113,7 @@ the server would refuse should not be there.
 | ROLE-8 | A nurse is not offered: register, admit, discharge, suspend, apply a scale, download a PDF | ✅ `nurseIsOffered…` |
 | ROLE-9 | A psychologist applies a scale and downloads a signed note | ✅ `psychologistApplies…` |
 | ROLE-10 | A psychologist is not offered: register, edit, admit, discharge, suspend | ✅ `psychologistIsOffered…` |
-| ROLE-11 | An auditor signs in and reaches the access history | ✅ `auditorLands…` |
+| ROLE-11 | An auditor signs in and reaches the access history, which names neither staff nor patients | ✅ `auditorLands…` |
 | ROLE-12 | A role allowed to sign, on an account with no CMP number, is told why a note was not signed | ✅ `signerWithoutALicense…` |
 | ROLE-13 | Only the administrator and the auditor are offered "Registro de accesos" | ✅ in the `…IsOffered…` tests, and `auditorLands…` |
 
@@ -202,6 +202,8 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | PAT-14 | After a discharge, the record offers a new admission and keeps the old stay | ✅ `aDischargedPatient…` |
 | PAT-15 | The access history lists real visits to that patient | ✅ `test08` |
 | PAT-16 | Searching finds a patient that the list is missing. The server can leave some out of the list when there are over 100 patients and several share a name | ✅ `PatientListViewModelTest`; not on purpose in a live test, but the complete run passes 100 patients |
+| PAT-17 | Saving an edit leaves the fields that someone else changed meanwhile. A second last name can be emptied; a phone can't | ✅ `savingAnEdit…` |
+| PAT-18 | The same for the severity and observations of an allergy. The observations can be emptied | ✅ `savingAnAllergy…` |
 
 ### 4.4 Admission and stay
 
@@ -246,6 +248,7 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | NOTE-8 | The print preview opens and closes | ✅ `test14` |
 | NOTE-9 | A signed note downloads as a PDF | ✅ `test13f` |
 | NOTE-10 | A pending note can be signed later from its own page | ✅ `residentLeavesANote…` |
+| NOTE-11 | The vital signs show with their units, also in the print preview, and one that wasn't taken shows neither value nor unit | ✅ `everyPartOfANote…`, `vitalSignsThatWereNotTaken…` |
 
 ### 4.7 Prescriptions and treatments
 
@@ -254,10 +257,12 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | RX-1 | A prescribed drug becomes an active treatment of the stay | ✅ `test13e` |
 | RX-2 | A treatment can be suspended, giving a reason | ✅ `test13e` |
 | RX-3 | An active treatment also shows on the patient's record | ✅ `whatIsPrescribed…` |
-| RX-4 | Prescribing a drug the patient is allergic to warns about it | ✅ `aDrugThePatientIsAllergicTo…`. It compares names only: an allergy to penicillin doesn't warn about amoxicillin |
+| RX-4 | Prescribing a drug the patient is allergic to warns about it | ✅ `aDrugThePatientIsAllergicTo…`. It compares names only: an allergy to penicillin doesn't warn about amoxicillin, which is why RX-9 shows them all |
 | RX-5 | The chosen drug can be changed, and a prescription removed | ✅ `whatIsPrescribed…` |
 | RX-6 | Route, duration and instructions are saved and shown | ✅ `whatIsPrescribed…` |
 | RX-7 | A drug that isn't in the formulary says there are no results | ✅ `whatIsPrescribed…` |
+| RX-8 | Changing the drug clears its dose, and the note can't be saved without a new one | ✅ `changingTheDrug…` |
+| RX-9 | All the recorded allergies show while prescribing, also one recorded meanwhile; with none, or if they can't be read again, the page says so | ✅ `theRecordedAllergies…`, `aPatientWithoutRecordedAllergies…` |
 
 ### 4.8 Scales
 
@@ -310,14 +315,14 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | FAIL-1 | A page that can't load says so, and "Reintentar" loads it once the server is back | ✅ `aPageThatCannotLoad…` |
 | FAIL-2 | Saving without a connection explains it and keeps what was typed | ✅ `aNoteThatCannotBeSaved…` |
 | FAIL-3 | An expired session leads to the sign-in page, while using the app and when opening it | ✅ `aSessionThatExpires…`, `aSessionThatExpired…` |
-| FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ✅ `theSecondToSave…` |
+| FAIL-4 | Two people editing the same Historia Clinica: the second is told, sees both texts of each field both changed, and chooses before saving. It is asked again if the other saves again. If the other signed it, the page shows what was signed, and what was typed apart, to be copied | ✅ `theSecondToSave…`, `reasonsForAdmission…`, `whatWasTyped…` |
 | FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ✅ `aBedTaken…` |
 | FAIL-6 | Searching for a drug or a discharge diagnosis without a connection says so, and "Reintentar" repeats the search | ✅ `aSearchThatCannotReach…` |
 | FAIL-7 | Searching for a patient without a connection keeps the matches already loaded, says that some may be missing, and "Reintentar" repeats the search | ✅ `aSearchThatOnlyReaches…` |
 
 ## Decisions
 
-What the app should do where its code didn't settle it. Agreed on 2026-12-27.
+What the app should do where its code didn't settle it. Agreed on 2026-12-27, and D11 to D16 on 2026-12-28.
 
 | | Decision |
 |---|---|
@@ -331,11 +336,12 @@ What the app should do where its code didn't settle it. Agreed on 2026-12-27.
 | D8 | Leaving the app with a half-filled form (D3) asks first too. The installed app asks itself; in a browser, the browser does, in its own words. The browser's back button leaves the app, as the app has no history there |
 | D9 | Administrators keep "Registro de accesos" in their menu, like auditors |
 | D10 | "Registro de accesos" has pages and filters, those the server has. Its days should be local days. That is decided, but waits on the backend's PR #27: until then they are days in UTC, and the page says so |
-
-### Open questions
-
-- **May an auditor see the names of the staff and patients in "Registro de accesos"?** The page shows
-  shortened ids until the hospital decides. The server doesn't give auditors the names either.
+| D11 | Choosing another drug for a prescription clears the dose, which may be dangerous for the new one. It happens when the chosen drug is removed ("Cambiar"), so a dose typed before choosing the first drug stays. Frequency, duration and instructions stay too |
+| D12 | A saved note and its print preview show the vital signs with the units of the form, which are those of the server's template. In the preview they come first, as in the server's PDF, and those not taken are left out. The prototype shows no units, and no vital signs in the preview: this departs from it on purpose |
+| D13 | When someone else changed the same section of the Historia Clinica, each field that both changed shows the other's text under the user's own, and nothing can be saved until the user keeps theirs, as it is or combined by hand, or takes the other's. Fields that only the other changed just show the new value. The reasons for admission are compared box by box: two people who both changed a box agree, so only the detail can need a choice. Once someone else signed it nothing can be saved: the fields show only what was signed, and what the user had typed stays above them, marked as not saved, until they leave, which asks first |
+| D14 | An auditor may not see the names of staff or patients in "Registro de accesos": the page shows shortened ids |
+| D15 | All the patient's recorded allergies show while prescribing, severe ones first, whether or not one matches the drug, with a note that the app only compares names. The warning on a drug that matches stays, and stands out more. No allergies recorded is not shown as the patient having none |
+| D16 | Editing a patient or an allergy only saves the fields that the user changed, so it can't undo what someone else changed in another. If both changed the same field, the last to save wins without a warning, as the server doesn't check |
 
 ## Not covered here
 

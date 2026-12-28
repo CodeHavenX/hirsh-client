@@ -45,6 +45,8 @@ data class AllergyDraft(
      * it back to ungraded (a null field means "unchanged" server-side), so the form doesn't offer that.
      */
     val originalSeverity: Severity? = null,
+    /** The edited allergy's observations as loaded: only what differs from them is saved. */
+    val originalObservations: String = "",
     val errors: FormErrors<AllergyField> = FormErrors(),
 ) {
     val isNew: Boolean get() = editingId == null
