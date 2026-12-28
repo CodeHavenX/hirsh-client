@@ -37,6 +37,31 @@ data class Vitals(
     val fio2: String,
 )
 
+/** The vital signs of a note, in the order of its form, with the units that the server's templates name too. */
+enum class VitalSign(val label: String, val unit: String, private val valueIn: (Vitals) -> String) {
+    PA("PA", "mmHg", Vitals::pa),
+    FC("FC", "lpm", Vitals::fc),
+    FR("FR", "rpm", Vitals::fr),
+    TEMP("T°", "°C", Vitals::temp),
+    SAT_O2("SatO2", "%", Vitals::satO2),
+    FIO2("FiO2", "%", Vitals::fio2),
+    ;
+
+    /** For the field it is typed in, such as "PA (mmHg)". */
+    val fieldLabel: String get() = "$label ($unit)"
+
+    /** What [vitals] has for it, such as "118/76 mmHg", or null if it wasn't taken. A unit typed with the value isn't repeated. */
+    fun shownIn(vitals: Vitals): String? {
+        val value = valueIn(vitals).trim()
+        return when {
+            value.isEmpty() || value == "—" || value == "-" -> null
+            value.endsWith(unit, ignoreCase = true) -> value
+            unit == "%" -> "$value$unit"
+            else -> "$value $unit"
+        }
+    }
+}
+
 data class DiagnosticoCie10(
     val codigoCie10: String,
     val descripcion: String,

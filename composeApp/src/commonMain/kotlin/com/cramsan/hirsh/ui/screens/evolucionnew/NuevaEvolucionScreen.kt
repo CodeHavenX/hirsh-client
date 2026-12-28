@@ -41,6 +41,7 @@ import com.cramsan.hirsh.model.EvolucionResultado
 import com.cramsan.hirsh.model.Pronostico
 import com.cramsan.hirsh.model.serviceName
 import com.cramsan.hirsh.model.toDisplayLabel
+import com.cramsan.hirsh.model.VitalSign
 import com.cramsan.hirsh.repository.SessionRepository
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.Chip
@@ -518,16 +519,16 @@ private fun VitalsGrid(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VitalField("PA (mmHg)", uiState.pa, onPaChange, Modifier.weight(1f).testTag("evo_new_vital_pa_field"))
-            VitalField("FC (lpm)", uiState.fc, onFcChange, Modifier.weight(1f).testTag("evo_new_vital_fc_field"))
+            VitalField(VitalSign.PA.fieldLabel, uiState.pa, onPaChange, Modifier.weight(1f).testTag("evo_new_vital_pa_field"))
+            VitalField(VitalSign.FC.fieldLabel, uiState.fc, onFcChange, Modifier.weight(1f).testTag("evo_new_vital_fc_field"))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VitalField("FR (rpm)", uiState.fr, onFrChange, Modifier.weight(1f).testTag("evo_new_vital_fr_field"))
-            VitalField("T° (°C)", uiState.temp, onTempChange, Modifier.weight(1f).testTag("evo_new_vital_temp_field"))
+            VitalField(VitalSign.FR.fieldLabel, uiState.fr, onFrChange, Modifier.weight(1f).testTag("evo_new_vital_fr_field"))
+            VitalField(VitalSign.TEMP.fieldLabel, uiState.temp, onTempChange, Modifier.weight(1f).testTag("evo_new_vital_temp_field"))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VitalField("SatO2 (%)", uiState.satO2, onSatO2Change, Modifier.weight(1f).testTag("evo_new_vital_sato2_field"))
-            VitalField("FiO2 (%)", uiState.fio2, onFio2Change, Modifier.weight(1f).testTag("evo_new_vital_fio2_field"))
+            VitalField(VitalSign.SAT_O2.fieldLabel, uiState.satO2, onSatO2Change, Modifier.weight(1f).testTag("evo_new_vital_sato2_field"))
+            VitalField(VitalSign.FIO2.fieldLabel, uiState.fio2, onFio2Change, Modifier.weight(1f).testTag("evo_new_vital_fio2_field"))
         }
     }
 }

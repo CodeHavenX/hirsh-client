@@ -1,5 +1,6 @@
 package com.cramsan.hirsh.e2e
 
+import com.cramsan.cmpbridge.find
 import com.cramsan.hirsh.e2e.ScreenSize.PHONE
 import com.cramsan.hirsh.e2e.ScreenSize.TABLET
 import com.cramsan.hirsh.e2e.StaffRole.ATTENDING_PHYSICIAN
@@ -63,7 +64,7 @@ abstract class NoteScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertTrue(note.showsInARow("PRESCRIPCION", "Dieta blanda."))
         assertTrue(note.showsInARow("Pronostico", "Favorable"))
         assertTrue(note.showsInARow("Evolucion", "Desfavorable"))
-        val shown = mapOf("PA" to "118/76", "FC" to "72", "FR" to "16", "T°" to "36.8", "SatO2" to "97", "FiO2" to "21")
+        val shown = mapOf("PA" to "118/76 mmHg", "FC" to "72 lpm", "FR" to "16 rpm", "T°" to "36.8 °C", "SatO2" to "97%", "FiO2" to "21%")
         shown.forEach { (label, value) -> assertTrue(note.showsInARow(label, value), "$label must be $value: ${note.leafTexts()}") }
 
         val exams = listOf(
@@ -85,6 +86,8 @@ abstract class NoteScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.clickTag("evo_view_print_button")
         driver.waitForTag("print_back_button")
         assertTrue(driver.getHierarchy().containsText("Laboratorio: Litio — 0.8 mEq/L (ref: 0.6 - 1.2) · 11/05/2026"))
+        val printed = driver.getHierarchy()
+        shown.forEach { (label, value) -> assertTrue(printed.leafTexts().contains("$label: $value"), "$label must be printed: ${printed.leafTexts()}") }
 
         val saved = ServerFixtures.notes(stay).single()
         assertEquals(texts.values.toList(), with(saved) { listOf(subjective, objective, assessment, plan, rx) })
@@ -95,6 +98,29 @@ abstract class NoteScenarios(app: AppUnderTest) : LiveScenarios(app) {
         )
         assertEquals(exams, saved.examenes)
         assertEquals("Anemia leve.\nRepetir en 1 mes.", saved.examenesObs)
+    }
+
+    /** NOTE-11 */
+    @Test
+    fun vitalSignsThatWereNotTakenHaveNeitherValueNorUnit() {
+        val stay = ServerFixtures.stay()
+        openNewNote(stay)
+        driver.type("evo_new_subjective_field", "Sin molestias.")
+        driver.type("evo_new_objective_field", "Sin cambios.")
+        driver.type("evo_new_vital_fc_field", "72")
+        writeDiagnosis(0, "", "Episodio depresivo")
+        driver.selectOption("evo_new_pronostico_field", 0)
+        driver.selectOption("evo_new_resultado_field", 0)
+        driver.clickTag("evo_new_save_button")
+        driver.waitForTag("evo_view_print_button")
+        val note = driver.getHierarchy()
+        assertTrue(note.showsInARow("FC", "72 lpm"), note.leafTexts().toString())
+        listOf("PA", "FR", "T°", "SatO2", "FiO2").forEach { assertTrue(note.showsInARow(it, "—"), "$it was not taken: ${note.leafTexts()}") }
+
+        driver.clickTag("evo_view_print_button")
+        driver.waitForTag("print_back_button")
+        val printed = driver.getHierarchy().find("printable_vitals")?.leafTexts()
+        assertEquals(listOf("FC: 72 lpm"), printed)
     }
 
     /** NOTE-6: a result can't be told from another without the exam's name, but it must not be dropped in silence. */

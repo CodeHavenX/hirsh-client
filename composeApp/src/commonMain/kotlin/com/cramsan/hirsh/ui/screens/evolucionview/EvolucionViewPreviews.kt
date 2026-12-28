@@ -265,6 +265,21 @@ private fun EvolucionPrintablePreview() {
     }
 }
 
+/** Only some vital signs were taken; the others are left out. */
+@PreviewComponent
+@Composable
+private fun EvolucionPrintableFewVitalsPreview() {
+    val evolucion = previewEvolucion(emptyList()).copy(vitals = Vitals(pa = "", fc = "80", fr = "", temp = "37.0", satO2 = "", fio2 = ""))
+    HirshTheme {
+        EvolucionPrintable(
+            patient = previewPatient,
+            hospitalizacion = previewHospitalizacion(evolucion),
+            evolucion = evolucion,
+            onBack = {},
+        )
+    }
+}
+
 /** A finished "Descargar PDF": the button is back and the status line says where the file went. */
 @PreviewResponsive
 @Composable

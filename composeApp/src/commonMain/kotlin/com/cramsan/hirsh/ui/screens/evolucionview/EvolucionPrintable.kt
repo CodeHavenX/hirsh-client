@@ -2,6 +2,7 @@ package com.cramsan.hirsh.ui.screens.evolucionview
 
 import com.cramsan.hirsh.model.treatmentText
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,13 +11,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.Hospitalizacion
 import com.cramsan.hirsh.model.Patient
+import com.cramsan.hirsh.model.VitalSign
+import com.cramsan.hirsh.model.Vitals
 import com.cramsan.hirsh.model.bedNumber
 import com.cramsan.hirsh.model.serviceName
 import com.cramsan.hirsh.model.toDisplayLabel
+import com.cramsan.hirsh.ui.components.PrintableKvLines
 import com.cramsan.hirsh.ui.components.PrintableSection
 import com.cramsan.hirsh.ui.components.PrintableSectionText
 import com.cramsan.hirsh.ui.components.PrintableSummary
@@ -25,7 +30,8 @@ import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 
 /**
  * Maps an Evolucion into [PrintableSummary] calls -- mirrors
- * `renderEvolucionPrint` in prototype/print.html.
+ * `renderEvolucionPrint` in prototype/print.html, plus the vital signs, which the prototype leaves out.
+ * They come first, as in the PDF the server makes of the note.
  */
 @Composable
 fun EvolucionPrintable(
@@ -54,6 +60,7 @@ fun EvolucionPrintable(
 }
 
 private fun evolucionPrintableSections(evolucion: Evolucion): List<PrintableSection> = buildList {
+    add(PrintableSection("Signos vitales") { VitalSignLines(evolucion.vitals) })
     add(PrintableSection("Diagnosticos") { PrintableSectionText(diagnosticosText(evolucion)) })
     add(PrintableSection("Subjetivo") { PrintableSectionText(evolucion.subjective.ifBlank { "—" }) })
     add(PrintableSection("Objetivo") { PrintableSectionText(evolucion.objective.ifBlank { "—" }) })
@@ -63,6 +70,17 @@ private fun evolucionPrintableSections(evolucion: Evolucion): List<PrintableSect
     add(PrintableSection("Examenes y resultados") { PrintableSectionText(examenesText(evolucion)) })
     if (evolucion.examenesObs.isNotBlank()) {
         add(PrintableSection("Observaciones / informe") { PrintableSectionText(evolucion.examenesObs) })
+    }
+}
+
+/** Only those that were taken. */
+@Composable
+private fun VitalSignLines(vitals: Vitals) {
+    val taken = VitalSign.entries.mapNotNull { sign -> sign.shownIn(vitals)?.let { sign.label to it } }
+    if (taken.isEmpty()) {
+        PrintableSectionText("Sin signos vitales registrados.")
+    } else {
+        Box(modifier = Modifier.testTag("printable_vitals")) { PrintableKvLines(taken) }
     }
 }
 

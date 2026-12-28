@@ -37,6 +37,7 @@ import com.cramsan.hirsh.model.Evolucion
 import com.cramsan.hirsh.model.NoteStatus
 import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.model.treatmentText
+import com.cramsan.hirsh.model.VitalSign
 import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.Chip
 import com.cramsan.hirsh.ui.components.DataTable
@@ -329,16 +330,12 @@ private fun RxBox(text: String) {
 @Composable
 private fun VitalsKvGrid(evolucion: Evolucion) {
     Column {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-                KeyValueRow("PA", evolucion.vitals.pa.ifBlank { "—" })
-                KeyValueRow("FR", evolucion.vitals.fr.ifBlank { "—" })
-                KeyValueRow("SatO2", evolucion.vitals.satO2.ifBlank { "—" })
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                KeyValueRow("FC", evolucion.vitals.fc.ifBlank { "—" })
-                KeyValueRow("T°", evolucion.vitals.temp.ifBlank { "—" })
-                KeyValueRow("FiO2", evolucion.vitals.fio2.ifBlank { "—" })
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // The prototype shows the values without their units.
+            VitalSign.entries.partition { it.ordinal % 2 == 0 }.toList().forEach { column ->
+                Column(modifier = Modifier.weight(1f)) {
+                    column.forEach { KeyValueRow(it.label, it.shownIn(evolucion.vitals) ?: "—") }
+                }
             }
         }
     }
