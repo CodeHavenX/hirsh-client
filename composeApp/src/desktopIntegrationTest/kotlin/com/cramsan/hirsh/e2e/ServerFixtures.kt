@@ -2,7 +2,11 @@ package com.cramsan.hirsh.e2e
 
 import com.cramsan.hirsh.TEST_SERVER
 import com.cramsan.hirsh.model.BedRef
+import com.cramsan.hirsh.model.BedStatus
 import com.cramsan.hirsh.model.DiagnosticoCie10
+import com.cramsan.hirsh.model.DischargeCondition
+import com.cramsan.hirsh.model.DischargeDetails
+import com.cramsan.hirsh.model.DischargeType
 import com.cramsan.hirsh.model.DocumentType
 import com.cramsan.hirsh.model.Drug
 import com.cramsan.hirsh.model.Evolucion
@@ -21,6 +25,8 @@ import com.cramsan.hirsh.repository.KtorAuthRepository
 import com.cramsan.hirsh.repository.KtorClinicalNoteRepository
 import com.cramsan.hirsh.repository.KtorDrugRepository
 import com.cramsan.hirsh.repository.KtorEpisodeRepository
+import com.cramsan.hirsh.repository.KtorFacilityRepository
+import com.cramsan.hirsh.repository.KtorIcd10Repository
 import com.cramsan.hirsh.repository.KtorPatientRepository
 import com.cramsan.hirsh.repository.KtorScaleRepository
 import io.ktor.client.HttpClient
@@ -36,6 +42,7 @@ import io.ktor.client.request.url
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -50,9 +57,11 @@ enum class StaffRole { SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSY
 
 data class StaffAccount(val id: String, val username: String, val password: String)
 
-data class PatientOnServer(val id: String, val fullName: String, val medicalRecordNumber: String)
+data class PatientOnServer(val id: String, val fullName: String, val medicalRecordNumber: String, val documentNumber: String)
 
 data class ServiceOnServer(val id: String, val code: String, val name: String)
+
+data class BedOnServer(val id: String, val number: String, val service: ServiceOnServer)
 
 data class StayOnServer(val id: String, val patient: PatientOnServer, val serviceName: String, val bedNumber: String)
 
@@ -100,24 +109,44 @@ object ServerFixtures {
     /** A service with no beds. */
     fun emptyService(): ServiceOnServer = runBlocking { asAdmin { newService(it) } }
 
-    /** An active stay of a new patient, in a bed of its own. */
-    fun stay(): StayOnServer = runBlocking {
+    /** For what happens to a service itself. Anything else can do with the shared one. */
+    fun deactivate(service: ServiceOnServer) = runBlocking {
+        asAdmin { KtorFacilityRepository(it).setServiceActive(service.id, false) }
+    }
+
+    /** A bed of [service], or of the one all stays share. */
+    fun bed(service: ServiceOnServer = sharedService, number: String = uniqueNumber(), status: BedStatus = BedStatus.AVAILABLE): BedOnServer =
+        runBlocking {
+            asAdmin { client ->
+                val id = client.postJson("/api/v1/clinical-services/${service.id}/beds", buildJsonObject { put("number", number) }).string("id")
+                if (status != BedStatus.AVAILABLE) KtorFacilityRepository(client).setBedStatus(service.id, id, status)
+                BedOnServer(id, number, service)
+            }
+        }
+
+    /** An active stay of a new patient, in a bed of its own unless given one. */
+    fun stay(bed: BedOnServer = bed()): StayOnServer = runBlocking {
         asAdmin { client ->
             val patient = newPatient(client)
-            val service = sharedService
-            val bed = client.postJson(
-                "/api/v1/clinical-services/${service.id}/beds",
-                buildJsonObject { put("number", uniqueNumber()) },
-            )
             val me = client.get("/api/v1/auth/me").body<JsonObject>()
             val stay = KtorEpisodeRepository(client).addHospitalization(
                 patient.id,
-                ServiceRef(service.id, service.name),
-                BedRef(bed.string("id"), bed.string("number")),
+                ServiceRef(bed.service.id, bed.service.name),
+                BedRef(bed.id, bed.number),
                 UserRef(me.string("id"), me.string("username")),
                 "Ingreso de prueba",
             )
-            StayOnServer(stay.id, patient, service.name, bed.string("number"))
+            StayOnServer(stay.id, patient, bed.service.name, bed.number)
+        }
+    }
+
+    /** Refused while the stay has unsigned notes. */
+    fun discharge(stay: StayOnServer) = runBlocking {
+        asAdmin { client ->
+            val episodes = KtorEpisodeRepository(client)
+            val version = checkNotNull(episodes.getHospitalization(stay.patient.id, stay.id).first()).jpaVersion
+            val diagnosis = KtorIcd10Repository(client).search("F32").first().code
+            episodes.discharge(stay.id, DischargeDetails(DischargeType.MEDICAL, DischargeCondition.IMPROVED, diagnosis), version)
         }
     }
 
@@ -182,7 +211,7 @@ object ServerFixtures {
             sex = Sex.FEMALE,
             bloodType = "",
         )
-        return PatientOnServer(patient.id, patient.fullName, patient.medicalRecordNumber)
+        return PatientOnServer(patient.id, patient.fullName, patient.medicalRecordNumber, number)
     }
 
     private fun note(subjective: String, drug: Drug? = null) = Evolucion(

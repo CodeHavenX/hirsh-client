@@ -403,6 +403,13 @@ fun BridgeDriver.selectOption(fieldTag: String, optionIndex: Int) {
     clickTag("${fieldTag}_option_$optionIndex")
 }
 
+/** As [selectOption], for the option showing [text], wherever it is in the list. */
+fun BridgeDriver.selectOption(fieldTag: String, text: String) {
+    clickTag(fieldTag)
+    waitUntil { it.tagOfNodeContaining(text, "${fieldTag}_option_") != null }
+    clickTag(checkNotNull(getHierarchy().tagOfNodeContaining(text, "${fieldTag}_option_")))
+}
+
 /** Polls [getHierarchy] until [predicate] is satisfied or [timeoutMs] elapses, for state that isn't a single tag appearing (e.g. a route change with no new distinguishing tag yet). */
 fun BridgeDriver.waitUntil(timeoutMs: Long = 10_000, pollMs: Long = 200, predicate: (HierarchyNode) -> Boolean) {
     val deadline = System.currentTimeMillis() + timeoutMs
