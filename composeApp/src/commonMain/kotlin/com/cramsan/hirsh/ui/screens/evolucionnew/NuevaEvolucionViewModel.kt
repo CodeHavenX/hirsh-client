@@ -8,6 +8,7 @@ import com.cramsan.hirsh.ui.forms.requiredText
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
 import com.cramsan.hirsh.repository.DrugRepository
 import com.cramsan.hirsh.model.allergiesMatching
 import com.cramsan.hirsh.model.RouteOfAdministration
@@ -104,6 +105,8 @@ data class NuevaEvolucionUiState(
     val examenes: List<ExamRow> = listOf(ExamRow()),
     val examenesObs: String = "",
     val prescripciones: List<RxRow> = emptyList(),
+    /** The patient's allergies couldn't be read again, so one recorded since the page opened may be missing. */
+    val allergiesOutdated: Boolean = false,
     val drugSearch: DrugSearch? = null,
     val openedFecha: String = "",
     val openedHora: String = "",
@@ -167,6 +170,7 @@ class NuevaEvolucionViewModel(
     private val _uiState = MutableStateFlow(NuevaEvolucionUiState())
     val uiState: StateFlow<NuevaEvolucionUiState> = _uiState.asStateFlow()
     private var loadedIds: Pair<String, String>? = null
+    private var allergiesRead: Job? = null
 
     /** The row being searched and its text; null when no search is open. */
     private val drugQuery = MutableStateFlow<DrugQuery?>(null)
@@ -272,7 +276,28 @@ class NuevaEvolucionViewModel(
         it.copy(examenes = it.examenes.mapIndexed { i, row -> if (i == index) transform(row) else row })
     }
 
-    fun addRxRow() = _uiState.update { it.copy(prescripciones = it.prescripciones + RxRow()) }
+    fun addRxRow() {
+        val isFirst = _uiState.value.prescripciones.isEmpty()
+        _uiState.update { it.copy(prescripciones = it.prescripciones + RxRow()) }
+        // Not with every row, as the server logs each read of the patient; choosing a drug reads them too.
+        if (isFirst || _uiState.value.allergiesOutdated) readAllergiesAgain()
+    }
+
+    /** Someone else can have recorded one since the page opened. If this fails, the ones already read are kept. */
+    private fun readAllergiesAgain() {
+        val patientId = loadedIds?.first ?: return
+        allergiesRead?.cancel()
+        allergiesRead = viewModelScope.launch {
+            try {
+                val allergies = patientRepository.getPatient(patientId).first()?.allergies ?: return@launch
+                _uiState.update { it.copy(patient = it.patient?.copy(allergies = allergies), allergiesOutdated = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { it.copy(allergiesOutdated = true) }
+            }
+        }
+    }
 
     /** Removing a row shifts the ones after it, so an open search is closed rather than left on the wrong row. */
     fun removeRxRow(index: Int) {
@@ -302,6 +327,7 @@ class NuevaEvolucionViewModel(
         updateRxRow(index, EvoFieldKind.RX_DRUG) { it.copy(drug = drug, query = "", route = it.route ?: drug.route) }
         _uiState.update { it.copy(drugSearch = null) }
         drugQuery.value = null
+        readAllergiesAgain()
     }
 
     /**

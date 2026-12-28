@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -59,6 +60,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.time.Instant
 
@@ -92,6 +94,11 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
     var failure: Throwable? = null
     private val _patients = MutableStateFlow(patients)
     override val patients: StateFlow<List<Patient>> = _patients.asStateFlow()
+
+    /** As if someone else had, from another computer. */
+    fun record(patientId: String, allergies: List<Allergy>) =
+        _patients.update { list -> list.map { if (it.id == patientId) it.copy(allergies = allergies) else it } }
+
     override suspend fun search(text: String): List<Patient> = error("not used here")
     override suspend fun refresh() {
         failure?.let { throw it }
@@ -744,6 +751,47 @@ class NuevaEvolucionViewModelTest {
         vm.onRxDrugSelected(1, haloperidolIm)
 
         assertEquals(listOf(listOf("a2"), emptyList()), vm.uiState.value.rxAllergies.map { row -> row.map { it.id } })
+    }
+
+    @Test
+    fun `the allergies are read again when the first drug is added and when one is chosen`() = runTest(dispatcher) {
+        val patients = FakePatientRepository(listOf(samplePatient))
+        val vm = viewModel(patientRepository = patients, hospitalizations = listOf(sampleHospitalization("h1", samplePatient.id)))
+        vm.load(samplePatient.id, "h1")
+        advanceUntilIdle()
+        fun record(vararg names: String) = patients.record(samplePatient.id, names.map { Allergy(it, AllergyType.MEDICATION, it, null) })
+        fun shown() = vm.uiState.value.patient?.allergies.orEmpty().map { it.description }
+
+        record("Penicilina")
+        vm.addRxRow()
+        advanceUntilIdle()
+        assertEquals(listOf("Penicilina"), shown())
+
+        record("Penicilina", "Sertralina")
+        vm.onRxDrugSelected(0, sertralina)
+        advanceUntilIdle()
+        assertEquals(listOf("Penicilina", "Sertralina"), shown())
+        assertEquals(listOf("Sertralina"), vm.uiState.value.rxAllergies.single().map { it.description }, "it warns about the new one")
+    }
+
+    @Test
+    fun `a failed second read keeps the allergies and says some may be missing, until one works`() = runTest(dispatcher) {
+        val patients = FakePatientRepository(listOf(samplePatient))
+        val vm = viewModel(patientRepository = patients, hospitalizations = listOf(sampleHospitalization("h1", samplePatient.id)))
+        vm.load(samplePatient.id, "h1")
+        advanceUntilIdle()
+
+        patients.failure = RuntimeException("Connection refused")
+        vm.addRxRow()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.allergiesOutdated)
+        assertEquals(samplePatient, vm.uiState.value.patient)
+        assertNull(vm.uiState.value.loadError)
+
+        patients.failure = null
+        vm.addRxRow()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.allergiesOutdated)
     }
 
     @Test

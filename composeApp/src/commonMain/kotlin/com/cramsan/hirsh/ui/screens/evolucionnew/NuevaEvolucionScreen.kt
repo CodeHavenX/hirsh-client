@@ -420,6 +420,7 @@ private fun EvolucionPanel(
                 PrescriptionRows(
                     rows = uiState.prescripciones,
                     allergies = uiState.rxAllergies,
+                    recorded = RecordedAllergies(uiState.patient?.allergies.orEmpty(), uiState.allergiesOutdated),
                     search = uiState.drugSearch,
                     errors = uiState.fieldErrors,
                     callbacks = prescriptionCallbacks,

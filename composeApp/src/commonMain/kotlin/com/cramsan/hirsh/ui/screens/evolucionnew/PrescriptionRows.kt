@@ -23,8 +23,11 @@ import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.model.Allergy
 import com.cramsan.hirsh.model.Drug
 import com.cramsan.hirsh.model.RouteOfAdministration
+import com.cramsan.hirsh.model.bySeverity
 import com.cramsan.hirsh.model.toDisplayLabel
+import com.cramsan.hirsh.ui.components.AllergyList
 import com.cramsan.hirsh.ui.components.FieldFontSize
+import com.cramsan.hirsh.ui.components.FieldLabel
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.SelectField
@@ -52,25 +55,35 @@ internal class PrescriptionCallbacks(
     val onInstructionsChange: (Int, String) -> Unit = { _, _ -> },
 )
 
+/** All the allergies on the patient's record. [outdated] when they couldn't be read again since the page opened. */
+internal data class RecordedAllergies(val allergies: List<Allergy>, val outdated: Boolean = false)
+
 /**
  * The evolucion's formulary prescriptions. Each becomes one of the patient's treatments when the
  * evolucion is signed, so a drug comes from the formulary (searched inline, like discharge's
  * diagnosis picker) and dose and frequency are required.
+ *
+ * [allergies] has, per row, those its drug matches by name. As that misses most of what an allergy rules out,
+ * all the [recorded] ones are always shown too.
  */
 @Composable
 internal fun PrescriptionRows(
     rows: List<RxRow>,
     allergies: List<List<Allergy>>,
+    recorded: RecordedAllergies,
     search: DrugSearch?,
     callbacks: PrescriptionCallbacks,
     errors: FormErrors<EvoField> = FormErrors(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RecordedAllergiesPanel(recorded)
         rows.forEachIndexed { index, row ->
             PrescriptionCard(
                 index = index,
                 row = row,
                 allergies = allergies.getOrNull(index).orEmpty(),
+                // Right above the first row the panel is enough, unless it is so long that its top is out of sight.
+                reminder = recorded.allergies.takeIf { index > 0 || it.size > 2 },
                 search = search?.takeIf { it.row == index },
                 callbacks = callbacks,
                 errors = errors,
@@ -85,6 +98,7 @@ private fun PrescriptionCard(
     index: Int,
     row: RxRow,
     allergies: List<Allergy>,
+    reminder: List<Allergy>?,
     search: DrugSearch?,
     callbacks: PrescriptionCallbacks,
     errors: FormErrors<EvoField> = FormErrors(),
@@ -100,6 +114,7 @@ private fun PrescriptionCard(
                 Column(modifier = Modifier.weight(1f)) {
                     val drug = row.drug
                     if (drug == null) {
+                        if (reminder != null) AllergyReminder(index, reminder)
                         DrugSearchField(index, row.query, search, callbacks, errors)
                     } else {
                         SelectedDrug(index, drug, onClear = { callbacks.onDrugCleared(index) })
@@ -209,6 +224,53 @@ private fun SelectedDrug(index: Int, drug: Drug, onClear: () -> Unit) {
             Text("Cambiar", fontSize = FieldFontSize)
         }
     }
+}
+
+/** What the prescriber has to check for themselves; the warning on a matching drug is what stands out. */
+@Composable
+private fun RecordedAllergiesPanel(recorded: RecordedAllergies) {
+    Surface(
+        shape = fieldShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, HissFaint),
+        modifier = Modifier.fillMaxWidth().testTag("evo_new_rx_allergies"),
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FieldLabel("Alergias registradas del paciente")
+            if (recorded.allergies.isEmpty()) {
+                Text("Ninguna registrada. Eso no confirma que el paciente no tenga alergias.", fontSize = FieldFontSize)
+            } else {
+                AllergyList(recorded.allergies.bySeverity())
+            }
+            if (recorded.outdated) {
+                Text(
+                    "No se pudieron volver a leer las alergias: puede faltar alguna reciente.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Text(
+                "La app solo compara nombres: no detecta otros medicamentos relacionados con una alergia. " +
+                    "Debe revisarlo quien prescribe.",
+                fontSize = 12.sp,
+                color = HissInk2,
+            )
+        }
+    }
+}
+
+/** [RecordedAllergiesPanel] in a line, over the search of a drug that is far below it. */
+@Composable
+private fun AllergyReminder(index: Int, recorded: List<Allergy>) {
+    val names = recorded.bySeverity().joinToString(", ") { allergy ->
+        allergy.description + allergy.severity?.let { " (${it.toDisplayLabel()})" }.orEmpty()
+    }
+    Text(
+        if (names.isEmpty()) "Alergias: ninguna registrada" else "Alergias: $names",
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(bottom = 4.dp).testTag("evo_new_rx_allergy_reminder_$index"),
+    )
 }
 
 /** A warning, not a block: the prescriber may know the allergy doesn't apply, but must see it. */
