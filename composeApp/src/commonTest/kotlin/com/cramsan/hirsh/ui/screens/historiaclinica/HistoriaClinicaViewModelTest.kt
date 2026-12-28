@@ -112,6 +112,7 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
     var failure: Throwable? = null
     private val _patients = MutableStateFlow(patients)
     override val patients: StateFlow<List<Patient>> = _patients.asStateFlow()
+    override suspend fun search(text: String): List<Patient> = error("not used here")
     override suspend fun refresh() {
         failure?.let { throw it }
     }

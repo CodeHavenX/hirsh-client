@@ -68,6 +68,15 @@ private class FakePatientRepository(patients: List<Patient>) : PatientRepository
     override suspend fun refresh() {
         failure?.let { throw it }
     }
+
+    /** What the server finds, which can be more than [patients] has. */
+    var found: List<Patient> = emptyList()
+    val searches = mutableListOf<String>()
+    override suspend fun search(text: String): List<Patient> {
+        searches += text
+        failure?.let { throw it }
+        return found
+    }
     override fun getPatient(id: String): Flow<Patient?> = flow {
         failure?.let { throw it }
         emitAll(patients.map { list -> list.find { it.id == id } })
@@ -266,5 +275,49 @@ class PatientListViewModelTest {
         val state = viewModel.uiState.value
         assertNull(state.loadError)
         assertEquals(listOf(samplePatient), state.patients)
+    }
+
+    @Test
+    fun `a search also finds who the list is missing, asking the server once per pause in the typing`() = runTest(dispatcher) {
+        val repository = FakePatientRepository(listOf(samplePatient))
+        repository.found = listOf(samplePatient, otherPatient)
+        val viewModel = PatientListViewModel(repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onQueryChange("HC-")
+        viewModel.onQueryChange("HC-001 ")
+        advanceUntilIdle()
+
+        assertEquals(listOf("HC-001"), repository.searches)
+        assertEquals(listOf(samplePatient, otherPatient), viewModel.uiState.value.patients)
+
+        viewModel.onQueryChange("")
+        advanceUntilIdle()
+        assertEquals(listOf(samplePatient), viewModel.uiState.value.patients)
+    }
+
+    @Test
+    fun `a search that fails says so rather than that there is no such patient`() = runTest(dispatcher) {
+        val repository = FakePatientRepository(listOf(samplePatient))
+        val viewModel = PatientListViewModel(repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+        repository.failure = RuntimeException("Connection refused")
+
+        viewModel.onQueryChange("HC-00142")
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.loadError, "the list has the patient")
+
+        viewModel.onQueryChange("HC-00138")
+        advanceUntilIdle()
+        assertEquals(LoadError.UNREACHABLE, viewModel.uiState.value.loadError)
+
+        repository.failure = null
+        repository.found = listOf(otherPatient)
+        viewModel.retry()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.loadError)
+        assertEquals(listOf(otherPatient), viewModel.uiState.value.patients)
     }
 }

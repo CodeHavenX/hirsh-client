@@ -145,6 +145,34 @@ class KtorPatientRepositoryTest {
     }
 
     @Test
+    fun `refresh lists a patient once when the server repeats them on the next page`() = runTest {
+        val client = mockClient { request ->
+            val page = request.url.parameters["page"]?.toInt() ?: 0
+            jsonResponse(HttpStatusCode.OK, pageJson(listOf(patientResponseJson(id = "p0")), page, 2))
+        }
+        val repository = KtorPatientRepository(client)
+
+        repository.refresh()
+
+        assertEquals(listOf("p0"), repository.patients.value.map { it.id })
+    }
+
+    @Test
+    fun `search asks the server and leaves the list as it was`() = runTest {
+        var searched: String? = null
+        val client = mockClient { request ->
+            searched = request.url.parameters["search"]
+            jsonResponse(HttpStatusCode.OK, pageJson(listOf(patientResponseJson(id = "p1")), 0, 1))
+        }
+        val repository = KtorPatientRepository(client)
+
+        assertEquals(listOf("p1"), repository.search("HC-1").map { it.id })
+
+        assertEquals("HC-1", searched)
+        assertEquals(emptyList(), repository.patients.value)
+    }
+
+    @Test
     fun `refresh leaves patients empty when the server has no patients`() = runTest {
         val client = mockClient { jsonResponse(HttpStatusCode.OK, pageJson(emptyList(), 0, 1)) }
         val repository = KtorPatientRepository(client)

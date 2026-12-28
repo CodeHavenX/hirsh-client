@@ -86,6 +86,7 @@ private class FakeAdmissionCatalogRepository(
 private class FakePatientRepository(patients: List<Patient> = listOf(samplePatient)) : PatientRepository {
     private val _patients = MutableStateFlow(patients)
     override val patients: StateFlow<List<Patient>> = _patients.asStateFlow()
+    override suspend fun search(text: String): List<Patient> = error("not used here")
     override suspend fun refresh() = Unit
     override fun getPatient(id: String): Flow<Patient?> = patients.map { list -> list.find { it.id == id } }
 

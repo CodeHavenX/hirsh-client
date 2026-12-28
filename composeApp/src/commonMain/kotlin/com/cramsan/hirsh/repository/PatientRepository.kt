@@ -8,6 +8,8 @@ import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.network.ApiError
 import com.cramsan.hirsh.network.ApiException
+import com.cramsan.hirsh.network.ALL_PAGES_PAGE_SIZE
+import com.cramsan.hirsh.network.dto.PageResponse
 import com.cramsan.hirsh.network.getAllPages
 import com.cramsan.hirsh.network.dto.AllergySummary
 import com.cramsan.hirsh.network.dto.CreateAllergyRequest
@@ -22,6 +24,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -55,6 +58,12 @@ interface PatientRepository {
      * populated at construction.
      */
     suspend fun refresh()
+
+    /**
+     * Whose record number, document or name has [text], [patients] or not. The server orders patients by name
+     * only, so when several share one, reading page after page can miss some of them: [patients] isn't complete.
+     */
+    suspend fun search(text: String): List<Patient>
 
     fun getPatient(id: String): Flow<Patient?>
 
@@ -226,6 +235,8 @@ class InMemoryPatientRepository : PatientRepository {
     /** No-op: [_patients] is already fully populated from the seed fixtures at construction. */
     override suspend fun refresh() = Unit
 
+    override suspend fun search(text: String): List<Patient> = patients.value.filter { it.matches(text) }
+
     override fun getPatient(id: String): Flow<Patient?> = patients.map { list -> list.find { it.id == id } }
 
     override suspend fun updatePatient(id: String, newValues: Patient) {
@@ -356,7 +367,14 @@ class KtorPatientRepository(
 
     override suspend fun refresh() {
         _patients.value = httpClient.getAllPages<PatientResponse>("/api/v1/patients").map { it.toDomain() }
+            // What makes the server miss some patients also makes it repeat others: see [search].
+            .distinctBy { it.id }
     }
+
+    override suspend fun search(text: String): List<Patient> = httpClient.get("/api/v1/patients") {
+        parameter("search", text)
+        parameter("size", ALL_PAGES_PAGE_SIZE)
+    }.body<PageResponse<PatientResponse>>().content.map { it.toDomain() }
 
     /** Writes [patient] through to both caches -- [_patients] only if it's already listed there. */
     private fun cache(patient: Patient) {
@@ -492,3 +510,6 @@ class KtorPatientRepository(
 internal fun assembleFullName(firstName: String, lastName: String, secondLastName: String): String =
     listOf(firstName, lastName, secondLastName).filter { it.isNotBlank() }.joinToString(" ")
 
+/** Whether [text] is in what a patient is searched by. */
+fun Patient.matches(text: String): Boolean =
+    listOf(fullName, documentNumber, medicalRecordNumber).any { it.contains(text, ignoreCase = true) }

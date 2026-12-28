@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.repository.PatientRepository
+import com.cramsan.hirsh.repository.matches
 import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.toLoadError
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +24,18 @@ data class PatientListUiState(
     val loadError: LoadError? = null,
 )
 
+private const val SEARCH_DEBOUNCE_MS = 300L
+
+/** What the server answers to the query, on top of what the list has. */
+private data class ServerSearch(val found: List<Patient> = emptyList(), val error: LoadError? = null)
+
 class PatientListViewModel(private val patientRepository: PatientRepository) : ViewModel() {
 
     private val query = MutableStateFlow("")
     private val isRefreshing = MutableStateFlow(true)
     private val loadError = MutableStateFlow<LoadError?>(null)
+    private val serverSearch = MutableStateFlow(ServerSearch())
+    private var searchJob: Job? = null
 
     init {
         refresh()
@@ -36,30 +46,48 @@ class PatientListViewModel(private val patientRepository: PatientRepository) : V
         query,
         isRefreshing,
         loadError,
-    ) { patients, query, isRefreshing, loadError ->
+        serverSearch,
+    ) { patients, query, isRefreshing, loadError, serverSearch ->
         val filtered = if (query.isBlank()) {
             patients
         } else {
-            patients.filter { patient ->
-                patient.fullName.contains(query, ignoreCase = true) ||
-                    patient.documentNumber.contains(query, ignoreCase = true) ||
-                    patient.medicalRecordNumber.contains(query, ignoreCase = true)
-            }
+            (patients.filter { it.matches(query.trim()) } + serverSearch.found).distinctBy { it.id }
         }
         // A list already cached by an earlier visit shows straight away while it refreshes.
         PatientListUiState(
             isLoading = isRefreshing && patients.isEmpty(),
             patients = filtered,
             query = query,
-            loadError = loadError,
+            loadError = loadError ?: serverSearch.error.takeIf { filtered.isEmpty() },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PatientListUiState())
 
     fun onQueryChange(newQuery: String) {
         query.value = newQuery
+        search()
     }
 
-    fun retry() = refresh()
+    fun retry() {
+        refresh()
+        search()
+    }
+
+    private fun search() {
+        searchJob?.cancel()
+        serverSearch.value = ServerSearch()
+        val text = query.value.trim()
+        if (text.isEmpty()) return
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            serverSearch.value = try {
+                ServerSearch(found = patientRepository.search(text))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ServerSearch(error = e.toLoadError())
+            }
+        }
+    }
 
     // No-op for InMemoryPatientRepository (already fully populated); for KtorPatientRepository
     // this is what actually fetches the list from the real backend -- see

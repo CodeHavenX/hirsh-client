@@ -709,6 +709,7 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitForTag("profile_sign_out_button")
         driver.clickTag("profile_sign_out_button")
         driver.waitForTag("login_submit_button")
-        assertFalse(driver.getHierarchy().containsTag("nav_patients"), "signing out must leave the authenticated shell entirely")
+        // Signing out must leave the authenticated shell entirely, though a browser can still report it for a moment.
+        driver.waitUntil { !it.containsTag("nav_patients") }
     }
 }
