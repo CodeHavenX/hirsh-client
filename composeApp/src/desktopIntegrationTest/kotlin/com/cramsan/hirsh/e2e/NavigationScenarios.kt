@@ -77,7 +77,7 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitForTag("services_add_button")
     }
 
-    /** NAV-6 and NAV-7, for beds. Without services or physicians, which takes an empty server, they are still to test. */
+    /** NAV-6 and NAV-7, for beds. `AdmissionTripTest` covers services and physicians, which take an empty server. */
     @Test
     fun bedsCanBeAddedInTheMiddleOfAnAdmission() {
         val patient = ServerFixtures.patient()

@@ -112,8 +112,8 @@ the server would refuse should not be there.
 | NAV-3 | Patients → record → an existing stay → an existing note, each found by clicking its card | ✅ `aNoteIsFound…` |
 | NAV-4 | A stay → a scale already applied opens the note it was applied on | ✅ `anAppliedScale…` |
 | NAV-5 | Services → a service's beds → back to services | ✅ `aServicesBeds…` |
-| NAV-6 | From a half-filled admission form, the links to add services, beds or physicians open the right page | ⬜ `bedsCanBeAdded…` covers beds. The links for services and physicians only show on a server without any, so they need a test without a server |
-| NAV-7 | After NAV-6, the user can get back to the admission form | ❌ D2: `bedsCanBeAdded…`: the form comes back without the service. From Servicios and Cuentas there is no way back (not confirmed) |
+| NAV-6 | From a half-filled admission form, the links to add services, beds or physicians open the right page | ✅ `bedsCanBeAdded…` for beds; `AdmissionTripTest` for services and physicians, whose links only show on a server without any (no server needed) |
+| NAV-7 | After NAV-6, the user can get back to the admission form | ✅ `bedsCanBeAdded…` for beds; `AdmissionTripTest` for services and accounts (no server needed) |
 | NAV-8 | On a narrow window, the menu opens, goes to a page and closes, also by clicking outside it | ✅ `CollapsedMenuScenarios`, at phone and tablet size. On a phone, clicking outside it is not checked: the driver can't click there |
 
 ### Leaving every page
@@ -130,7 +130,7 @@ the server would refuse should not be there.
 | EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ✅ `closingAScale…` |
 | EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ✅ `cancellingAnAccountDialog…`, `cancellingAServiceOrBedDialog…`, `cancellingASuspension…` |
 | EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
-| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ❌ D3: `closingAHalfWritten…` and `leavingAHalfFilled…`: nothing warns |
+| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…` and `leavingAHalfFilled…`; `AdmissionTripTest` for going back with Esc, and for the menu of a page opened from the admission |
 
 ## 4. Features
 
