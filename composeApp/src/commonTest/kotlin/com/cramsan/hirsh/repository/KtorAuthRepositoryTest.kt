@@ -63,6 +63,22 @@ class KtorAuthRepositoryTest {
     }
 
     @Test
+    fun `whether the password must be changed is read, and is false on servers that don't tell`() = runTest {
+        fun login(field: String) = """
+            {"sessionId":"s1","userId":"u1","username":"ana","sessionCreatedAt":"2026-01-01T00:00:00Z",
+             "user":{"id":"u1","username":"ana","fullName":"Ana Torres"$field}}
+        """.trimIndent()
+        fun me(field: String) = """{"id":"u1","username":"ana","fullName":"Ana Torres"$field}"""
+
+        mapOf("" to false, ""","mustChangePassword":false""" to false, ""","mustChangePassword":true""" to true).forEach { (field, expected) ->
+            val signedIn = KtorAuthRepository(clientRespondingWith(HttpStatusCode.OK, login(field))).login("ana", "S3cure").getOrThrow()
+            val restored = KtorAuthRepository(clientRespondingWith(HttpStatusCode.OK, me(field))).restoreSession()
+            assertEquals(expected, signedIn.mustChangePassword)
+            assertEquals(expected, restored?.mustChangePassword)
+        }
+    }
+
+    @Test
     fun `login does not invent a permission the response didn't actually grant`() = runTest {
         val body = """
             {"sessionId":"s1","userId":"u1","username":"admin","sessionCreatedAt":"2026-01-01T00:00:00Z",

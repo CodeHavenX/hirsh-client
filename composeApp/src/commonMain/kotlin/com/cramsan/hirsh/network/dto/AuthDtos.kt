@@ -37,11 +37,14 @@ data class UserProfile(
     val roles: List<String> = emptyList(),
     val permissions: List<String> = emptyList(),
     val medicalLicense: String? = null,
+    /** Missing from servers that don't tell temporary passwords apart; nobody is asked there. */
+    val mustChangePassword: Boolean = false,
 )
 
 /**
  * `GET /api/v1/auth/me`'s 200 body -- schema `MeResponse`, a superset of [UserProfile] with the
- * same [id]/[username]/[fullName]/[roles]/[permissions]/[medicalLicense] fields this client currently maps.
+ * same [id]/[username]/[fullName]/[roles]/[permissions]/[medicalLicense]/[mustChangePassword]
+ * fields this client currently maps.
  */
 @Serializable
 data class MeResponse(
@@ -51,6 +54,7 @@ data class MeResponse(
     val roles: List<String> = emptyList(),
     val permissions: List<String> = emptyList(),
     val medicalLicense: String? = null,
+    val mustChangePassword: Boolean = false,
 )
 
 /** Body of `PUT /api/v1/users/{userId}/password` -- schema `PasswordChangeRequest`. */

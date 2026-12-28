@@ -17,8 +17,13 @@ import kotlinx.coroutines.CancellationException
  * depending on `SessionRepository` directly: `SessionRepository`/`AuthRepository` will need this
  * same `HttpClient` for real login/logout calls once HISS-611 lands, and a direct dependency in
  * both directions would be a real constructor-injection cycle.
+ *
+ * [onPasswordChangeRequired] likewise runs before the throw of an [ApiError.PasswordChangeRequired].
  */
-fun HttpClientConfig<*>.installApiErrorValidator(onUnauthorized: suspend () -> Unit) {
+fun HttpClientConfig<*>.installApiErrorValidator(
+    onUnauthorized: suspend () -> Unit,
+    onPasswordChangeRequired: suspend () -> Unit = {},
+) {
     HttpResponseValidator {
         validateResponse { response ->
             if (!response.status.isSuccess()) {
@@ -38,6 +43,9 @@ fun HttpClientConfig<*>.installApiErrorValidator(onUnauthorized: suspend () -> U
                 val apiError = problemDetails.toApiError(response.status)
                 if (apiError is ApiError.Unauthorized) {
                     onUnauthorized()
+                }
+                if (apiError is ApiError.PasswordChangeRequired) {
+                    onPasswordChangeRequired()
                 }
                 throw ApiException(apiError)
             }

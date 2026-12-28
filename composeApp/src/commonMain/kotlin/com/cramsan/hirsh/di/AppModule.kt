@@ -35,6 +35,7 @@ import com.cramsan.hirsh.repository.PdfExportRepository
 import com.cramsan.hirsh.repository.ScaleRepository
 import com.cramsan.hirsh.repository.ServerRepository
 import com.cramsan.hirsh.repository.SessionRepository
+import com.cramsan.hirsh.repository.refreshAfterPasswordReset
 import com.cramsan.hirsh.repository.TreatmentRepository
 import com.cramsan.hirsh.ui.screens.accesshistory.AccessHistoryViewModel
 import com.cramsan.hirsh.ui.screens.accounts.AccountsViewModel
@@ -45,6 +46,7 @@ import com.cramsan.hirsh.ui.screens.evolucionview.EvolucionViewViewModel
 import com.cramsan.hirsh.ui.screens.historiaclinica.HistoriaClinicaViewModel
 import com.cramsan.hirsh.ui.screens.hospitalization.HospitalizationViewModel
 import com.cramsan.hirsh.ui.screens.login.LoginViewModel
+import com.cramsan.hirsh.ui.screens.newpassword.NewPasswordViewModel
 import com.cramsan.hirsh.ui.screens.patientedit.EditPatientViewModel
 import com.cramsan.hirsh.ui.screens.patienthistory.PatientHistoryViewModel
 import com.cramsan.hirsh.ui.screens.patientlist.PatientListViewModel
@@ -106,6 +108,7 @@ private val sharedModule = module {
                     cookiesStorage.clear()
                     sessionRepositoryProvider().forceLogout()
                 },
+                onPasswordChangeRequired = { sessionRepositoryProvider().refreshAfterPasswordReset() },
             )
             // Runs for every request, so a server chosen or changed later applies without a restart.
             defaultRequest { url(checkNotNull(serverRepository.server.value) { "No server chosen yet" }.origin) }
@@ -137,6 +140,7 @@ private val sharedModule = module {
     viewModelOf(::PatientHistoryViewModel)
     viewModelOf(::AccessHistoryViewModel)
     viewModelOf(::ProfileViewModel)
+    viewModelOf(::NewPasswordViewModel)
     viewModelOf(::AdmisionViewModel)
     viewModelOf(::HospitalizationViewModel)
     viewModelOf(::DischargeViewModel)

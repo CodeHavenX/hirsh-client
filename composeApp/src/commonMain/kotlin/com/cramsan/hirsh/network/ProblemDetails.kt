@@ -17,6 +17,9 @@ data class ProblemDetails(
     data class FieldError(val field: String, val message: String)
 }
 
+/** How the backend's 403 for a temporary password ends its [ProblemDetails.type]. */
+private const val PASSWORD_CHANGE_REQUIRED = "password-change-required"
+
 /**
  * Status-code-first mapping, following RFC7807 convention: 401 is always [ApiError.Unauthorized]
  * regardless of body content, 409 is always [ApiError.Conflict] (empty resource id if the backend
@@ -24,10 +27,12 @@ data class ProblemDetails(
  * the id that wasn't found -- the body has no dedicated field for it), 400/422 map to
  * [ApiError.Validation] only when [ProblemDetails.errors] is actually populated (otherwise there's
  * nothing field-level to surface, so it falls through to [ApiError.Unknown] instead of a
- * [ApiError.Validation] with an empty field map).
+ * [ApiError.Validation] with an empty field map). Only a 403 also takes [ProblemDetails.type] into
+ * account, to tell a pending password change from a missing permission.
  */
 fun ProblemDetails.toApiError(status: HttpStatusCode): ApiError = when {
     status == HttpStatusCode.Unauthorized -> ApiError.Unauthorized
+    status == HttpStatusCode.Forbidden && type?.endsWith("/$PASSWORD_CHANGE_REQUIRED") == true -> ApiError.PasswordChangeRequired
     status == HttpStatusCode.Forbidden -> ApiError.Forbidden
     status == HttpStatusCode.Conflict -> ApiError.Conflict(conflictingResourceId.orEmpty())
     status == HttpStatusCode.NotFound -> ApiError.NotFound()

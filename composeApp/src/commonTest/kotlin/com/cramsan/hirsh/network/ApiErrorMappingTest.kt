@@ -25,6 +25,7 @@ class ApiErrorMappingTest {
         status: HttpStatusCode,
         body: String,
         onUnauthorized: suspend () -> Unit = {},
+        onPasswordChangeRequired: suspend () -> Unit = {},
     ): HttpClient {
         val engine = MockEngine {
             respond(
@@ -35,7 +36,7 @@ class ApiErrorMappingTest {
         }
         return HttpClient(engine) {
             install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-            installApiErrorValidator(onUnauthorized)
+            installApiErrorValidator(onUnauthorized, onPasswordChangeRequired)
         }
     }
 
@@ -79,6 +80,24 @@ class ApiErrorMappingTest {
 
         assertEquals(ApiError.Forbidden, exception.error)
         assertEquals(0, onUnauthorizedCalls)
+    }
+
+    @Test
+    fun forbiddenForATemporaryPasswordIsToldApartFromAMissingPermission() = runTest {
+        var calls = 0
+        fun clientFor(type: String) = buildClient(
+            HttpStatusCode.Forbidden,
+            """{"type": "https://ehr.hospital.gob.pe/errors/$type"}""",
+            onPasswordChangeRequired = { calls++ },
+        )
+
+        val permission = assertFailsWith<ApiException> { clientFor("forbidden").get("http://localhost/x") }
+        assertEquals(ApiError.Forbidden, permission.error)
+        assertEquals(0, calls)
+
+        val temporary = assertFailsWith<ApiException> { clientFor("password-change-required").get("http://localhost/x") }
+        assertEquals(ApiError.PasswordChangeRequired, temporary.error)
+        assertEquals(1, calls)
     }
 
     @Test

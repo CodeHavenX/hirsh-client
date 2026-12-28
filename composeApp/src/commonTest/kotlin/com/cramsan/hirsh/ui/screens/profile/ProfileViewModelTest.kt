@@ -105,49 +105,49 @@ class ProfileViewModelTest {
     }
 
     @Test
-    fun `updatePassword blocks with an error when a required field is blank`() = runTest(dispatcher) {
+    fun `submitting blocks with an error when a required field is blank`() = runTest(dispatcher) {
         val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
-        viewModel.onCurrentPasswordChange("hunter2")
-        viewModel.onNewPasswordChange("newpassword")
+        viewModel.passwordForm.onCurrentPasswordChange("hunter2")
+        viewModel.passwordForm.onNewPasswordChange("newpassword")
 
         viewModel.uiState.test {
             awaitItem()
-            viewModel.updatePassword()
+            viewModel.passwordForm.submit()
             val state = awaitItem()
-            assertEquals(mapOf(PasswordField.CONFIRM to REQUIRED_TEXT), state.fieldErrors.messages)
-            assertEquals(false, state.updated)
+            assertEquals(mapOf(PasswordField.CONFIRM to REQUIRED_TEXT), state.password.fieldErrors.messages)
+            assertEquals(false, state.password.updated)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `updatePassword blocks when newPassword is under 8 characters`() = runTest(dispatcher) {
+    fun `submitting blocks when newPassword is under 8 characters`() = runTest(dispatcher) {
         val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
-        viewModel.onCurrentPasswordChange("hunter2")
-        viewModel.onNewPasswordChange("short")
-        viewModel.onConfirmPasswordChange("short")
+        viewModel.passwordForm.onCurrentPasswordChange("hunter2")
+        viewModel.passwordForm.onNewPasswordChange("short")
+        viewModel.passwordForm.onConfirmPasswordChange("short")
 
         viewModel.uiState.test {
             awaitItem()
-            viewModel.updatePassword()
+            viewModel.passwordForm.submit()
             val state = awaitItem()
-            assertEquals("La nueva contrasena debe tener al menos 8 caracteres", state.fieldErrors[PasswordField.NEW])
+            assertEquals("La nueva contrasena debe tener al menos 8 caracteres", state.password.fieldErrors[PasswordField.NEW])
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `updatePassword blocks when newPassword and confirmPassword do not match`() = runTest(dispatcher) {
+    fun `submitting blocks when newPassword and confirmPassword do not match`() = runTest(dispatcher) {
         val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), FakeAuthRepository())
-        viewModel.onCurrentPasswordChange("hunter2")
-        viewModel.onNewPasswordChange("newpassword")
-        viewModel.onConfirmPasswordChange("different")
+        viewModel.passwordForm.onCurrentPasswordChange("hunter2")
+        viewModel.passwordForm.onNewPasswordChange("newpassword")
+        viewModel.passwordForm.onConfirmPasswordChange("different")
 
         viewModel.uiState.test {
             awaitItem()
-            viewModel.updatePassword()
+            viewModel.passwordForm.submit()
             val state = awaitItem()
-            assertEquals("Las contrasenas no coinciden", state.fieldErrors[PasswordField.CONFIRM])
+            assertEquals("Las contrasenas no coinciden", state.password.fieldErrors[PasswordField.CONFIRM])
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -156,27 +156,27 @@ class ProfileViewModelTest {
     private fun TestScope.submitted(auth: FakeAuthRepository): ProfileViewModel {
         val viewModel = ProfileViewModel(FakeSessionRepository(initialSession = sampleSession), auth)
         backgroundScope.launch { viewModel.uiState.collect {} }
-        viewModel.onCurrentPasswordChange("hunter2")
-        viewModel.onNewPasswordChange("newpassword")
-        viewModel.onConfirmPasswordChange("newpassword")
-        viewModel.updatePassword()
+        viewModel.passwordForm.onCurrentPasswordChange("hunter2")
+        viewModel.passwordForm.onNewPasswordChange("newpassword")
+        viewModel.passwordForm.onConfirmPasswordChange("newpassword")
+        viewModel.passwordForm.submit()
         return viewModel
     }
 
     @Test
-    fun `updatePassword changes it on the backend, then clears the form and confirms`() = runTest(dispatcher) {
+    fun `submitting changes it on the backend, then clears the form and confirms`() = runTest(dispatcher) {
         val auth = FakeAuthRepository()
         val viewModel = submitted(auth)
         runCurrent()
 
         assertEquals(listOf("hunter2" to "newpassword"), auth.changes)
-        assertEquals(ProfileUiState(session = sampleSession, updated = true), viewModel.uiState.value)
+        assertEquals(ProfileUiState(session = sampleSession, password = PasswordFormState(updated = true)), viewModel.uiState.value)
     }
 
     @Test
-    fun `updatePassword ignores a second call while one is in flight`() = runTest(dispatcher) {
+    fun `submitting ignores a second call while one is in flight`() = runTest(dispatcher) {
         val auth = FakeAuthRepository()
-        submitted(auth).updatePassword()
+        submitted(auth).passwordForm.submit()
         runCurrent()
 
         assertEquals(1, auth.changes.size)
@@ -188,11 +188,11 @@ class ProfileViewModelTest {
         runCurrent()
 
         val state = viewModel.uiState.value
-        assertEquals(mapOf(PasswordField.CURRENT to WRONG_PASSWORD_ERROR), state.fieldErrors.messages)
-        assertNull(state.error)
-        assertEquals("newpassword", state.newPassword)
-        assertEquals(false, state.isSaving)
-        assertEquals(false, state.updated)
+        assertEquals(mapOf(PasswordField.CURRENT to WRONG_PASSWORD_ERROR), state.password.fieldErrors.messages)
+        assertNull(state.password.error)
+        assertEquals("newpassword", state.password.newPassword)
+        assertEquals(false, state.password.isSaving)
+        assertEquals(false, state.password.updated)
     }
 
     @Test
@@ -200,7 +200,7 @@ class ProfileViewModelTest {
         val viewModel = submitted(FakeAuthRepository(IllegalStateException("offline")))
         runCurrent()
 
-        assertEquals(PASSWORD_CHANGE_ERROR, viewModel.uiState.value.error)
-        assertEquals(false, viewModel.uiState.value.updated)
+        assertEquals(PASSWORD_CHANGE_ERROR, viewModel.uiState.value.password.error)
+        assertEquals(false, viewModel.uiState.value.password.updated)
     }
 }

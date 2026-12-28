@@ -26,4 +26,10 @@ class HomeRouteTest {
         assertEquals(Routes.PROFILE, homeWith(Permission.USER_MANAGE))
         assertEquals(Routes.LOGIN, homeRoute(null))
     }
+
+    @Test
+    fun `whoever has a temporary password can only change it`() {
+        val session = Session("user", "User", permissions = setOf(Permission.PATIENT_READ.name), mustChangePassword = true)
+        assertEquals(Routes.NEW_PASSWORD, homeRoute(session))
+    }
 }

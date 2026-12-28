@@ -15,6 +15,8 @@ data class Session(
     val permissions: Set<String> = emptySet(),
     /** CMP number, which signing takes besides [Permission.DOCUMENT_SIGN]. */
     val medicalLicense: String? = null,
+    /** The password is one an administrator set: the backend refuses everything until it is changed. */
+    val mustChangePassword: Boolean = false,
 )
 
 fun Session.can(permission: Permission): Boolean = permissions.contains(permission.name)

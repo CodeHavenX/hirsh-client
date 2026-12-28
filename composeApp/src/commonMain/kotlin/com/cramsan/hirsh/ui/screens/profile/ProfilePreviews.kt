@@ -31,13 +31,15 @@ private fun ProfileScreenInvalidPreview() {
     HirshTheme {
         ProfileScreenContent(
             uiState = ProfileUiState(
-                newPassword = "corta",
-                confirmPassword = "otra",
-                fieldErrors = FormErrors(
-                    mapOf(
-                        PasswordField.CURRENT to REQUIRED_TEXT,
-                        PasswordField.NEW to "La nueva contrasena debe tener al menos 8 caracteres",
-                        PasswordField.CONFIRM to "Las contrasenas no coinciden",
+                password = PasswordFormState(
+                    newPassword = "corta",
+                    confirmPassword = "otra",
+                    fieldErrors = FormErrors(
+                        mapOf(
+                            PasswordField.CURRENT to REQUIRED_TEXT,
+                            PasswordField.NEW to "La nueva contrasena debe tener al menos 8 caracteres",
+                            PasswordField.CONFIRM to "Las contrasenas no coinciden",
+                        ),
                     ),
                 ),
                 session = Session(username = "drpatel", displayName = "Dr. A. Patel", roles = listOf("PSYCHIATRIST")),

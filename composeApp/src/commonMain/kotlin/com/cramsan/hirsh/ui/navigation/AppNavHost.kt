@@ -40,6 +40,7 @@ import com.cramsan.hirsh.ui.screens.evolucionview.EvolucionViewScreen
 import com.cramsan.hirsh.ui.screens.historiaclinica.HistoriaClinicaScreen
 import com.cramsan.hirsh.ui.screens.hospitalization.HospitalizationScreen
 import com.cramsan.hirsh.ui.screens.login.LoginScreen
+import com.cramsan.hirsh.ui.screens.newpassword.NewPasswordScreen
 import com.cramsan.hirsh.ui.screens.patientedit.EditPatientScreen
 import com.cramsan.hirsh.ui.screens.patienthistory.PatientHistoryScreen
 import com.cramsan.hirsh.ui.screens.patientlist.PatientListScreen
@@ -52,9 +53,13 @@ import com.cramsan.hirsh.ui.screens.services.ServicesScreen
 import kotlinx.coroutines.CancellationException
 import org.koin.compose.koinInject
 
-/** Where [session] lands: auditors can't read patients, so theirs is the access history. */
+/**
+ * Where [session] lands: auditors can't read patients, so theirs is the access history. Whoever has a
+ * temporary password can only go and change it.
+ */
 internal fun homeRoute(session: Session?): String = when {
     session == null -> Routes.LOGIN
+    session.mustChangePassword -> Routes.NEW_PASSWORD
     session.can(Permission.PATIENT_READ) -> Routes.PATIENTS
     session.can(Permission.AUDIT_READ) -> Routes.ACCESS_HISTORY
     else -> Routes.PROFILE
@@ -132,6 +137,18 @@ fun AppNavHost(
                 server = server,
                 onChangeServer = onChangeServer,
             )
+        }
+        composable(Routes.NEW_PASSWORD) {
+            if (session?.mustChangePassword == true) {
+                NewPasswordScreen()
+            } else {
+                // Signed out or changed.
+                LaunchedEffect(Unit) {
+                    navController.navigate(homeRoute(session)) {
+                        popUpTo(0)
+                    }
+                }
+            }
         }
         composable(Routes.PATIENTS) {
             RequireSession(session, navController, Permission.PATIENT_READ) {
@@ -528,6 +545,8 @@ private fun RoutePlaceholder(route: String) {
  * in-app navigation. HISS-106 generalizes this to the routes it adds rather
  * than re-deriving the mechanism.
  *
+ * Whoever has a temporary password is sent to change it, wherever they are.
+ *
  * With a [permission], also sends whoever lacks it to their home page.
  */
 @Composable
@@ -540,6 +559,12 @@ private fun RequireSession(
     if (session == null) {
         LaunchedEffect(Unit) {
             navController.navigate(Routes.LOGIN) {
+                popUpTo(0)
+            }
+        }
+    } else if (session.mustChangePassword) {
+        LaunchedEffect(Unit) {
+            navController.navigate(Routes.NEW_PASSWORD) {
                 popUpTo(0)
             }
         }

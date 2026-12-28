@@ -9,6 +9,9 @@ sealed interface ApiError {
 
     /** Authenticated, but the session lacks the permission the endpoint requires (403). */
     data object Forbidden : ApiError
+
+    /** The password is temporary, and nothing else is allowed until it is changed (also 403). */
+    data object PasswordChangeRequired : ApiError
     data class Unknown(val message: String?) : ApiError
 }
 

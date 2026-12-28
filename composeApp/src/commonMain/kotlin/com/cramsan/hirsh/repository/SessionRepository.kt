@@ -37,7 +37,7 @@ interface SessionRepository {
      * Calls [AuthRepository.restoreSession] once and publishes the result -- a network
      * round-trip (`GET /api/v1/auth/me`), so it can't run synchronously in the constructor.
      * [com.cramsan.hirsh.ui.navigation.AppNavHost] calls it on launch, and
-     * [refreshMissingLicense] to read the account again.
+     * [refreshMissingLicense] and [refreshAfterPasswordReset] to read the account again.
      */
     suspend fun restore()
 
@@ -61,6 +61,21 @@ suspend fun SessionRepository.refreshMissingLicense() {
         throw e
     } catch (e: Exception) {
         // The page that asked reports its own connection problems.
+    }
+}
+
+/**
+ * Reads the account again after the server refused a request because the password is temporary: an
+ * administrator reset it while this session was open. Without an answer, the next refusal tries again.
+ */
+suspend fun SessionRepository.refreshAfterPasswordReset() {
+    if (session.value?.mustChangePassword != false) return
+    try {
+        restore()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Whoever made the refused request reports its failure.
     }
 }
 

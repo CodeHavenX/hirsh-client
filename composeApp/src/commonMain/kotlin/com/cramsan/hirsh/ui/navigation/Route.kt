@@ -13,6 +13,7 @@ package com.cramsan.hirsh.ui.navigation
 // once that's fixed upstream.
 object Routes {
     const val LOGIN = "login"
+    const val NEW_PASSWORD = "new_password"
     const val PATIENTS = "patients"
     const val PROFILE = "profile"
     const val ACCESS_HISTORY = "access_history"
