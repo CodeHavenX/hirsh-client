@@ -597,7 +597,7 @@ class HospitalizationViewModelTest {
     }
 
     @Test
-    fun `discharging takes its permission and an active stay, and writing notes its own`() = runTest(dispatcher) {
+    fun `discharging and writing notes each take their permission and an active stay`() = runTest(dispatcher) {
         suspend fun state(permission: Permission, status: EpisodeStatus): HospitalizationUiState {
             val viewModel = newViewModel(
                 FakePatientRepository(listOf(samplePatient)),
@@ -614,5 +614,7 @@ class HospitalizationViewModelTest {
         assertEquals(false, state(Permission.EPISODE_WRITE, EpisodeStatus.ACTIVE).canDischarge)
         assertEquals(false, state(Permission.EPISODE_WRITE, EpisodeStatus.ACTIVE).canWriteNotes)
         assertEquals(true, state(Permission.DOCUMENT_CREATE, EpisodeStatus.ACTIVE).canWriteNotes)
+        assertEquals(false, state(Permission.DOCUMENT_CREATE, EpisodeStatus.CLOSED).canWriteNotes)
+        assertEquals(false, state(Permission.DOCUMENT_CREATE, EpisodeStatus.TRANSFERRED).canWriteNotes)
     }
 }

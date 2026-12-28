@@ -118,11 +118,11 @@ class HospitalizationViewModel(
                 }
                     .combine(treatmentRepository.activeTreatmentsSection(ids.patientId)) { state, treatments ->
                         val session = sessionRepository.session.value
+                        val isActive = state.hospitalizacion?.status == EpisodeStatus.ACTIVE
                         state.copy(
                             treatments = treatments,
-                            canDischarge = state.hospitalizacion?.status == EpisodeStatus.ACTIVE &&
-                                session?.can(Permission.EPISODE_DISCHARGE) == true,
-                            canWriteNotes = session?.can(Permission.DOCUMENT_CREATE) == true,
+                            canDischarge = isActive && session?.can(Permission.EPISODE_DISCHARGE) == true,
+                            canWriteNotes = isActive && session?.can(Permission.DOCUMENT_CREATE) == true,
                             canSuspendTreatments = session?.can(Permission.TREATMENT_SUSPEND) == true,
                             canDownloadPdf = state.hospitalizacion != null && pdfDownloader.isAvailable &&
                                 session?.can(Permission.PDF_EXPORT) == true,

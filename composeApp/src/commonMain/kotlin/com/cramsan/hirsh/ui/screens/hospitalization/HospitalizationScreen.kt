@@ -151,6 +151,7 @@ internal fun HospitalizationScreenContent(
                     )
                     EvolucionesSection(
                         evoluciones = uiState.evoluciones,
+                        canWriteNotes = uiState.canWriteNotes,
                         onEvolucionSelected = onEvolucionSelected,
                         modifier = Modifier.padding(top = 20.dp),
                     )
@@ -298,6 +299,7 @@ private fun HistoriaClinicaStrip(
 @Composable
 private fun EvolucionesSection(
     evoluciones: List<Evolucion>,
+    canWriteNotes: Boolean,
     onEvolucionSelected: (evoId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -312,7 +314,7 @@ private fun EvolucionesSection(
             )
         }
         if (evoluciones.isEmpty()) {
-            EmptyBox("Sin evoluciones registradas. Inicie una nueva evolucion.")
+            EmptyBox("Sin evoluciones registradas." + if (canWriteNotes) " Inicie una nueva evolucion." else "")
         } else {
             Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 evoluciones.forEachIndexed { index, evolucion ->

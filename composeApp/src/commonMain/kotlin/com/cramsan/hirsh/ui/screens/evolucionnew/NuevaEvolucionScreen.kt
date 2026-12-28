@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cramsan.hirsh.model.EpisodeStatus
 import com.cramsan.hirsh.model.EvolucionResultado
 import com.cramsan.hirsh.model.Pronostico
 import com.cramsan.hirsh.model.serviceName
@@ -202,6 +203,7 @@ internal fun NuevaEvolucionScreenContent(
 ) {
     val patient = uiState.patient
     val hospitalizacion = uiState.hospitalizacion
+    val title = "Nueva evolucion · ${patient?.fullName.orEmpty()} ${patient?.medicalRecordNumber.orEmpty()}"
 
     Column(modifier = Modifier.fillMaxSize()) {
         when {
@@ -209,9 +211,14 @@ internal fun NuevaEvolucionScreenContent(
             uiState.loadError != null -> LoadErrorMessage(uiState.loadError, onRetry = onRetry, modifier = Modifier.padding(24.dp))
             patient == null -> ScreenMessage("Paciente no encontrado", modifier = Modifier.padding(24.dp))
             hospitalizacion == null -> ScreenMessage("Hospitalizacion no encontrada", modifier = Modifier.padding(24.dp))
+            // Discharged by someone else since the stay was opened.
+            hospitalizacion.status != EpisodeStatus.ACTIVE -> {
+                EncounterTopBar(title = title, onClose = onClose)
+                ScreenMessage("Esta hospitalizacion ya no esta activa.", modifier = Modifier.padding(24.dp))
+            }
             else -> {
                 EncounterTopBar(
-                    title = "Nueva evolucion · ${patient.fullName} ${patient.medicalRecordNumber}",
+                    title = title,
                     onClose = onClose,
                     meta = {
                         Chip("${uiState.openedFecha} · ${uiState.openedHora}")

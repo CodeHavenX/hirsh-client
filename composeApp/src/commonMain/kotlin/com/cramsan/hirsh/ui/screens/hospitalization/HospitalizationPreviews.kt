@@ -110,7 +110,7 @@ private fun previewUiState(
     evoluciones = evoluciones,
     treatments = ActiveTreatmentsSection.Loaded(emptyList()),
     canDischarge = hospitalizacion.status == EpisodeStatus.ACTIVE,
-    canWriteNotes = true,
+    canWriteNotes = hospitalizacion.status == EpisodeStatus.ACTIVE,
     canDownloadPdf = true,
 )
 

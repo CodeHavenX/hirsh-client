@@ -113,6 +113,52 @@ private fun NuevaEvolucionScreenPreview() {
     }
 }
 
+/** The stay was discharged while its page was open. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionDischargedPreview() {
+    HirshTheme {
+        NuevaEvolucionScreenContent(
+            uiState = previewUiState().copy(hospitalizacion = previewHospitalizacion.copy(status = EpisodeStatus.CLOSED)),
+            sessionDisplayName = "Dr. A. Patel",
+            showDiscardDialog = false,
+            onClose = {},
+            onRequestDiscard = {},
+            onDismissDiscardDialog = {},
+            onConfirmDiscard = {},
+            onSave = {},
+            onSelectTab = {},
+            onSubjectiveChange = {},
+            onObjectiveChange = {},
+            onAssessmentChange = {},
+            onPlanChange = {},
+            onRxChange = {},
+            onPaChange = {},
+            onFcChange = {},
+            onFrChange = {},
+            onTempChange = {},
+            onSatO2Change = {},
+            onFio2Change = {},
+            onPronosticoChange = {},
+            onResultadoEvolucionChange = {},
+            onDxCodigoChange = { _, _ -> },
+            onDxDescripcionChange = { _, _ -> },
+            onRemoveDxRow = {},
+            onAddDxRow = {},
+            onExamTipoChange = { _, _ -> },
+            onExamNombreChange = { _, _ -> },
+            onExamResultadoChange = { _, _ -> },
+            onExamUnidadChange = { _, _ -> },
+            onExamReferenciaChange = { _, _ -> },
+            onExamFechaChange = { _, _ -> },
+            onRemoveExamRow = {},
+            onAddExamRow = {},
+            onExamenesObsChange = {},
+            onRetry = {},
+        )
+    }
+}
+
 /** Two diagnosis rows and one filled exam row -- exercises the Examenes tab's count badge. */
 @PreviewResponsive
 @Composable
