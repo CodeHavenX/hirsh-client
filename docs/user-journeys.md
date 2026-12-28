@@ -20,7 +20,8 @@ A test is done when it passes everywhere it runs; see the next section. If it on
 places, it says so.
 
 Names such as `test05` are in `HissE2EScenarios.kt`, and the others there too or in `RoleScenarios.kt`,
-`NavigationScenarios.kt`, `LeavingTheAppScenarios.kt` and `FailureScenarios.kt`. Tests that start from
+`NavigationScenarios.kt`, `LeavingTheAppScenarios.kt`, `FailureScenarios.kt`, `SigningInScenarios.kt`,
+`ServerSetupScenarios.kt` and `AccountScenarios.kt`. Tests that start from
 the server's side are named in full.
 
 ## Where every test runs
@@ -56,7 +57,7 @@ On 2026-12-27, against the backend at commit `29b8d83`, in 1 hour 33 minutes. Th
 (1) `bedsCanBeAdded…` failed in the complete run, as the test didn't scroll a long dropdown. It was
 corrected, and then every `…NavigationTest` passed at all sizes.
 
-Two more tests of each `…E2ETest` are switched off with `@Ignore`: `test02` and `test15b`. Another 17
+Two more tests of each `…E2ETest` were switched off then, and have since been replaced. Another 17
 tests, mostly of the network layer against the real backend, have no size, and passed.
 
 ## Order of work
@@ -160,26 +161,30 @@ the server would refuse should not be there.
 | ID | Test | Status |
 |---|---|---|
 | AUTH-1 | Blank user and password are rejected | ✅ `test01` |
-| AUTH-2 | A wrong password is rejected with a message | ⬜ |
-| AUTH-3 | A deactivated account cannot sign in | ⬜ replaces `test02` |
-| AUTH-4 | Enter in the password field signs in | ⬜ |
-| AUTH-5 | The password can be shown and hidden | ⬜ |
-| AUTH-6 | Closing and reopening the app, or reloading the page, keeps the session | ⬜ `WebSmokeTest` covers the reload |
-| AUTH-7 | Signing out goes to the sign-in page, and reopening the app stays there | ✅ `test20` (without reopening) |
+| AUTH-2 | A wrong password is rejected with a message | ✅ `aWrongPassword…` |
+| AUTH-3 | A deactivated account cannot sign in | ✅ `aDeactivatedAccount…` |
+| AUTH-4 | Enter in the password field signs in | ✅ `enterInThePassword…` |
+| AUTH-5 | The password can be shown and hidden | ✅ `thePasswordCanBeShown…` |
+| AUTH-6 | Closing and reopening the app, or reloading the page, keeps the session | ✅ `theSessionIsKept…` |
+| AUTH-7 | Signing out goes to the sign-in page, and reopening the app stays there | ✅ `theSessionIsKept…` |
 | AUTH-8 | A blank password change shows which fields are missing | ✅ `test15` |
-| AUTH-9 | A password change works: the new password signs in and the old one doesn't | ⛔ desktop: `cmp-bridge` can't type into password fields ([cmp-bridge#32](https://github.com/CRamsan/cmp-bridge/issues/32)); replaces `test15b` |
-| AUTH-10 | A wrong current password is explained | ⛔ desktop, as AUTH-9 |
-| AUTH-11 | Whoever signs in with a temporary password must choose a new one | ❌ D4: nothing asks for it |
+| AUTH-9 | A password change works: the new password signs in and the old one doesn't | ✅ `aPasswordIsChanged…` |
+| AUTH-10 | A wrong current password is explained | ✅ `aPasswordIsChanged…` |
+| AUTH-11 | Whoever signs in with a temporary password must choose a new one | ⛔ D4: the server doesn't tell who has a temporary password. `POST /auth/login` and `GET /auth/me` need to say so, until the password is changed |
 
 ### 4.2 Connecting to a server
 
+Only the installed app asks for its server. The web app is told by the page it is served in, so there
+SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
+
 | ID | Test | Status |
 |---|---|---|
-| SERVER-1 | The first launch asks for the server; a valid address leads to the sign-in page | ⬜ `FirstLaunchRealBackendTest` covers it without the screen |
-| SERVER-2 | An invalid address, a server that doesn't answer and one that isn't HISS are each explained | ⬜ |
-| SERVER-3 | An unencrypted address warns, and connects only once accepted | ⬜ |
-| SERVER-4 | "Opciones avanzadas" → "Cambiar servidor" changes it, and cancelling keeps the old one | ⬜ |
-| SERVER-5 | If the server can't be reached at launch, the user can retry or change it | ⬜ `WebSmokeTest` covers the message |
+| SERVER-1 | The first launch asks for the server; a valid address leads to the sign-in page, and is remembered | ✅ `theFirstLaunch…` (desktop only) |
+| SERVER-2 | An invalid address, a server that doesn't answer and one that isn't HISS are each explained | ✅ `anAddressWithout…` (desktop only) |
+| SERVER-3 | An unencrypted address warns, and connects only once accepted | ✅ `anUnencryptedServer…` (desktop only) |
+| SERVER-4 | "Opciones avanzadas" → "Cambiar servidor" changes it, and cancelling keeps the old one | ✅ `theServerIsChanged…` (desktop only) |
+| SERVER-5 | If the server can't be reached at launch, the user can retry or change it | ✅ `aServerThatIsDown…`; `aServerThatIsGone…` for changing it (desktop only) |
+| SERVER-6 | Signing in while the server can't be reached explains it, and works once it can | ✅ `signingInWithout…` |
 
 ### 4.3 Patients
 
@@ -273,11 +278,11 @@ the server would refuse should not be there.
 | ID | Test | Status |
 |---|---|---|
 | ACC-1 | A new account shows in the list | ✅ `test16` |
-| ACC-2 | The new account signs in with its temporary password | ⬜ |
-| ACC-3 | Creating an account with blank fields, or a username already in use, is explained | ⬜ |
+| ACC-2 | The new account signs in with its temporary password | ✅ `theTemporaryPasswords…` |
+| ACC-3 | Creating an account with blank fields, or a username already in use, is explained | ✅ `anAccountThatCannot…` |
 | ACC-4 | Editing an account saves it | ✅ `test17` |
 | ACC-5 | Resetting a password shows the new one | ✅ `test18` |
-| ACC-6 | The reset password signs in, and the old one doesn't | ⬜ |
+| ACC-6 | The reset password signs in, and the old one doesn't | ✅ `theTemporaryPasswords…` |
 | ACC-7 | An account can be deactivated and reactivated | ✅ `test19` |
 
 ### 4.10 Services and beds
@@ -308,7 +313,7 @@ the server would refuse should not be there.
 |---|---|---|
 | FAIL-1 | A page that can't load says so, and "Reintentar" loads it once the server is back | ✅ `aPageThatCannotLoad…` |
 | FAIL-2 | Saving without a connection explains it and keeps what was typed | ✅ `aNoteThatCannotBeSaved…` |
-| FAIL-3 | An expired session leads to the sign-in page | ⬜ |
+| FAIL-3 | An expired session leads to the sign-in page, while using the app and when opening it | ✅ `aSessionThatExpires…`, `aSessionThatExpired…` |
 | FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ⬜ |
 | FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ⬜ |
 
