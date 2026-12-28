@@ -5,7 +5,6 @@ import com.cramsan.cmpbridge.driver.DesktopAppProcess
 import com.cramsan.cmpbridge.driver.DesktopBridgeDriver
 import com.cramsan.cmpbridge.driver.ManagedBridgeDriver
 import com.cramsan.cmpbridge.driver.WebBridgeDriver
-import com.cramsan.cmpbridge.flatten
 import com.microsoft.playwright.Page
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -140,11 +139,15 @@ class WebApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
         webDriver = null
     }
 
-    /** cmp-bridge can't resize yet (its issue 18), so this reaches for the page it keeps to itself. */
+    /**
+     * cmp-bridge can't choose the size yet (its issue 18), so this reaches for the page it keeps to itself.
+     * Resizing moves what is on the page, and a click meanwhile lands where things used to be, so the app
+     * is loaded again to start at its size.
+     */
     private fun WebBridgeDriver.resize() {
         val page = WebBridgeDriver::class.java.getDeclaredField("page").apply { isAccessible = true }.get(this) as Page
         page.setViewportSize(size.width, size.height)
-        // Until the page has been laid out again, a click would land where things used to be.
-        waitUntil { page -> page.flatten().let { nodes -> nodes.any { it.width > 0 } && nodes.all { it.x + it.width <= size.width } } }
+        page.reload()
+        waitForTag("login_username_field", timeoutMs = 30_000)
     }
 }
