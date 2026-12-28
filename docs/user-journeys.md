@@ -45,22 +45,16 @@ A new group of tests goes into a `…Scenarios` class, with a class for each of 
 
 ### Last complete run
 
-On 2026-12-27, against the backend at commit `29b8d83`, in 1 hour 33 minutes. The number of tests that passed:
+On 2026-12-28, against the backend at commit `29b8d83`, at all three sizes, as two runs at the same time:
 
-| Classes | Installed: phone | tablet | desktop | Browser: phone | tablet | desktop |
-|---|---|---|---|---|---|---|
-| `…E2ETest` | 27 | 27 | 27 | 27 | 27 | 27 |
-| `…NavigationTest` | 20 | 20 | 20 | 20 | 20 (1) | 20 (1) |
-| `…RolesTest` | 13 | 13 | 13 | 13 | 13 | 13 |
-| `…FailuresTest` | 2 | 2 | 2 | 2 | 2 | 2 |
-| `…WindowCloseTest`, `…TabCloseTest` | 3 | 3 | 3 | 3 | 3 | 3 |
-| `…CollapsedMenuTest` | 1 | 1 | – | 1 | 1 | – |
+| Run | Passed | Failed | Skipped | Time |
+|---|---|---|---|---|
+| Installed app: `--tests '*.Desktop*'` | 361 | 1 | 0 | 1 h 7 min |
+| Browser and network layer: `--tests '*.Web*' --tests '*RealBackend*' --tests '*UnreachableBackendTest'` | 357 | 1 | 0 | 1 h 26 min |
 
-(1) `bedsCanBeAdded…` failed in the complete run, as the test didn't scroll a long dropdown. It was
-corrected, and then every `…NavigationTest` passed at all sizes.
-
-Two more tests of each `…E2ETest` were switched off then, and have since been replaced. Another 17
-tests, mostly of the network layer against the real backend, have no size, and passed.
+Both failures were `openingAPossibleDuplicate…` at tablet size: the app only looked for duplicates in
+the patients it had loaded. It now asks the server too, and that test and the new
+`aPossibleDuplicateMissing…` then passed at all sizes on both platforms. The complete run wasn't repeated.
 
 ## Order of work
 
