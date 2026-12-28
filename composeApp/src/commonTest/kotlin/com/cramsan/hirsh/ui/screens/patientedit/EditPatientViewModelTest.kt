@@ -534,4 +534,46 @@ class EditPatientViewModelTest {
         other.save()
         assertEquals(INVALID_PHONE, other.uiState.value.fieldErrors[EditField.PHONE])
     }
+
+    @Test
+    fun `there is something to lose while a field differs from the patient, until it is saved`() = runTest(dispatcher) {
+        val viewModel = EditPatientViewModel(FakePatientRepository())
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.load(existingPatient.id)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onPhoneChange("999-999-999")
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onPhoneChange(existingPatient.phone)
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onBloodTypeChange("AB-")
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.save()
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `an allergy form counts as something to lose once changed, and not once saved`() = runTest(dispatcher) {
+        val viewModel = EditPatientViewModel(FakePatientRepository())
+        viewModel.load(existingPatient.id)
+        advanceUntilIdle()
+
+        viewModel.onStartEditAllergy(existingPatient.allergies.single())
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onAllergySeverityChange(Severity.MILD)
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.saveAllergyDraft()
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onStartAddAllergy()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onAllergyObservationsChange("Erupcion")
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+        viewModel.onCancelAllergyDraft()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
 }

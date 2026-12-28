@@ -33,6 +33,9 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import org.koin.compose.viewmodel.koinViewModel
@@ -44,6 +47,7 @@ fun EditPatientScreen(
     patientId: String,
     onSaved: () -> Unit,
     onCancel: () -> Unit,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: EditPatientViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -55,9 +59,11 @@ fun EditPatientScreen(
         if (uiState.saved) onSaved()
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onCancel)
+
     EditPatientScreenContent(
         uiState = uiState,
-        onCancel = onCancel,
+        onCancel = { leaveGuard.leave(onCancel) },
         onFirstNameChange = viewModel::onFirstNameChange,
         onLastNameChange = viewModel::onLastNameChange,
         onSecondLastNameChange = viewModel::onSecondLastNameChange,
@@ -184,6 +190,7 @@ private fun EditPatientForm(
                     options = bloodTypeOptions,
                     selected = uiState.bloodType,
                     onSelect = onBloodTypeChange,
+                    testTag = "edit_blood_type_field",
                 )
                 AllergySection(uiState = uiState, actions = allergyActions)
             },

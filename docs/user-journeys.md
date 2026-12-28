@@ -320,7 +320,7 @@ What the app should do where its code didn't settle it. Agreed on 2026-12-27.
 |---|---|
 | D1 | An auditor gets a page of their own, listing accesses across all patients |
 | D2 | The pages opened from a half-filled admission have a back button, and the form is kept as it was |
-| D3 | Leaving a half-filled new note, Historia Clinica, admission or discharge asks first |
+| D3 | Leaving a half-filled new note, Historia Clinica, admission, discharge, patient registration, patient edit or scale asks first. Only what would really be lost counts: an untouched or saved form doesn't ask |
 | D4 | A temporary password must be changed before anything else can be opened |
 | D5 | A note can't be added after discharge: the button is hidden |
 | D6 | The role table is used as it is, but **someone from the hospital still has to confirm it**. Nursing can sign but not admit, for example, and signing takes a CMP number, which nurses don't normally have |

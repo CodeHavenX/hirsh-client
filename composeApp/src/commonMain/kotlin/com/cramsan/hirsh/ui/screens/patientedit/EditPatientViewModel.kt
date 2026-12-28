@@ -52,7 +52,15 @@ data class EditPatientUiState(
     val isSaving: Boolean = false,
     val saved: Boolean = false,
     val loadError: LoadError? = null,
-)
+) {
+    /** Allergies already in the list are saved. */
+    val hasUnsavedChanges: Boolean
+        get() = patient != null && !saved && (
+            firstName != patient.firstName || lastName != patient.lastName || secondLastName != patient.secondLastName ||
+                phone != patient.phone || bloodType != patient.bloodType ||
+                allergyDraft?.let { draft -> draft.differsFrom(allergies.find { it.id == draft.editingId }) } == true
+            )
+}
 
 /** The fields of the edit form that can be invalid, in screen order. */
 enum class EditField { FIRST_NAME, LAST_NAME, SECOND_LAST_NAME, PHONE }

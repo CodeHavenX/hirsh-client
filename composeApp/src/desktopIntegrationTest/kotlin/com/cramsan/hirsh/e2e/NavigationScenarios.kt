@@ -109,6 +109,7 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.type("register_first_name_field", name)
         driver.scrollUntilVisible("register_cancel_button", PAGE)
         driver.clickTag("register_cancel_button")
+        driver.clickTag(LEAVE_BUTTON)
         driver.type("patient_search_field", other.medicalRecordNumber)
         driver.waitUntil { it.tagsWithPrefix("patient_row_").size == 1 }
         driver.type("patient_search_field", name)
@@ -125,6 +126,7 @@ abstract class NavigationScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.type("edit_phone_field", "555-9999")
         driver.scrollUntilVisible("edit_cancel_button", PAGE)
         driver.clickTag("edit_cancel_button")
+        driver.clickTag(LEAVE_BUTTON)
         driver.waitUntil { it.containsTag("record_edit_button") && !it.containsTag("edit_phone_field") }
         assertTrue(driver.getHierarchy().containsText("555-0100"))
         assertFalse(driver.getHierarchy().containsText("555-9999"))

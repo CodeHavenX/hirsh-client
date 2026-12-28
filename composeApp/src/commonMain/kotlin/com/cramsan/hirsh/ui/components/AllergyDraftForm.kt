@@ -49,6 +49,11 @@ data class AllergyDraft(
 ) {
     val isNew: Boolean get() = editingId == null
 
+    /** Whether closing the form would lose anything. [saved] is the allergy being edited, null for a new one. */
+    fun differsFrom(saved: Allergy?): Boolean =
+        allergyType != saved?.allergyType || description != saved?.description.orEmpty() ||
+            severity != saved?.severity || observations != saved?.observations.orEmpty()
+
     /** This draft marked with whatever stops it from being saved, or null when nothing does. */
     fun refusedOrNull(): AllergyDraft? {
         val failed = failedChecks(

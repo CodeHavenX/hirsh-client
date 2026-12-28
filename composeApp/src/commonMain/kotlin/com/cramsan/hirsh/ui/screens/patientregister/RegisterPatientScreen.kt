@@ -45,6 +45,9 @@ import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
+import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
+import com.cramsan.hirsh.ui.forms.LeaveGuard
+import com.cramsan.hirsh.ui.forms.leaveGuard
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
 import com.cramsan.hirsh.ui.theme.HissRadiusDefault
@@ -59,6 +62,7 @@ fun RegisterPatientScreen(
     onRegistered: (patientId: String) -> Unit,
     onCancel: () -> Unit,
     onViewExistingPatient: (patientId: String) -> Unit,
+    leaveGuard: LeaveGuard = leaveGuard(),
     viewModel: RegisterPatientViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -67,10 +71,12 @@ fun RegisterPatientScreen(
         uiState.registeredPatientId?.let(onRegistered)
     }
 
+    GuardUnsavedChanges(leaveGuard, uiState.hasUnsavedChanges, onBack = onCancel)
+
     RegisterPatientScreenContent(
         uiState = uiState,
-        onCancel = onCancel,
-        onViewExistingPatient = onViewExistingPatient,
+        onCancel = { leaveGuard.leave(onCancel) },
+        onViewExistingPatient = { id -> leaveGuard.leave { onViewExistingPatient(id) } },
         onMedicalRecordNumberChange = viewModel::onMedicalRecordNumberChange,
         onFirstNameChange = viewModel::onFirstNameChange,
         onLastNameChange = viewModel::onLastNameChange,
@@ -96,7 +102,7 @@ fun RegisterPatientScreen(
         ),
         onRegister = viewModel::register,
         onRetryAllergies = viewModel::retryAllergies,
-        onGoToRecord = viewModel::goToRecord,
+        onGoToRecord = { leaveGuard.leave(viewModel::goToRecord) },
     )
 }
 
@@ -226,6 +232,7 @@ internal fun RegisterPatientScreenContent(
                         options = bloodTypeOptions,
                         selected = uiState.bloodType,
                         onSelect = onBloodTypeChange,
+                        testTag = "register_blood_type_field",
                         enabled = editable,
                     )
                     RegisterAllergySection(uiState = uiState, actions = allergyActions, editable = editable)

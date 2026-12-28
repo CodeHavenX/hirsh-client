@@ -67,6 +67,16 @@ data class RegisterPatientUiState(
     val registeredPatientId: String? = null,
 ) {
     val isLocked: Boolean get() = createdPatientId != null
+
+    val hasUnsavedChanges: Boolean
+        get() = when {
+            registeredPatientId != null -> false
+            // Everything else is saved by then.
+            isLocked -> allergies.isNotEmpty()
+            else -> sex != null || allergies.isNotEmpty() || allergyDraft?.differsFrom(null) == true ||
+                listOf(medicalRecordNumber, firstName, lastName, secondLastName, documentNumber, birthDate, phone, bloodType)
+                    .any { it.isNotBlank() }
+        }
 }
 
 /** The fields of the registration form that can be invalid, in screen order. */

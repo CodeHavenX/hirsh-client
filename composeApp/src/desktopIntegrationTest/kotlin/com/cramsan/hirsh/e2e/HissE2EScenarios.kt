@@ -151,6 +151,8 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.waitForTag("register_duplicate_view_existing_link")
         assertTrue(driver.getHierarchy().containsText("Posible duplicado"))
         driver.clickTag("register_duplicate_view_existing_link")
+        // The name typed would be lost.
+        driver.clickTag("leave_confirm_button")
         driver.waitForTag("record_edit_button")
         assertTrue(driver.getHierarchy().containsText(existingPatient.fullName), "the duplicate link must land on the existing patient's own record")
     }

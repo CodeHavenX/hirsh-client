@@ -203,12 +203,13 @@ fun AppNavHost(
                 }
             }
         }
-        composable(Routes.PATIENT_REGISTER) {
+        composable(Routes.PATIENT_REGISTER) { backStackEntry ->
             RequireSession(session, navController, Permission.PATIENT_CREATE) {
+                val leaveGuard = leaveGuard(backStackEntry)
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
-                    onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination) } },
                 ) {
                     RegisterPatientScreen(
                         onRegistered = { id ->
@@ -222,6 +223,7 @@ fun AppNavHost(
                                 popUpTo(Routes.PATIENT_REGISTER) { inclusive = true }
                             }
                         },
+                        leaveGuard = leaveGuard,
                     )
                 }
             }
@@ -232,15 +234,17 @@ fun AppNavHost(
         ) { backStackEntry ->
             val patientId = decodeRouteSegment(backStackEntry.arguments?.read { getString("patientId") }.orEmpty())
             RequireSession(session, navController, Permission.PATIENT_WRITE) {
+                val leaveGuard = leaveGuard(backStackEntry)
                 AppScaffold(
                     items = items,
                     selectedDestination = Routes.PATIENTS,
-                    onNavigate = { destination -> navigateToSidebarItem(navController, destination) },
+                    onNavigate = { destination -> leaveGuard.leave { navigateToSidebarItem(navController, destination) } },
                 ) {
                     EditPatientScreen(
                         patientId = patientId,
                         onSaved = { navController.popBackStack() },
                         onCancel = { navController.popBackStack() },
+                        leaveGuard = leaveGuard,
                     )
                 }
             }

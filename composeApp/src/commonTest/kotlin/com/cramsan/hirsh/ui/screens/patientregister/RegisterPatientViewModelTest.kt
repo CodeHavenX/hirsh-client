@@ -520,4 +520,64 @@ class RegisterPatientViewModelTest {
         val unknown = registerRefusedWith(ApiError.Validation(mapOf("address" to "bad")), "11223344", "HC-NEW")
         assertEquals("No se pudo registrar el paciente", unknown.error)
     }
+
+    @Test
+    fun `there is something to lose from the first field until the patient is registered`() = runTest(dispatcher) {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+
+        fillRequiredFields(viewModel)
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.register()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `emptying what was typed leaves nothing to lose`() {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
+        viewModel.onFirstNameChange("Nuevo")
+        viewModel.onFirstNameChange("")
+
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `an allergy counts as something to lose, added or still being typed, but not its empty form`() {
+        val viewModel = RegisterPatientViewModel(FakePatientRepository(), FixedClock)
+        viewModel.onStartAddAllergy()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onAllergyDescriptionChange("Penicilina")
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onAllergyTypeChange(AllergyType.MEDICATION)
+        viewModel.saveAllergyDraft()
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+
+        viewModel.onRequestDeleteAllergy(viewModel.uiState.value.allergies.single())
+        viewModel.confirmDeleteAllergy()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `allergies that failed to save can still be lost once the patient exists`() = runTest(dispatcher) {
+        val repository = FakePatientRepository().apply { failingDescriptions += "Penicilina" }
+        val viewModel = RegisterPatientViewModel(repository, FixedClock)
+        fillRequiredFields(viewModel)
+        viewModel.onStartAddAllergy()
+        viewModel.onAllergyTypeChange(AllergyType.MEDICATION)
+        viewModel.onAllergyDescriptionChange("Penicilina")
+        viewModel.saveAllergyDraft()
+        viewModel.register()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.isLocked)
+        assertEquals(true, viewModel.uiState.value.hasUnsavedChanges)
+
+        repository.failingDescriptions.clear()
+        viewModel.retryAllergies()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.hasUnsavedChanges)
+    }
 }
