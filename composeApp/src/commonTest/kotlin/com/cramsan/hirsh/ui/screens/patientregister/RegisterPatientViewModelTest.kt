@@ -80,7 +80,7 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
     override suspend fun refresh() = Unit
     override fun getPatient(id: String): Flow<Patient?> = patients.map { list -> list.find { it.id == id } }
 
-    override suspend fun updatePatient(id: String, newValues: Patient) {
+    override suspend fun updatePatient(id: String, original: Patient, newValues: Patient) {
         _patients.update { list -> list.map { if (it.id == id) newValues else it } }
     }
 
@@ -147,7 +147,7 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
     /** addAllergy throws for any description in here -- clear it to let a retry through. */
     val failingDescriptions = mutableSetOf<String>()
 
-    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String): Allergy =
+    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String?): Allergy =
         error("not used by this test")
 
     override suspend fun deleteAllergy(patientId: String, allergyId: String) = error("not used by this test")

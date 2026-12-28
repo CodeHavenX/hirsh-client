@@ -13,7 +13,7 @@ a real backend and database (see "Running the test suite against a real backend"
 |---|---|
 | ✅ | Written and passing. The scenario's name is given. |
 | ⬜ | To write. We expect the app to pass. |
-| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D15 refer to the [decisions](#decisions). |
+| ❌ | The app **fails** it. With a test name: written, and seen failing. Without one: to write, expected from reading the code. D1 to D16 refer to the [decisions](#decisions). |
 | ⛔ | Can't be tested yet; the reason is given. |
 
 A test is done when it passes everywhere it runs; see the next section. If it only makes sense in some
@@ -202,6 +202,8 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | PAT-14 | After a discharge, the record offers a new admission and keeps the old stay | ✅ `aDischargedPatient…` |
 | PAT-15 | The access history lists real visits to that patient | ✅ `test08` |
 | PAT-16 | Searching finds a patient that the list is missing. The server can leave some out of the list when there are over 100 patients and several share a name | ✅ `PatientListViewModelTest`; not on purpose in a live test, but the complete run passes 100 patients |
+| PAT-17 | Saving an edit leaves the fields that someone else changed meanwhile. A second last name can be emptied; a phone can't | ✅ `savingAnEdit…` |
+| PAT-18 | The same for the severity and observations of an allergy. The observations can be emptied | ✅ `savingAnAllergy…` |
 
 ### 4.4 Admission and stay
 
@@ -320,7 +322,7 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 
 ## Decisions
 
-What the app should do where its code didn't settle it. Agreed on 2026-12-27, and D11 to D15 on 2026-12-28.
+What the app should do where its code didn't settle it. Agreed on 2026-12-27, and D11 to D16 on 2026-12-28.
 
 | | Decision |
 |---|---|
@@ -339,6 +341,7 @@ What the app should do where its code didn't settle it. Agreed on 2026-12-27, an
 | D13 | When someone else changed the same section of the Historia Clinica, each field that both changed shows the other's text under the user's own, and nothing can be saved until the user keeps theirs, as it is or combined by hand, or takes the other's. Fields that only the other changed just show the new value. The reasons for admission are compared box by box: two people who both changed a box agree, so only the detail can need a choice. Once someone else signed it nothing can be saved: the fields show only what was signed, and what the user had typed stays above them, marked as not saved, until they leave, which asks first |
 | D14 | An auditor may not see the names of staff or patients in "Registro de accesos": the page shows shortened ids |
 | D15 | All the patient's recorded allergies show while prescribing, severe ones first, whether or not one matches the drug, with a note that the app only compares names. The warning on a drug that matches stays, and stands out more. No allergies recorded is not shown as the patient having none |
+| D16 | Editing a patient or an allergy only saves the fields that the user changed, so it can't undo what someone else changed in another. If both changed the same field, the last to save wins without a warning, as the server doesn't check |
 
 ## Not covered here
 

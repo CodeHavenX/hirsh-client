@@ -180,7 +180,7 @@ class EditPatientViewModel(
                     // an implementation that stores the whole Patient would otherwise revert them.
                     allergies = state.allergies,
                 )
-                patientRepository.updatePatient(original.id, newValues)
+                patientRepository.updatePatient(original.id, original, newValues)
                 _uiState.update { it.copy(isSaving = false, saved = true) }
             } catch (e: CancellationException) {
                 throw e
@@ -221,6 +221,7 @@ class EditPatientViewModel(
                 severity = allergy.severity,
                 observations = allergy.observations,
                 originalSeverity = allergy.severity,
+                originalObservations = allergy.observations,
             ),
             confirmingDeleteId = null,
             allergyError = null,
@@ -256,7 +257,13 @@ class EditPatientViewModel(
                 _uiState.update { it.copy(allergies = listOf(added) + it.allergies, allergyDraft = null) }
             } else {
                 val editingId = draft.editingId ?: return@runAllergyCall
-                val updated = patientRepository.updateAllergy(patientId, editingId, draft.severity, draft.observations)
+                val severity = draft.severity.takeIf { it != draft.originalSeverity }
+                val observations = draft.observations.takeIf { it != draft.originalObservations }
+                if (severity == null && observations == null) {
+                    _uiState.update { it.copy(allergyDraft = null) }
+                    return@runAllergyCall
+                }
+                val updated = patientRepository.updateAllergy(patientId, editingId, severity, observations)
                 _uiState.update { current ->
                     current.copy(allergies = current.allergies.map { if (it.id == updated.id) updated else it }, allergyDraft = null)
                 }

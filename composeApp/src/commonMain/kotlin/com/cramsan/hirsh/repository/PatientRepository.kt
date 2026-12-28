@@ -68,7 +68,8 @@ interface PatientRepository {
     fun getPatient(id: String): Flow<Patient?>
 
     /**
-     * Saves [newValues] over the patient's editable fields. No author/time is passed: the backend
+     * Saves the editable fields in which [newValues] differs from [original], what the caller started from, and
+     * leaves the others as they are, as someone else may have changed them meanwhile. No author/time is passed: the backend
      * stamps its own audit block and records the edit in the access trail as `PATIENT_MODIFIED`
      * (see [AccessLogRepository]), which is the only per-edit history there is (HISS-624).
      *
@@ -79,7 +80,7 @@ interface PatientRepository {
      * [com.cramsan.hirsh.network.ApiError.Conflict] instead of silently overwriting a concurrent
      * edit (HISS-604).
      */
-    suspend fun updatePatient(id: String, newValues: Patient)
+    suspend fun updatePatient(id: String, original: Patient, newValues: Patient)
 
     /**
      * Creates a new patient. [Patient.id] is a fresh UUID, matching the backend's opaque row
@@ -124,9 +125,10 @@ interface PatientRepository {
     /**
      * Revises an allergy's [severity]/[observations] -- the only two fields the real
      * `PatchAllergyRequest` accepts (see [Allergy]'s doc comment on why type/description are
-     * immutable).
+     * immutable). Null leaves a field as it is, as someone else may have changed it; blank [observations]
+     * empty them, and a [severity] can't be taken away.
      */
-    suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String): Allergy
+    suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String?): Allergy
 
     /** Removes an allergy recorded in error (a logical delete server-side). */
     suspend fun deleteAllergy(patientId: String, allergyId: String)
@@ -239,7 +241,7 @@ class InMemoryPatientRepository : PatientRepository {
 
     override fun getPatient(id: String): Flow<Patient?> = patients.map { list -> list.find { it.id == id } }
 
-    override suspend fun updatePatient(id: String, newValues: Patient) {
+    override suspend fun updatePatient(id: String, original: Patient, newValues: Patient) {
         val current = _patients.value.find { it.id == id } ?: return
         if (current.jpaVersion != newValues.jpaVersion) {
             throw ApiException(ApiError.Conflict(id))
@@ -305,11 +307,11 @@ class InMemoryPatientRepository : PatientRepository {
         patientId: String,
         allergyId: String,
         severity: Severity?,
-        observations: String,
+        observations: String?,
     ): Allergy {
         val current = requirePatient(patientId).allergies.find { it.id == allergyId }
             ?: throw ApiException(ApiError.NotFound(allergyId))
-        val updated = current.copy(severity = severity, observations = observations)
+        val updated = current.copy(severity = severity ?: current.severity, observations = observations ?: current.observations)
         updateAllergies(patientId) { list -> list.map { if (it.id == allergyId) updated else it } }
         return updated
     }
@@ -406,18 +408,20 @@ class KtorPatientRepository(
         emitAll(_details.map { it[id] }.distinctUntilChanged())
     }
 
-    override suspend fun updatePatient(id: String, newValues: Patient) {
+    /** The backend reads a null field as "leave it", and a blank one empties it. */
+    override suspend fun updatePatient(id: String, original: Patient, newValues: Patient) {
+        fun changed(value: (Patient) -> String) = value(newValues).takeIf { it != value(original) }
+        val request = PatchPatientRequest(
+            firstName = changed { it.firstName },
+            lastName = changed { it.lastName },
+            secondLastName = changed { it.secondLastName },
+            phone = changed { it.phone },
+            bloodType = changed { it.bloodType },
+        )
+        if (request == PatchPatientRequest()) return
         val updated = httpClient.patch("/api/v1/patients/$id") {
             contentType(ContentType.Application.Json)
-            setBody(
-                PatchPatientRequest(
-                    firstName = newValues.firstName,
-                    lastName = newValues.lastName,
-                    secondLastName = newValues.secondLastName,
-                    phone = newValues.phone,
-                    bloodType = newValues.bloodType,
-                ),
-            )
+            setBody(request)
         }.body<PatientResponse>().toDomain()
         cache(updated)
     }
@@ -489,7 +493,7 @@ class KtorPatientRepository(
         patientId: String,
         allergyId: String,
         severity: Severity?,
-        observations: String,
+        observations: String?,
     ): Allergy {
         val updated = httpClient.patch("/api/v1/patients/$patientId/allergies/$allergyId") {
             contentType(ContentType.Application.Json)

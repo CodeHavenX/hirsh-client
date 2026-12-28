@@ -71,17 +71,26 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
     var lastUpdate: Pair<String, Patient>? = null
         private set
 
+    /** What the last save said it started from. */
+    var lastOriginal: Patient? = null
+        private set
+
+    /** The severity and observations the last allergy change asked for; null leaves one as it is. */
+    var lastAllergyChange: Pair<Severity?, String?>? = null
+        private set
+
     /** Simulates a concurrent edit landing between this test's `load()` and `save()`. */
     fun bumpJpaVersion(id: String) {
         _patients.update { list -> list.map { if (it.id == id) it.copy(jpaVersion = it.jpaVersion + 1) else it } }
     }
 
-    override suspend fun updatePatient(id: String, newValues: Patient) {
+    override suspend fun updatePatient(id: String, original: Patient, newValues: Patient) {
         val current = _patients.value.find { it.id == id }
         if (current != null && current.jpaVersion != newValues.jpaVersion) {
             throw ApiException(ApiError.Conflict(id))
         }
         lastUpdate = id to newValues
+        lastOriginal = original
         _patients.update { list -> list.map { if (it.id == id) newValues else it } }
     }
 
@@ -118,11 +127,12 @@ private class FakePatientRepository(patients: List<Patient> = listOf(existingPat
         return allergy
     }
 
-    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String): Allergy {
+    override suspend fun updateAllergy(patientId: String, allergyId: String, severity: Severity?, observations: String?): Allergy {
         allergyCalls++
         allergyFailure?.let { throw it }
         val current = _patients.value.first { it.id == patientId }.allergies.first { it.id == allergyId }
-        val updated = current.copy(severity = severity, observations = observations)
+        lastAllergyChange = severity to observations
+        val updated = current.copy(severity = severity ?: current.severity, observations = observations ?: current.observations)
         updateAllergies(patientId) { list -> list.map { if (it.id == allergyId) updated else it } }
         return updated
     }
@@ -232,6 +242,7 @@ class EditPatientViewModelTest {
         val update = repository.lastUpdate
         assertEquals("07c98942-3654-4034-b960-f3265814e214", update?.first)
         assertEquals("999-999-999", update?.second?.phone)
+        assertEquals(existingPatient, repository.lastOriginal, "only what differs from what was loaded may be saved")
     }
 
     @Test
@@ -394,6 +405,28 @@ class EditPatientViewModelTest {
         assertEquals("Penicilina", updated.description)
         assertEquals(Severity.MILD, updated.severity)
         assertEquals("Revisado por alergologia", updated.observations)
+    }
+
+    @Test
+    fun `only what was changed of an allergy is saved`() = runTest(dispatcher) {
+        val repository = FakePatientRepository()
+        val viewModel = loadedViewModel(repository)
+        fun save(change: EditPatientViewModel.() -> Unit) {
+            viewModel.onStartEditAllergy(viewModel.uiState.value.allergies.single())
+            viewModel.change()
+            viewModel.saveAllergyDraft()
+            dispatcher.scheduler.advanceUntilIdle()
+            assertNull(viewModel.uiState.value.allergyDraft)
+        }
+
+        save { onAllergyObservationsChange("Urticaria") }
+        assertEquals(null to "Urticaria", repository.lastAllergyChange)
+        save { onAllergySeverityChange(Severity.MILD) }
+        assertEquals(Severity.MILD to null, repository.lastAllergyChange)
+        save { onAllergyObservationsChange("") }
+        assertEquals(null to "", repository.lastAllergyChange)
+        save { }
+        assertEquals(3, repository.allergyCalls, "saving no change asks nothing")
     }
 
     @Test
