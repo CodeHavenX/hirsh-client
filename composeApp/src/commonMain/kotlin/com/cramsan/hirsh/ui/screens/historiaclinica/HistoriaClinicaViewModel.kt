@@ -33,6 +33,7 @@ import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.components.PdfDownload
 import com.cramsan.hirsh.ui.components.PdfDownloader
 import com.cramsan.hirsh.ui.components.toLoadError
+import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.util.FileSaver
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -69,15 +70,27 @@ data class HistoriaClinicaUiState(
     val error: String? = null,
     /** A signed Historia Clinica, for users with PDF_EXPORT on a platform that can save files (HCEM-14). */
     val canDownloadPdf: Boolean = false,
+    /**
+     * The fields of the open section that the user and someone else both changed, and differently, with what the
+     * other wrote. The user's own text stays in [fieldValues], and nothing can be saved until they choose.
+     */
+    val conflicts: Map<String, String> = emptyMap(),
+    /** Counts the refused saves while there are [conflicts], to bring the first one into view. */
+    val conflictAttempt: Int = 0,
     /** The open section differs from what is saved of it. */
     val hasUnsavedChanges: Boolean = false,
     val pdfDownload: PdfDownload = PdfDownload.Idle,
 ) {
     /** Everything is ready to be signed, except that the open section would be signed without what was typed. */
     val mustSaveBeforeSigning: Boolean get() = canSign && hasUnsavedChanges && historiaClinica.isReadyToSign()
+
+    /** [conflicts], for `revealWhenInvalid`. */
+    val conflictErrors: FormErrors<String>
+        get() = FormErrors(conflicts.mapValues { SAVE_CONFLICT_ERROR }, conflicts.keys.firstOrNull(), conflictAttempt)
 }
 
 internal const val SAVE_CONFLICT_ERROR = "Otro usuario modifico la historia; revisa y guarda de nuevo"
+internal const val CONFLICTS_LEFT_ERROR = "Elige que conservar en cada campo que ambos cambiaron antes de guardar"
 internal const val SIGN_CONFLICT_ERROR = "La historia fue modificada por otro usuario; revisala antes de firmar"
 internal const val SIGN_FORBIDDEN_ERROR = "Tu cuenta no puede firmar: necesita el permiso de firma y un numero de colegiatura (CMP)"
 internal const val SAVE_ERROR = "No se pudo guardar la seccion"
@@ -87,48 +100,70 @@ internal const val SIGN_INCOMPLETE_ERROR = "Completa todas las secciones antes d
 
 private data class RequestedIds(val patientId: String, val hospId: String)
 
+/** What the user made of a field, and the [base] they started from: what was saved of it when they changed it or last chose. */
+private data class FieldEdit(val value: String, val base: String)
+
 /**
- * [fieldOverrides]/[motivoEdits] hold only what the user has changed since
- * selecting [activeSection] -- null/absent means "not yet touched, derive from
- * the persisted section data." This lets the effective field values be computed
- * fresh on every [uiState] emission (persisted-value-or-override), so there's no
- * separate seeding step that could race the async hospitalizacion fetch on
- * initial load.
+ * [edits] holds only what the user has changed since selecting [activeSection]; any other field shows
+ * what is saved of it. This lets the effective field values be computed fresh on every [uiState]
+ * emission (persisted-value-or-edit), so there's no separate seeding step that could race the async
+ * hospitalizacion fetch on initial load, and what someone else saves meanwhile just shows.
  */
 private data class FormState(
     val activeSection: HcSectionKey = HcSectionKey.FILIACION,
-    val fieldOverrides: Map<String, String> = emptyMap(),
-    val motivoEdits: MotivoEdits = MotivoEdits(),
+    val edits: Map<String, FieldEdit> = emptyMap(),
     val isSaving: Boolean = false,
     val isSigning: Boolean = false,
     val showPrintPreview: Boolean = false,
     val error: String? = null,
-)
+    val conflictAttempt: Int = 0,
+) {
+    /**
+     * What is saved in the fields that someone else changed too, since [FieldEdit.base] and to something else.
+     * During a save, what changes underneath is that save. The reasons for admission can't be among them: a box
+     * only has two states, so two people who both changed it agree.
+     */
+    fun conflictsWith(saved: Map<String, String>): Map<String, String> = if (isSaving) {
+        emptyMap()
+    } else {
+        saved.filter { (key, theirs) -> edits[key]?.let { it.base != theirs && it.value != theirs } == true }
+    }
 
-/**
- * Kept per option, like the other sections' fields: a whole [MotivoIngreso] would also carry the
- * options nobody touched here, and so untick what another user ticked meanwhile.
- */
-private data class MotivoEdits(val options: Map<String, Boolean> = emptyMap(), val otrosDetalle: String? = null) {
-    fun applyTo(saved: MotivoIngreso): MotivoIngreso =
-        options.entries.fold(saved) { motivo, (key, checked) -> motivo.withOption(key, checked) }
-            .let { it.copy(otrosDetalle = otrosDetalle ?: it.otrosDetalle) }
+    fun withEdit(key: String, value: String, saved: String): FormState {
+        if (value == saved && !isSaving) return copy(edits = edits - key)
+        // Once the field shows what is saved, whoever wrote it, that is what the user goes on from.
+        val base = edits[key]?.takeIf { it.value != saved }?.base ?: saved
+        return copy(edits = edits + (key to FieldEdit(value, base)))
+    }
 
-    fun withoutSaved(saved: MotivoIngreso) = MotivoEdits(
-        options = options.filter { (key, checked) -> checked != saved.isChecked(key) },
-        otrosDetalle = otrosDetalle.takeIf { it != saved.otrosDetalle },
-    )
+    /** After a save of [saved]: keeps what was typed, or the section opened, meanwhile. */
+    fun withoutSaved(saved: HistoriaClinicaUiState): FormState = if (activeSection != saved.activeSection) {
+        this
+    } else {
+        copy(
+            edits = edits.filter { (key, edit) -> edit.value != saved.fieldValues[key] }
+                .mapValues { (key, edit) -> edit.copy(base = saved.fieldValues[key].orEmpty()) },
+        )
+    }
+
+    /** Drops what was put back as it was during a save that failed: only then is it still here. */
+    fun withoutUndone(): FormState = copy(edits = edits.filterValues { it.value != it.base })
 }
 
-/** Drops the overrides that [saved] holds, keeping what was typed, or the section opened, during the save. */
-private fun FormState.withoutSaved(saved: HistoriaClinicaUiState): FormState = if (activeSection != saved.activeSection) {
-    this
-} else {
-    copy(
-        fieldOverrides = fieldOverrides.filter { (key, value) -> value != saved.fieldValues[key] },
-        motivoEdits = motivoEdits.withoutSaved(saved.motivoIngresoDraft),
-    )
-}
+/** What is saved of [section], by the key of each of its fields. A reason for admission is "true" or "false". */
+private fun savedValues(section: HcSectionKey, historiaClinica: HistoriaClinica): Map<String, String> =
+    if (section == HcSectionKey.MOTIVO_INGRESO) {
+        val motivo = historiaClinica.motivoIngreso.data ?: MotivoIngreso()
+        MOTIVO_INGRESO_OPTIONS.associate { it.key to motivo.isChecked(it.key).toString() } + (OTROS_DETALLE to motivo.otrosDetalle)
+    } else {
+        val saved = fieldMapFor(section, historiaClinica).orEmpty()
+        HC_SECTION_FIELDS[section].orEmpty().associate { it.key to saved[it.key].orEmpty() }
+    }
+
+private fun motivoIngresoOf(values: Map<String, String>): MotivoIngreso =
+    MOTIVO_INGRESO_OPTIONS.fold(MotivoIngreso(otrosDetalle = values[OTROS_DETALLE].orEmpty())) { motivo, option ->
+        motivo.withOption(option.key, values[option.key].toBoolean())
+    }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoriaClinicaViewModel(
@@ -160,12 +195,9 @@ class HistoriaClinicaViewModel(
                     formState,
                     sessionRepository.session,
                 ) { patient, hospitalizacion, historiaClinica, form, session ->
-                    val persistedFieldMap = fieldMapFor(form.activeSection, historiaClinica).orEmpty()
-                    val effectiveFieldValues = HC_SECTION_FIELDS[form.activeSection].orEmpty().associate { spec ->
-                        spec.key to (form.fieldOverrides[spec.key] ?: persistedFieldMap[spec.key].orEmpty())
-                    }
-                    val persistedMotivo = historiaClinica.motivoIngreso.data ?: MotivoIngreso()
-                    val effectiveMotivo = form.motivoEdits.applyTo(persistedMotivo)
+                    val saved = savedValues(form.activeSection, historiaClinica)
+                    val fieldValues = saved.mapValues { (key, value) -> form.edits[key]?.value ?: value }
+                    val conflicts = form.conflictsWith(saved)
                     val isReadOnly = hospitalizacion?.status != EpisodeStatus.ACTIVE ||
                         historiaClinica.status == NoteStatus.SIGNED || historiaClinica.status == NoteStatus.VOIDED
                     val awaitsSignature = hospitalizacion?.status == EpisodeStatus.ACTIVE && historiaClinica.status == NoteStatus.DRAFT
@@ -175,15 +207,19 @@ class HistoriaClinicaViewModel(
                         hospitalizacion = hospitalizacion,
                         historiaClinica = historiaClinica,
                         activeSection = form.activeSection,
-                        fieldValues = effectiveFieldValues,
-                        motivoIngresoDraft = effectiveMotivo,
+                        fieldValues = fieldValues,
+                        motivoIngresoDraft = if (form.activeSection == HcSectionKey.MOTIVO_INGRESO) {
+                            motivoIngresoOf(fieldValues)
+                        } else {
+                            historiaClinica.motivoIngreso.data ?: MotivoIngreso()
+                        },
                         isSaving = form.isSaving,
                         showPrintPreview = form.showPrintPreview,
                         isReadOnly = isReadOnly,
-                        hasUnsavedChanges = !isReadOnly && (
-                            effectiveMotivo != persistedMotivo ||
-                                effectiveFieldValues.any { (key, value) -> value != persistedFieldMap[key].orEmpty() }
-                            ),
+                        // Not counted until there is something to see: a refusal can get here before what caused it.
+                        conflictAttempt = if (conflicts.isEmpty()) 0 else form.conflictAttempt,
+                        conflicts = conflicts,
+                        hasUnsavedChanges = !isReadOnly && fieldValues != saved,
                         canSign = session?.canSign == true && awaitsSignature,
                         needsLicenseToSign = session?.needsLicenseToSign == true && awaitsSignature,
                         isSigning = form.isSigning,
@@ -221,18 +257,28 @@ class HistoriaClinicaViewModel(
     }
 
     fun selectSection(key: HcSectionKey) = formState.update {
-        it.copy(activeSection = key, fieldOverrides = emptyMap(), motivoEdits = MotivoEdits(), error = null)
+        it.copy(activeSection = key, edits = emptyMap(), error = null)
     }
 
     fun onFieldChange(key: String, value: String) = formState.update {
-        it.copy(fieldOverrides = it.fieldOverrides + (key to value))
+        it.withEdit(key, value, saved = savedValues(it.activeSection, uiState.value.historiaClinica)[key].orEmpty())
     }
 
-    fun onMotivoOptionChange(optionKey: String, checked: Boolean) =
-        formState.update { it.copy(motivoEdits = it.motivoEdits.copy(options = it.motivoEdits.options + (optionKey to checked))) }
+    fun onMotivoOptionChange(optionKey: String, checked: Boolean) = onFieldChange(optionKey, checked.toString())
 
-    fun onMotivoOtrosDetalleChange(value: String) =
-        formState.update { it.copy(motivoEdits = it.motivoEdits.copy(otrosDetalle = value)) }
+    fun onMotivoOtrosDetalleChange(value: String) = onFieldChange(OTROS_DETALLE, value)
+
+    /** Settles the conflict in [key] for what the field holds, as the user typed it or made it out of both texts. */
+    fun keepMine(key: String) {
+        val theirs = uiState.value.conflicts[key] ?: return
+        formState.update { form ->
+            val edit = form.edits[key] ?: return@update form
+            form.copy(edits = form.edits + (key to edit.copy(base = theirs)))
+        }
+    }
+
+    /** Settles the conflict in [key] for what the other user wrote. */
+    fun takeTheirs(key: String) = formState.update { it.copy(edits = it.edits - key) }
 
     fun openPrintPreview() = formState.update { it.copy(showPrintPreview = true) }
 
@@ -242,6 +288,10 @@ class HistoriaClinicaViewModel(
         val ids = requestedIds.value ?: return
         val state = uiState.value
         if (formState.value.isSaving || formState.value.isSigning || state.hospitalizacion == null || state.isReadOnly) {
+            return
+        }
+        if (state.conflicts.isNotEmpty()) {
+            formState.update { it.copy(error = CONFLICTS_LEFT_ERROR, conflictAttempt = it.conflictAttempt + 1) }
             return
         }
         val data: Any = when (state.activeSection) {
@@ -311,7 +361,9 @@ class HistoriaClinicaViewModel(
                 // The typed values stay in the form either way, so nothing is lost: on a conflict the
                 // repository has already reloaded the other user's version underneath them.
                 val message = if ((e as? ApiException)?.error is ApiError.Conflict) SAVE_CONFLICT_ERROR else SAVE_ERROR
-                formState.update { it.copy(isSaving = false, error = message) }
+                formState.update {
+                    it.withoutUndone().copy(isSaving = false, error = message, conflictAttempt = it.conflictAttempt + 1)
+                }
             }
         }
     }

@@ -204,6 +204,40 @@ private fun HistoriaClinicaScreenPartialPreview() {
     }
 }
 
+/**
+ * A save refused because another user changed the section too: a text, a choice and an emptied field that both
+ * changed, each with what the other left there.
+ */
+@PreviewResponsive
+@Composable
+private fun HistoriaClinicaScreenConflictPreview() {
+    val historiaClinica = previewHistoriaClinica(partial = false)
+    val state = previewUiState(historiaClinica, activeSection = HcSectionKey.ENFERMEDAD_ACTUAL, error = SAVE_CONFLICT_ERROR)
+    HirshTheme {
+        HistoriaClinicaScreenContent(
+            uiState = state.copy(
+                fieldValues = state.fieldValues + ("tiempoEnfermedad" to "2 anos y 3 meses"),
+                conflicts = mapOf(
+                    "tiempoEnfermedad" to "2 anos, con una mejoria de 4 meses el ano pasado segun refiere la madre",
+                    "formaInicio" to "Subagudo",
+                    "duracionEpisodio" to "",
+                ),
+                hasUnsavedChanges = true,
+            ),
+            onClose = {},
+            onOpenPrintPreview = {},
+            onClosePrintPreview = {},
+            onSelectSection = {},
+            onMotivoOptionChange = { _, _ -> },
+            onMotivoOtrosDetalleChange = {},
+            onFieldChange = { _, _ -> },
+            onSave = {},
+            onSign = {},
+            onRetry = {},
+        )
+    }
+}
+
 /** Motivo de Ingreso section active -- exercises the checkbox grid. */
 @PreviewResponsive
 @Composable

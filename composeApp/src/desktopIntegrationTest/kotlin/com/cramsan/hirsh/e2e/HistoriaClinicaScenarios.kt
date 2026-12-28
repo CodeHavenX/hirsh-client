@@ -1,6 +1,7 @@
 package com.cramsan.hirsh.e2e
 
 import com.cramsan.cmpbridge.HierarchyNode
+import com.cramsan.cmpbridge.driver.BridgeDriver
 import com.cramsan.cmpbridge.find
 import com.cramsan.hirsh.e2e.ScreenSize.PHONE
 import com.cramsan.hirsh.e2e.ScreenSize.TABLET
@@ -143,41 +144,95 @@ abstract class HistoriaClinicaScenarios(app: AppUnderTest) : LiveScenarios(app) 
 
     /** FAIL-4 */
     @Test
-    fun theSecondToSaveIsToldAndNeitherLosesAnything() {
+    fun theSecondToSaveChoosesWhatToKeepOfWhatBothChanged() {
         val stay = ServerFixtures.stay()
         driver.loginAsAdmin()
         driver.openOnlyStay(stay.patient)
         driver.clickTag("hosp_open_hc_button")
         driver.type("hc_field_edad", "Mi edad")
         driver.type("hc_field_ocupacion", "Mi ocupacion")
+        driver.type("hc_field_direccion", "Mi direccion")
 
-        // The other's is the first section of all, and has the age too.
-        ServerFixtures.saveHistoriaClinicaSection(stay, HcSectionKey.FILIACION, filiacion(edad = "Su edad", dni = "Su documento"))
+        // The other's is the first section of all.
+        val others = filiacion(edad = "Su edad", dni = "Su documento").copy(direccion = "Su direccion")
+        ServerFixtures.saveHistoriaClinicaSection(stay, HcSectionKey.FILIACION, others)
         saveAndExpectConflict()
-        assertEquals("Mi edad", driver.valueOf("hc_field_edad"))
+        // Both texts of what both changed; only what is new in what one of them did.
+        assertBothShown("edad", mine = "Mi edad", theirs = "Su edad")
+        assertBothShown("direccion", mine = "Mi direccion", theirs = "Su direccion")
         assertEquals("Mi ocupacion", driver.valueOf("hc_field_ocupacion"))
         assertEquals("Su documento", driver.valueOf("hc_field_dni"), "what the other wrote must be shown")
-        assertEquals("Su edad", ServerFixtures.historiaClinica(stay).filiacion.data?.edad, "nothing is written over before being told")
+        assertEquals(setOf("hc_conflict_edad", "hc_conflict_direccion"), driver.conflicts())
 
+        driver.scrollDown(PAGE)
+        driver.clickTag("hc_save_section_button")
+        driver.waitUntil { it.containsText("Elige que conservar") }
+        assertEquals(others, ServerFixtures.historiaClinica(stay).filiacion.data, "nothing is written over before choosing")
+
+        driver.type("hc_field_edad", "Mi edad y su edad")
+        choose("edad", "mine")
+        choose("direccion", "theirs")
+        assertEquals("Mi edad y su edad", driver.valueOf("hc_field_edad"))
+        assertEquals("Su direccion", driver.valueOf("hc_field_direccion"))
+
+        // The other saves again meanwhile, and only that is asked about.
+        ServerFixtures.saveHistoriaClinicaSection(stay, HcSectionKey.FILIACION, others.copy(edad = "Su edad corregida"))
+        saveAndExpectConflict()
+        assertBothShown("edad", mine = "Mi edad y su edad", theirs = "Su edad corregida")
+        assertEquals(setOf("hc_conflict_edad"), driver.conflicts())
+        choose("edad", "mine")
         driver.saveHistoriaClinicaSection(completed = 1)
         driver.waitUntil { !it.containsTag("hc_error") }
         assertEquals(
-            filiacion(edad = "Mi edad", dni = "Su documento", ocupacion = "Mi ocupacion"),
+            filiacion(edad = "Mi edad y su edad", dni = "Su documento", ocupacion = "Mi ocupacion").copy(direccion = "Su direccion"),
             ServerFixtures.historiaClinica(stay).filiacion.data,
         )
+    }
 
+    /** FAIL-4, for the reasons for admission: a box both changed was changed to the same, so only the detail is asked about. */
+    @Test
+    fun reasonsForAdmissionTickedByBothAreAllKept() {
+        val stay = ServerFixtures.stay()
+        driver.loginAsAdmin()
+        driver.openOnlyStay(stay.patient)
+        driver.clickTag("hosp_open_hc_button")
         driver.clickTag("hc_nav_MOTIVO_INGRESO")
         driver.clickTag("hc_motivo_option_adicciones")
+        driver.clickTag("hc_motivo_option_psicosis")
         driver.type(OTHER_REASON, "Mi detalle")
-        ServerFixtures.saveHistoriaClinicaSection(stay, HcSectionKey.MOTIVO_INGRESO, MotivoIngreso(riesgoSuicida = true))
+        ServerFixtures.saveHistoriaClinicaSection(
+            stay,
+            HcSectionKey.MOTIVO_INGRESO,
+            MotivoIngreso(riesgoSuicida = true, adicciones = true, otrosDetalle = "Su detalle"),
+        )
         saveAndExpectConflict()
         assertEquals("Mi detalle", driver.valueOf(OTHER_REASON))
-        driver.saveHistoriaClinicaSection(completed = 2)
+        assertEquals(setOf("hc_conflict_otrosDetalle"), driver.conflicts())
+        assertTrue(driver.getHierarchy().find("hc_conflict_otrosDetalle")!!.containsText("Su detalle"))
+        choose("otrosDetalle", "theirs")
+        assertEquals("Su detalle", driver.valueOf(OTHER_REASON))
+        driver.saveHistoriaClinicaSection(completed = 1)
         driver.waitUntil { !it.containsTag("hc_error") }
         assertEquals(
-            MotivoIngreso(riesgoSuicida = true, adicciones = true, otrosDetalle = "Mi detalle"),
+            MotivoIngreso(riesgoSuicida = true, psicosis = true, adicciones = true, otrosDetalle = "Su detalle"),
             ServerFixtures.historiaClinica(stay).motivoIngreso.data,
         )
+    }
+
+    private fun assertBothShown(field: String, mine: String, theirs: String) {
+        driver.waitForTag("hc_conflict_$field")
+        assertEquals(mine, driver.valueOf("hc_field_$field"))
+        assertTrue(driver.getHierarchy().find("hc_conflict_$field")!!.containsText(theirs), "what the other wrote in $field must be shown")
+    }
+
+    /** The fields that ask what to keep, without the buttons they do it with. */
+    private fun BridgeDriver.conflicts(): Set<String> =
+        getHierarchy().tagsWithPrefix("hc_conflict_").filterNot { it.endsWith("_mine") || it.endsWith("_theirs") }.toSet()
+
+    /** [whose] is "mine" or "theirs". */
+    private fun choose(field: String, whose: String) {
+        driver.clickTag("hc_conflict_${field}_$whose")
+        driver.waitUntil { !it.containsTag("hc_conflict_$field") }
     }
 
     private fun saveAndExpectConflict() {
