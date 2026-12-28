@@ -47,6 +47,13 @@ class PrescriptionTest {
     }
 
     @Test
+    fun `an accent written apart from its letter doesn't hide an allergy`() {
+        val patient = patientAllergicTo(AllergyType.MEDICATION to "A\u0301cido valproico")
+
+        assertEquals(1, patient.allergiesMatching(drug("Ácido valproico")).size)
+    }
+
+    @Test
     fun `only medication allergies flag a drug`() {
         val patient = patientAllergicTo(AllergyType.FOOD to "Litio", AllergyType.MEDICATION to " ")
 

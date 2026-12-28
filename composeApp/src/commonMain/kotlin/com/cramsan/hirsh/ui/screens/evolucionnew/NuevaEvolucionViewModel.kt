@@ -290,7 +290,11 @@ class NuevaEvolucionViewModel(
         drugQuery.value = null
     }
 
-    fun onRxDrugCleared(index: Int) = updateRxRow(index) { it.copy(drug = null) }
+    /** The route goes with the drug it came from, or a tablet's would stay on the ampoule picked next. */
+    fun onRxDrugCleared(index: Int) = updateRxRow(index) { row ->
+        row.copy(drug = null, route = row.route.takeIf { it != row.drug?.route })
+    }
+
     fun onRxDoseChange(index: Int, value: String) = updateRxRow(index, EvoFieldKind.RX_DOSE) { it.copy(dose = value) }
     fun onRxFrequencyChange(index: Int, value: String) = updateRxRow(index, EvoFieldKind.RX_FREQUENCY) { it.copy(frequency = value) }
     fun onRxRouteChange(index: Int, value: RouteOfAdministration) = updateRxRow(index) { it.copy(route = value) }

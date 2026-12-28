@@ -1,0 +1,132 @@
+package com.cramsan.hirsh.e2e
+
+import com.cramsan.hirsh.e2e.ScreenSize.PHONE
+import com.cramsan.hirsh.e2e.ScreenSize.TABLET
+import com.cramsan.hirsh.e2e.StaffRole.ATTENDING_PHYSICIAN
+import com.cramsan.hirsh.model.AllergyType
+import com.cramsan.hirsh.model.RouteOfAdministration
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** Section 4.7 of `docs/user-journeys.md`. */
+abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
+
+    /** RX-3, RX-5, RX-6 and RX-7 */
+    @Test
+    fun whatIsPrescribedIsShownAsItWasWritten() {
+        val stay = ServerFixtures.stay()
+        openNewNote(stay.patient)
+        writeRequiredFields()
+
+        driver.clickTag("evo_new_rx_add_button")
+        driver.type("evo_new_rx_drug_field_0", "Zzz no existe")
+        driver.waitUntil { it.containsText("Sin resultados en el formulario") }
+
+        chooseDrug(0, "Sertralina", "Tableta")
+        assertRoute(0, "Oral (VO)")
+        driver.clickTag("evo_new_rx_drug_clear_0")
+        chooseDrug(0, "Haloperidol", "Ampolla")
+        assertRoute(0, "Intramuscular (IM)")
+        driver.type("evo_new_rx_dose_0", "5 mg")
+        driver.type("evo_new_rx_frequency_0", "Cada 8 h")
+        driver.type("evo_new_rx_duration_0", "3 dias")
+        driver.type("evo_new_rx_instructions_0", "Aplicar en el gluteo")
+
+        driver.clickTag("evo_new_rx_add_button")
+        chooseDrug(1, "Paracetamol", "Tableta")
+        driver.type("evo_new_rx_dose_1", "500 mg")
+        driver.clickTag("evo_new_rx_add_button")
+        chooseDrug(2, "Clonazepam", "Tableta")
+        driver.type("evo_new_rx_dose_2", "0.5 mg")
+        driver.type("evo_new_rx_frequency_2", "Cada 24 h")
+        driver.selectOption("evo_new_rx_route_2", RouteOfAdministration.SL.ordinal)
+        driver.clickTag("evo_new_rx_remove_1")
+        driver.waitUntil { !it.containsTag("evo_new_rx_row_2") }
+        driver.clickTag("evo_new_save_button")
+        driver.waitForTag("evo_view_print_button")
+
+        val lines = "Haloperidol 5 mg/mL · Ampolla — 5 mg — Cada 8 h — IM — 3 dias — Aplicar en el gluteo\n" +
+            "Clonazepam 2 mg · Tableta — 0.5 mg — Cada 24 h — SL"
+        assertTrue(driver.getHierarchy().showsInARow("PRESCRIPCION", lines), driver.getHierarchy().leafTexts().toString())
+
+        val treatments = listOf(
+            arrayOf("Haloperidol 5 mg/mL · Ampolla", "5 mg · Cada 8 h · IM"),
+            arrayOf("Clonazepam 2 mg · Tableta", "0.5 mg · Cada 24 h · SL"),
+        )
+        driver.clickTag("encounter_close_button")
+        driver.waitForTag("hosp_new_evolucion_button")
+        driver.waitUntil(timeoutMs = 15_000) { page -> treatments.all { page.showsInARow(*it) } }
+
+        driver.openRecord(stay.patient)
+        driver.waitUntil(timeoutMs = 15_000) { page -> treatments.all { page.showsInARow(*it) } }
+        assertTrue(driver.getHierarchy().containsText("2 medicamentos"))
+    }
+
+    /** RX-4 */
+    @Test
+    fun aDrugThePatientIsAllergicToIsWarnedAboutBeforeSaving() {
+        val stay = ServerFixtures.stay()
+        ServerFixtures.allergy(stay.patient, "ACIDO VALPROICO")
+        ServerFixtures.allergy(stay.patient, "haloperidól")
+        ServerFixtures.allergy(stay.patient, "Paracetamol", AllergyType.FOOD)
+        openNewNote(stay.patient)
+        driver.clickTag("evo_new_rx_add_button")
+
+        chooseDrug(0, "valproico", "Tableta")
+        driver.waitForTag("evo_new_rx_allergy_0")
+        assertTrue(driver.getHierarchy().containsText("Alergia registrada: ACIDO VALPROICO"))
+
+        driver.clickTag("evo_new_rx_drug_clear_0")
+        driver.waitUntil { !it.containsTag("evo_new_rx_allergy_0") }
+        chooseDrug(0, "Sertralina", "Tableta")
+        assertFalse(driver.getHierarchy().containsTag("evo_new_rx_allergy_0"), "another drug has nothing to warn about")
+
+        driver.clickTag("evo_new_rx_add_button")
+        chooseDrug(1, "HALOPERIDOL", "Ampolla")
+        driver.waitForTag("evo_new_rx_allergy_1")
+        assertTrue(driver.getHierarchy().containsText("Alergia registrada: haloperidól"))
+        assertFalse(driver.getHierarchy().containsTag("evo_new_rx_allergy_0"), "only the drug itself is marked")
+        assertEquals(emptyList(), ServerFixtures.notes(stay), "it must warn before anything is saved")
+    }
+
+    private fun openNewNote(patient: PatientOnServer) {
+        driver.login(ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = true))
+        driver.openOnlyStay(patient)
+        driver.clickTag("hosp_new_evolucion_button")
+        driver.waitForTag("evo_new_subjective_field")
+    }
+
+    private fun writeRequiredFields() {
+        driver.type("evo_new_subjective_field", "Inicia tratamiento.")
+        driver.type("evo_new_objective_field", "Afecto aplanado.")
+        driver.type("evo_new_dx_descripcion_0", "Episodio depresivo")
+        driver.selectOption("evo_new_pronostico_field", 0)
+        driver.selectOption("evo_new_resultado_field", 0)
+    }
+
+    /** Searches for [name] and picks its presentation as [form]. */
+    private fun chooseDrug(row: Int, name: String, form: String) {
+        val options = "evo_new_rx_drug_option_${row}_"
+        driver.type("evo_new_rx_drug_field_$row", name)
+        driver.waitUntil { it.tagOfNodeContaining(form, options) != null }
+        driver.clickTag(checkNotNull(driver.getHierarchy().tagOfNodeContaining(form, options)))
+        driver.waitForTag("evo_new_rx_drug_selected_$row")
+    }
+
+    private fun assertRoute(row: Int, label: String) =
+        driver.waitUntil(timeoutMs = 3_000) { page -> page.tagOfNodeContaining(label, "evo_new_rx_route_$row") != null }
+}
+
+class DesktopPrescriptionsTest : PrescriptionScenarios(DesktopApp())
+
+class DesktopTabletPrescriptionsTest : PrescriptionScenarios(DesktopApp(TABLET))
+
+class DesktopPhonePrescriptionsTest : PrescriptionScenarios(DesktopApp(PHONE))
+
+class WebPrescriptionsTest : PrescriptionScenarios(WebApp())
+
+class WebTabletPrescriptionsTest : PrescriptionScenarios(WebApp(TABLET))
+
+class WebPhonePrescriptionsTest : PrescriptionScenarios(WebApp(PHONE))

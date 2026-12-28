@@ -668,6 +668,21 @@ class NuevaEvolucionViewModelTest {
     }
 
     @Test
+    fun `changing the drug takes the route of the new one, unless another was chosen`() = runTest(dispatcher) {
+        val vm = loadedViewModel()
+        vm.addRxRow()
+        vm.onRxDrugSelected(0, sertralina)
+        vm.onRxDrugCleared(0)
+        vm.onRxDrugSelected(0, haloperidolIm)
+        assertEquals(RouteOfAdministration.IM, vm.uiState.value.prescripciones[0].route)
+
+        vm.onRxRouteChange(0, RouteOfAdministration.IV)
+        vm.onRxDrugCleared(0)
+        vm.onRxDrugSelected(0, sertralina)
+        assertEquals(RouteOfAdministration.IV, vm.uiState.value.prescripciones[0].route)
+    }
+
+    @Test
     fun `a drug matching a medication allergy is flagged on its row`() = runTest(dispatcher) {
         val allergic = samplePatient.copy(
             allergies = samplePatient.allergies + Allergy("a2", AllergyType.MEDICATION, "Sertralina", Severity.SEVERE),
