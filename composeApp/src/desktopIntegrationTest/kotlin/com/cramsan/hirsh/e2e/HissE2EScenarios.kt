@@ -3,7 +3,6 @@ package com.cramsan.hirsh.e2e
 import com.cramsan.cmpbridge.driver.BridgeDriver
 import com.cramsan.cmpbridge.find
 import org.junit.FixMethodOrder
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runners.MethodSorters
 import kotlin.test.assertEquals
@@ -29,17 +28,6 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
         val hierarchy = driver.getHierarchy()
         assertTrue(hierarchy.containsTag("login_submit_button"), "blank-credential submit must not navigate away from login")
         assertTrue(hierarchy.containsText("Usuario o contrasena incorrectos"), "expected the generic invalid-credentials message")
-    }
-
-    @Test
-    @Ignore("needs a seeded inactive account in the real backend -- only admin is seeded as of HISS-611")
-    fun test02_login_inactiveAccount_rejected() {
-        driver.type("login_username_field", "tveer")
-        driver.type("login_password_field", "whatever123")
-        driver.clickTag("login_submit_button")
-        val hierarchy = driver.getHierarchy()
-        assertTrue(hierarchy.containsTag("login_submit_button"), "an inactive seeded account must not be allowed in")
-        assertTrue(hierarchy.containsText("Usuario o contrasena incorrectos"))
     }
 
     @Test
@@ -609,30 +597,6 @@ abstract class HissE2EScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.scrollDown("profile_scroll_container")
         driver.clickTag("profile_update_password_button")
         assertTrue(driver.getHierarchy().containsTag("form_error_summary"))
-    }
-
-    /**
-     * `SetText`'s clipboard-based paste (Ctrl+A / Ctrl+V) silently no-ops on any field using
-     * `visualTransformation = PasswordVisualTransformation()` on Compose Desktop -- confirmed by
-     * a controlled A/B test (removing `visualTransformation` makes the exact same paste work;
-     * `keyboardType = Password` alone does not reproduce it). `ProfileScreen`'s 3 password
-     * fields are the only `PasswordVisualTransformation` usage in the app, which is why nothing
-     * else in this suite hits it. Tracked at https://github.com/CRamsan/cmp-bridge/issues/32 --
-     * ignored here rather than deleted so this regains coverage the moment that's fixed.
-     */
-    @Ignore("cmp-bridge can't type into password-masked fields on desktop -- see CRamsan/cmp-bridge#32")
-    @Test
-    fun test15b_profile_updatePassword_showsSuccessMessage() {
-        driver.loginAsAdmin()
-        driver.clickTag("nav_profile")
-        driver.waitForTag("profile_current_password_field")
-        driver.type("profile_current_password_field", "whatever123")
-        driver.type("profile_new_password_field", "newpassword123")
-        driver.type("profile_confirm_password_field", "newpassword123")
-        // profile_update_password_button sits below the fold -- see scrollDown's own doc.
-        driver.scrollDown("profile_scroll_container")
-        driver.clickTag("profile_update_password_button")
-        assertTrue(driver.getHierarchy().containsText("Contrasena actualizada."))
     }
 
     // --- Accounts (admin only) ------------------------------------------------------------

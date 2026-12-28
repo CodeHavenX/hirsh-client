@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -132,8 +133,12 @@ fun FormTextField(
     )
 }
 
-/** The slot is null, not empty, without an error: an empty one would still reserve a line. */
-private fun errorText(error: String?): (@Composable () -> Unit)? = error?.let { { Text(it, fontSize = 11.sp) } }
+/**
+ * The slot is null, not empty, without an error: an empty one would still reserve a line. The text is an
+ * element of its own for screen readers, as the field it belongs to only tells them its value.
+ */
+private fun errorText(error: String?): (@Composable () -> Unit)? =
+    error?.let { { Text(it, fontSize = 11.sp, modifier = Modifier.semantics(mergeDescendants = true) {}) } }
 
 /** Multi-line counterpart of [FormTextField], for free text. Grows past [minLines] as needed. */
 @Composable

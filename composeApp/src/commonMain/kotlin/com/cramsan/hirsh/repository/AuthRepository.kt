@@ -65,6 +65,9 @@ class KtorAuthRepository(
             } else {
                 Result.failure(e)
             }
+        } catch (e: Exception) {
+            // No answer from the server.
+            Result.failure(e)
         }
     }
 

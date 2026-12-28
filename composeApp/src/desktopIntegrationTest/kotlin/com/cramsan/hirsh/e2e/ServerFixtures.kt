@@ -18,9 +18,11 @@ import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.model.UserRef
 import com.cramsan.hirsh.model.Vitals
 import com.cramsan.hirsh.network.ApiException
+import com.cramsan.hirsh.network.XSRF_TOKEN_COOKIE
 import com.cramsan.hirsh.network.XsrfHeaderPlugin
 import com.cramsan.hirsh.network.dto.LoginRequest
 import com.cramsan.hirsh.network.installApiErrorValidator
+import com.cramsan.hirsh.repository.KtorAccountRepository
 import com.cramsan.hirsh.repository.KtorAuthRepository
 import com.cramsan.hirsh.repository.KtorClinicalNoteRepository
 import com.cramsan.hirsh.repository.KtorDrugRepository
@@ -36,10 +38,13 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.flow.first
@@ -48,9 +53,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import java.util.Base64
 
 /** The roles the backend comes with, by their code there. */
 enum class StaffRole { SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSYCHOLOGIST, AUDITOR }
@@ -173,6 +181,28 @@ object ServerFixtures {
             val scales = KtorScaleRepository(client)
             val phq9 = scales.getScales().single { it.code == "PHQ-9" }
             scales.applyScale(stay.id, noteId, phq9.id, (1..9).associate { "q$it" to 1 }, null).id
+        }
+    }
+
+    fun deactivate(account: StaffAccount) = runBlocking { asAdmin { KtorAccountRepository(it).deactivate(account.id) } }
+
+    /**
+     * Ends the sessions [account] has open, as the server itself does after half an hour without use. The
+     * API can't end another session, so this signs out with that session's own cookie.
+     */
+    fun endSessions(account: StaffAccount) = runBlocking {
+        val open = signedIn(account.username, account.password) { client ->
+            client.get("/api/v1/auth/sessions").body<JsonObject>().getValue("content").jsonArray.map { it.jsonObject.string("sessionId") }
+        }
+        HttpClient(CIO).use { client ->
+            open.forEach { id ->
+                val cookie = Base64.getEncoder().encodeToString(id.encodeToByteArray())
+                val response = client.post("$TEST_SERVER/api/v1/auth/logout") {
+                    header(HttpHeaders.Cookie, "JSESSIONID=$cookie; SESSION=$cookie; $XSRF_TOKEN_COOKIE=any")
+                    header("X-XSRF-TOKEN", "any")
+                }
+                check(id in response.bodyAsText()) { "The session was not ended: ${response.status}" }
+            }
         }
     }
 

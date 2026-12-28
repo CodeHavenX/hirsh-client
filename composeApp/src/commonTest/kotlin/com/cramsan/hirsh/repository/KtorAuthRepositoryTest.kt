@@ -18,6 +18,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
+import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,6 +104,19 @@ class KtorAuthRepositoryTest {
 
         assertTrue(result.isFailure)
         assertEquals("Usuario o contrasena incorrectos", result.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `login without an answer fails instead of throwing`() = runTest {
+        val repository = KtorAuthRepository(
+            HttpClient(MockEngine { throw IOException("Connection refused") }) {
+                install(ContentNegotiation) { json() }
+            },
+        )
+
+        val result = repository.login("atorres", "S3cure-P4ssw0rd")
+
+        assertEquals("Connection refused", result.exceptionOrNull()?.message)
     }
 
     @Test

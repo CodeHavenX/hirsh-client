@@ -111,12 +111,13 @@ internal fun LoginScreenContent(
                     IconToggleButton(
                         checked = showPassword,
                         onCheckedChange = { showPassword = it },
+                        modifier = Modifier.testTag("login_show_password_button"),
                     ) {
                         Icon(
                             painter = painterResource(
                                 if (showPassword) Res.drawable.visibility_off else Res.drawable.visibility
                             ),
-                            contentDescription = null,
+                            contentDescription = if (showPassword) "Ocultar contrasena" else "Mostrar contrasena",
                         )
                     }
                 },
