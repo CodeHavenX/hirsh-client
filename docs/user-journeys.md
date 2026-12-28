@@ -20,7 +20,8 @@ A test is done when it passes everywhere it runs; see the next section. If it on
 places, it says so.
 
 Names such as `test05` are in `HissE2EScenarios.kt`, and the others there too or in `RoleScenarios.kt`,
-`NavigationScenarios.kt`, `LeavingTheAppScenarios.kt` and `FailureScenarios.kt`. Tests that start from
+`NavigationScenarios.kt`, `LeavingTheAppScenarios.kt`, `FailureScenarios.kt`, `PatientScenarios.kt`,
+`StayScenarios.kt` and `FacilityScenarios.kt`. Tests that start from
 the server's side are named in full.
 
 ## Where every test runs
@@ -75,7 +76,7 @@ tests, mostly of the network layer against the real backend, have no size, and p
 |---|---|---|
 | SETUP-1 | One command that starts a clean database and backend, runs the live tests, and stops them | ✅ `scripts/live-tests.sh` |
 | SETUP-2 | A helper that creates an account with a given role and signs in as it | ✅ `ServerFixtures.account`, `login` |
-| SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ✅ `ServerFixtures`, except discharges |
+| SETUP-3 | A helper that prepares a patient with a stay, notes or a discharge directly on the server, so a test only clicks through what it is about | ✅ `ServerFixtures` |
 | SETUP-4 | A way to cut the connection to the server in the middle of a test | ✅ `ServerConnection` |
 | SETUP-5 | The live tests run on GitHub for every push to `main` ([#68](https://github.com/CodeHavenX/hirsh-client/issues/68)) | ⬜ |
 | SETUP-6 | Every test runs at phone, tablet and desktop size, on both platforms | ✅ `ScreenSize`, `SmallerScreens.kt` |
@@ -149,9 +150,9 @@ the server would refuse should not be there.
 | EXIT-8 | Apply a scale: close goes back to the note, and nothing is saved | ✅ `closingAScale…` |
 | EXIT-9 | Every dialog closes with its cancel button and changes nothing: accounts (add, edit, reset, deactivate), services (add, deactivate), beds, suspend a treatment | ✅ `cancellingAnAccountDialog…`, `cancellingAServiceOrBedDialog…`, `cancellingASuspension…` |
 | EXIT-10 | Closing a page twice in a row goes back only once | ✅ `PageNavHostTest` (no server needed) |
-| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…`, `leavingAHalfFilled…` and, between sections of the Historia Clinica, `openingAnotherSection…`; `AdmissionTripTest` for going back with Esc, and for the menu of a page opened from the admission |
-| EXIT-12 | Closing the window of the installed app on a half-filled form asks first, and doesn't on an untouched or saved one | ✅ `closingTheWindow…` (desktop only) |
-| EXIT-13 | Closing or reloading the browser's tab, or going back in the browser, asks first in the same cases | ✅ `leavingTheTab…` (browser only) |
+| EXIT-11 | Leaving a half-filled form by the menu or by closing it warns before losing the data | ✅ `closingAHalfWritten…`, `leavingAHalfFilled…` and, between sections of the Historia Clinica, `openingAnotherSection…`; for patients, `leavingAHalfFilledRegistration…`, `leavingAHalfFilledEdit…` and `openingAPossibleDuplicate…`; `AdmissionTripTest` and `PatientFormsLeaveTest` for going back with Esc, and for the menu of a page opened from the admission |
+| EXIT-12 | Closing the window of the installed app on a half-filled form asks first, and doesn't on an untouched or saved one | ✅ `closingTheWindow…` (desktop only), also in `PatientScenarios.kt` for patients |
+| EXIT-13 | Closing or reloading the browser's tab, or going back in the browser, asks first in the same cases | ✅ `leavingTheTab…` (browser only), also in `PatientScenarios.kt` for patients |
 
 ## 4. Features
 
@@ -187,18 +188,18 @@ the server would refuse should not be there.
 |---|---|---|
 | PAT-1 | The list shows a newly registered patient | ✅ `test05` |
 | PAT-2 | Searching keeps matches and drops the rest | ✅ `test14b` |
-| PAT-3 | A search with no results says so | ⬜ |
+| PAT-3 | A search with no results says so | ✅ `aSearchWithout…` |
 | PAT-4 | Registering with blank fields marks each one that is missing | ✅ `test09` |
 | PAT-5 | A registered patient opens with the data that was typed | ✅ `test11` |
 | PAT-6 | Registering with allergies saves each one | ✅ `test11b` |
 | PAT-7 | A possible duplicate is warned about, with a link to the existing patient | ✅ `test10` |
-| PAT-8 | A record number or document already in use is explained | ⬜ |
+| PAT-8 | A record number or document already in use is explained | ✅ `aNumberAlready…` |
 | PAT-9 | Editing the phone saves it | ✅ `test12` |
-| PAT-10 | Editing the name and blood type saves them | ⬜ |
+| PAT-10 | Editing the name and blood type saves them | ✅ `editingTheName…` |
 | PAT-11 | An allergy can be added, changed and removed | ✅ `test12b` |
 | PAT-12 | A record without stays says so | ✅ `test07` |
 | PAT-13 | A record with an open stay shows it and doesn't offer another admission | ✅ `test06` |
-| PAT-14 | After a discharge, the record offers a new admission and keeps the old stay | ⬜ |
+| PAT-14 | After a discharge, the record offers a new admission and keeps the old stay | ✅ `aDischargedPatient…` |
 | PAT-15 | The access history lists real visits to that patient | ✅ `test08` |
 | PAT-16 | Searching finds a patient that the list is missing. The server can leave some out of the list when there are over 100 patients and several share a name | ✅ `PatientListViewModelTest`; not on purpose in a live test, but the complete run passes 100 patients |
 
@@ -207,16 +208,16 @@ the server would refuse should not be there.
 | ID | Test | Status |
 |---|---|---|
 | STAY-1 | Admitting with blank fields shows what is missing | ✅ `test14` |
-| STAY-2 | Admitting opens the new stay, and its bed shows as occupied | ✅ `test14` (without the bed) |
-| STAY-3 | A service without beds, or with all of them taken, says so | ⬜ |
+| STAY-2 | Admitting opens the new stay, and its bed shows as occupied | ✅ `test14`, and `aBedIsOccupied…` for the bed |
+| STAY-3 | A service without beds, or with all of them taken, says so | ✅ `aServiceWithoutFreeBeds…` |
 | STAY-4 | A stay without notes says so | ✅ `test13` |
 | STAY-5 | A new stay's complete record downloads as a PDF once its notes are signed | ✅ `test13f` |
 | STAY-6 | Discharging is refused while a note is unsigned, and lists which | ✅ `test13b` |
-| STAY-7 | Discharging with blank fields shows what is missing | ⬜ |
+| STAY-7 | Discharging with blank fields shows what is missing | ✅ `aDischargeSays…` |
 | STAY-8 | Discharging closes the stay | ✅ `test14` |
-| STAY-9 | Discharging frees the bed | ⬜ |
-| STAY-10 | The chosen discharge diagnosis can be changed, and the next appointment and follow-up plan are saved | ⬜ |
-| STAY-11 | A discharged stay can be read but doesn't offer a new note | ❌ D5: "+ Nueva evolucion" is still offered |
+| STAY-9 | Discharging frees the bed | ✅ `aBedIsOccupied…` |
+| STAY-10 | The chosen discharge diagnosis can be changed, and the next appointment and follow-up plan are saved | ✅ `aDischargeSays…` |
+| STAY-11 | A discharged stay can be read but doesn't offer a new note | ✅ `aDischargedStay…`; `aNoteCannotBeStarted…` when someone else discharges it meanwhile |
 
 ### 4.5 Historia Clinica
 
@@ -285,15 +286,15 @@ the server would refuse should not be there.
 | ID | Test | Status |
 |---|---|---|
 | SVC-1 | A service can be added and deactivated | ✅ `WebSmokeTest` (browser only) |
-| SVC-2 | The same on desktop, and a deactivated service can be reactivated | ⬜ |
-| SVC-3 | A service can be edited; its code can't be changed | ⬜ |
-| SVC-4 | A code already in use is explained | ⬜ |
-| SVC-5 | A deactivated service is not offered when admitting | ⬜ |
-| BED-1 | Beds can be added one at a time and as a range | ⬜ |
-| BED-2 | An invalid range, or a bed number already in use, is explained | ⬜ |
-| BED-3 | A bed can be reserved, put under maintenance and made available again | ⬜ |
-| BED-4 | Only available beds are offered when admitting | ⬜ |
-| BED-5 | An occupied bed shows its patient and can't be changed | ⬜ |
+| SVC-2 | The same on desktop, and a deactivated service can be reactivated | ✅ `aServiceCanBeAdded…` |
+| SVC-3 | A service can be edited; its code can't be changed | ✅ `aServiceCanBeEdited…` |
+| SVC-4 | A code already in use is explained | ✅ `aServiceCode…` |
+| SVC-5 | A deactivated service is not offered when admitting | ✅ `onlyActiveServices…` |
+| BED-1 | Beds can be added one at a time and as a range | ✅ `bedsCanBeAddedOne…` |
+| BED-2 | An invalid range, or a bed number already in use, is explained | ✅ `bedNumbers…` |
+| BED-3 | A bed can be reserved, put under maintenance and made available again | ✅ `aBedCanBeReserved…` |
+| BED-4 | Only available beds are offered when admitting | ✅ `onlyActiveServices…` |
+| BED-5 | An occupied bed shows its patient and can't be changed | ✅ `aBedIsOccupied…` |
 
 ### 4.11 Registro de accesos
 
@@ -310,7 +311,7 @@ the server would refuse should not be there.
 | FAIL-2 | Saving without a connection explains it and keeps what was typed | ✅ `aNoteThatCannotBeSaved…` |
 | FAIL-3 | An expired session leads to the sign-in page | ⬜ |
 | FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ⬜ |
-| FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ⬜ |
+| FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ✅ `aBedTaken…` |
 
 ## Decisions
 
