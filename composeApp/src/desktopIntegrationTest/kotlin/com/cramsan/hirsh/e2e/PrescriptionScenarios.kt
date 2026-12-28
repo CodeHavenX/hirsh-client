@@ -64,6 +64,37 @@ abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertTrue(driver.getHierarchy().containsText("2 medicamentos"))
     }
 
+    /** RX-8 */
+    @Test
+    fun changingTheDrugAsksForItsDoseAgain() {
+        val stay = ServerFixtures.stay()
+        openNewNote(stay.patient)
+        writeRequiredFields()
+        driver.clickTag("evo_new_rx_add_button")
+        // Written before the drug is chosen, it can only be meant for that one.
+        driver.type("evo_new_rx_dose_0", "50 mg")
+        chooseDrug(0, "Sertralina", "Tableta")
+        assertEquals("50 mg", driver.valueOf("evo_new_rx_dose_0"))
+        val kept = mapOf("frequency" to "Cada 24 h", "duration" to "30 dias", "instructions" to "Con el desayuno")
+        kept.forEach { (field, text) -> driver.type("evo_new_rx_${field}_0", text) }
+
+        driver.clickTag("evo_new_rx_drug_clear_0")
+        chooseDrug(0, "Haloperidol", "Ampolla")
+        assertEquals("", driver.valueOf("evo_new_rx_dose_0").orEmpty(), "50 mg of haloperidol would be dangerous")
+        kept.forEach { (field, text) -> assertEquals(text, driver.valueOf("evo_new_rx_${field}_0"), field) }
+
+        driver.clickTag("evo_new_save_button")
+        driver.waitForTag("form_error_summary")
+        assertEquals(emptyList(), ServerFixtures.notes(stay), "it can't be saved without a dose")
+
+        driver.type("evo_new_rx_dose_0", "5 mg")
+        driver.clickTag("evo_new_save_button")
+        driver.waitForTag("evo_view_print_button")
+        val saved = ServerFixtures.notes(stay).single().prescripciones.single()
+        assertTrue(saved.drugName.startsWith("Haloperidol"), saved.drugName)
+        assertEquals(listOf("5 mg", "Cada 24 h", "30 dias", "Con el desayuno"), with(saved) { listOf(dose, frequency, duration, instructions) })
+    }
+
     /** RX-4 */
     @Test
     fun aDrugThePatientIsAllergicToIsWarnedAboutBeforeSaving() {

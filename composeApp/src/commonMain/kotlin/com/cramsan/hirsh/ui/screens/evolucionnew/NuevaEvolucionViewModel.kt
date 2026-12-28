@@ -304,9 +304,12 @@ class NuevaEvolucionViewModel(
         drugQuery.value = null
     }
 
-    /** The route goes with the drug it came from, or a tablet's would stay on the ampoule picked next. */
+    /**
+     * The dose goes with the drug, as it may be dangerous for the one picked next, and so does the route that came
+     * with it. A dose written while no drug is chosen yet is kept: it can only be meant for the one being searched.
+     */
     fun onRxDrugCleared(index: Int) = updateRxRow(index) { row ->
-        row.copy(drug = null, route = row.route.takeIf { it != row.drug?.route })
+        row.copy(drug = null, dose = "", route = row.route.takeIf { it != row.drug?.route })
     }
 
     fun onRxDoseChange(index: Int, value: String) = updateRxRow(index, EvoFieldKind.RX_DOSE) { it.copy(dose = value) }
