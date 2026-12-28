@@ -18,6 +18,7 @@ private enum class Action(vararg val roles: StaffRole) {
     EDIT_PATIENT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING),
     ADMIT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT),
     SEE_ACCESS_HISTORY(SYSTEM_ADMIN, AUDITOR),
+    SEE_ALL_ACCESSES(SYSTEM_ADMIN, AUDITOR),
     DISCHARGE(SYSTEM_ADMIN, ATTENDING_PHYSICIAN),
     WRITE_NOTE(SYSTEM_ADMIN, ATTENDING_PHYSICIAN, RESIDENT, NURSING, PSYCHOLOGIST),
     SUSPEND_TREATMENT(SYSTEM_ADMIN, ATTENDING_PHYSICIAN),
@@ -52,7 +53,7 @@ abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
     @Test
     fun psychologistIsOfferedWhatTheirRoleAllows() = assertOffered(PSYCHOLOGIST)
 
-    /** ROLE-11: what the page is called and lists is still to be designed, so this only asks for one that works. */
+    /** ROLE-11 */
     @Test
     fun auditorLandsOnTheAccessHistory() {
         ServerFixtures.patient()
@@ -161,6 +162,7 @@ abstract class RoleScenarios(app: AppUnderTest) : LiveScenarios(app) {
         driver.openMenu()
         offered += driver.getHierarchy().offered(
             "patient_register_button" to Action.REGISTER_PATIENT,
+            "nav_access_history" to Action.SEE_ALL_ACCESSES,
             "nav_accounts" to Action.MANAGE_ACCOUNTS,
             "nav_services" to Action.MANAGE_SERVICES,
         )
