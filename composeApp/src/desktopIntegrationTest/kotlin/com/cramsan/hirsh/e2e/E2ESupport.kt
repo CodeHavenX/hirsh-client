@@ -32,7 +32,8 @@ fun BridgeDriver.waitForTag(tag: String, timeoutMs: Long = 15_000): HierarchyNod
     throw BridgeTimeoutException("Tag \"$tag\" $where after ${timeoutMs}ms")
 }
 
-private val SCROLL_CONTAINERS = listOf("screen_scroll_container", "profile_scroll_container")
+// An open dialog covers the page, so its own comes first.
+private val SCROLL_CONTAINERS = listOf("dialog_scroll_container", "screen_scroll_container", "profile_scroll_container")
 
 /** Two notches of the mouse wheel, which a browser counts in pixels. */
 val BridgeDriver.scrollStep: Int get() = if (this is WebBridgeDriver) 200 else 2

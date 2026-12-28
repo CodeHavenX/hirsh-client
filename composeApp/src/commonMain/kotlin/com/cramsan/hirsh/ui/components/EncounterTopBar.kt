@@ -5,11 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,34 +41,58 @@ fun EncounterTopBar(
     meta: @Composable RowScope.() -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-            .padding(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .border(1.5.dp, HissFaint, RoundedCornerShape(8.dp))
-                    .clickable(onClick = onClose)
-                    .testTag("encounter_close_button"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(Res.drawable.close), contentDescription = "Cerrar", tint = HissInk2, modifier = Modifier.size(16.dp))
+        if (maxWidth < NARROW_LAYOUT_WIDTH) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TitleAndMeta(title, onClose, meta)
+                // The width leaves the actions no room beside the title.
+                BarRow(content = actions)
             }
-            Column {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = meta)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TitleAndMeta(title, onClose, meta, modifier = Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actions)
     }
+}
+
+@Composable
+private fun TitleAndMeta(title: String, onClose: () -> Unit, meta: @Composable RowScope.() -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .border(1.5.dp, HissFaint, RoundedCornerShape(8.dp))
+                .clickable(onClick = onClose)
+                .testTag("encounter_close_button"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(Res.drawable.close), contentDescription = "Cerrar", tint = HissInk2, modifier = Modifier.size(16.dp))
+        }
+        Column {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            BarRow(content = meta)
+        }
+    }
+}
+
+/** Continues on another line whatever doesn't fit on the first. */
+@Composable
+private fun BarRow(content: @Composable RowScope.() -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) { content() }
 }

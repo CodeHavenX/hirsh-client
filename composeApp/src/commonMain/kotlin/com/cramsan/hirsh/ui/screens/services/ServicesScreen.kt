@@ -39,10 +39,10 @@ import com.cramsan.hirsh.ui.components.EmptyListPrompt
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenMessage
-import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
@@ -98,13 +98,12 @@ internal fun ServicesScreenContent(
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ScreenTitle("Servicios y camas", modifier = Modifier.weight(1f))
+        PageHeader("Servicios y camas", actionGap = 10.dp) {
             onBack?.let {
                 SecondaryButton(
                     text = "‹ Volver",
                     onClick = it,
-                    modifier = Modifier.padding(end = 10.dp).testTag("services_back_button"),
+                    modifier = Modifier.testTag("services_back_button"),
                 )
             }
             PrimaryButton(text = "+ Agregar servicio", onClick = onAdd, modifier = Modifier.testTag("services_add_button"))

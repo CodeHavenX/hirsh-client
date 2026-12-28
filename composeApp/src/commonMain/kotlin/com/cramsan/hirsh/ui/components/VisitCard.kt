@@ -2,6 +2,7 @@ package com.cramsan.hirsh.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,17 +50,28 @@ fun VisitCard(
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(meta, style = MaterialTheme.typography.labelSmall, color = HissInk2)
-                Text(summary, style = MaterialTheme.typography.bodySmall, color = HissInk2)
+        BoxWithConstraints(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            // Two badges would leave the texts a few characters wide.
+            if (maxWidth < NARROW_LAYOUT_WIDTH) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VisitTexts(title, meta, summary)
+                    trailing()
+                }
+            } else {
+                Row(verticalAlignment = Alignment.Top) {
+                    VisitTexts(title, meta, summary, modifier = Modifier.weight(1f))
+                    trailing()
+                }
             }
-            trailing()
         }
+    }
+}
+
+@Composable
+private fun VisitTexts(title: String, meta: String, summary: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(meta, style = MaterialTheme.typography.labelSmall, color = HissInk2)
+        Text(summary, style = MaterialTheme.typography.bodySmall, color = HissInk2)
     }
 }

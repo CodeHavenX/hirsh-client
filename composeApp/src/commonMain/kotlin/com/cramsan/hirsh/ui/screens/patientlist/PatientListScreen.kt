@@ -1,8 +1,10 @@
 package com.cramsan.hirsh.ui.screens.patientlist
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import com.cramsan.hirsh.model.calculateAge
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.ScreenTitle
@@ -78,42 +81,7 @@ internal fun PatientListScreenContent(
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
     Column(modifier = Modifier.fillMaxSize().padding(24.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                ScreenTitle("Pacientes")
-                Text(
-                    "${uiState.patients.size} activos",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                    color = HissInk2,
-                )
-            }
-            OutlinedTextField(
-                value = uiState.query,
-                onValueChange = onQueryChange,
-                placeholder = {
-                    Text(
-                        "Buscar paciente por nombre o DNI...",
-                        fontSize = CellFontSize,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingIcon = { Icon(painterResource(Res.drawable.search), contentDescription = null, tint = HissInk2, modifier = Modifier.size(18.dp)) },
-                shape = RoundedCornerShape(HissRadiusDefault),
-                singleLine = true,
-                modifier = Modifier.width(320.dp).padding(start = 24.dp).testTag("patient_search_field"),
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (onRegisterPatient != null) {
-                    PrimaryButton(
-                        text = "+ Registrar paciente",
-                        onClick = onRegisterPatient,
-                        modifier = Modifier.testTag("patient_register_button"),
-                    )
-                }
-            }
-        }
+        PatientListHeader(uiState, onRegisterPatient, onQueryChange)
 
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -131,6 +99,62 @@ internal fun PatientListScreenContent(
             }
         }
     }
+}
+
+/** The search field takes a line of its own where there is no room for it between title and button. */
+@Composable
+private fun PatientListHeader(uiState: PatientListUiState, onRegisterPatient: (() -> Unit)?, onQueryChange: (String) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (maxWidth < NARROW_LAYOUT_WIDTH) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TitleAndCount(uiState.patients.size, modifier = Modifier.weight(1f))
+                    onRegisterPatient?.let { RegisterButton(onClick = it) }
+                }
+                SearchField(uiState.query, onQueryChange, modifier = Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TitleAndCount(uiState.patients.size)
+                SearchField(uiState.query, onQueryChange, modifier = Modifier.width(320.dp).padding(start = 24.dp))
+                Spacer(modifier = Modifier.weight(1f))
+                onRegisterPatient?.let { RegisterButton(onClick = it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitleAndCount(count: Int, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        ScreenTitle("Pacientes")
+        Text("$count activos", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = HissInk2)
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = {
+            Text(
+                "Buscar paciente por nombre o DNI...",
+                fontSize = CellFontSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingIcon = { Icon(painterResource(Res.drawable.search), contentDescription = null, tint = HissInk2, modifier = Modifier.size(18.dp)) },
+        shape = RoundedCornerShape(HissRadiusDefault),
+        singleLine = true,
+        modifier = modifier.testTag("patient_search_field"),
+    )
+}
+
+@Composable
+private fun RegisterButton(onClick: () -> Unit) {
+    PrimaryButton(text = "+ Registrar paciente", onClick = onClick, modifier = Modifier.testTag("patient_register_button"))
 }
 
 // "Medico"/"Ult. ingreso" columns are gone (HISS-621): neither has any equivalent on the

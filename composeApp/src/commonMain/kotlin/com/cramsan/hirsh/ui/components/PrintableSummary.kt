@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -108,15 +109,18 @@ private fun PrintableSheet(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.width(600.dp),
+        modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(48.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            PrintableClinicHeader(subtitle)
-            HorizontalDivider(thickness = 2.dp, color = HissInk)
-            PrintableMetaGrid(metaItems)
-            HorizontalDivider(thickness = 1.dp, color = HissFaint)
-            sections.forEach { section -> PrintableSectionBlock(section) }
-            PrintableFooter(signatureName)
+        BoxWithConstraints {
+            val margin = if (maxWidth < NARROW_LAYOUT_WIDTH) 20.dp else 48.dp
+            Column(modifier = Modifier.padding(margin), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                PrintableClinicHeader(subtitle)
+                HorizontalDivider(thickness = 2.dp, color = HissInk)
+                PrintableMetaGrid(metaItems)
+                HorizontalDivider(thickness = 1.dp, color = HissFaint)
+                sections.forEach { section -> PrintableSectionBlock(section) }
+                PrintableFooter(signatureName)
+            }
         }
     }
 }

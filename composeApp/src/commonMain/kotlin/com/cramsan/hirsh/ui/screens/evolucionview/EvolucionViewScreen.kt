@@ -25,10 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -58,6 +55,7 @@ import com.cramsan.hirsh.ui.components.ReadOnlyField
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.components.StatusBadge
+import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.components.plainTextClipEntry
 import com.cramsan.hirsh.ui.theme.HissAccent
@@ -286,18 +284,19 @@ private fun EvoTabBar(
 
 @Composable
 private fun EvolucionReadOnlyPanel(evolucion: Evolucion) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(modifier = Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    TwoPanes(
+        firstWeight = 1.3f,
+        gap = 24.dp,
+        itemSpacing = 16.dp,
+        divided = true,
+        first = {
             FormSectionCaption("Notas SOAP")
             ReadOnlyField("Subjetivo", evolucion.subjective)
             ReadOnlyField("Objetivo", evolucion.objective)
             ReadOnlyField("Analisis", evolucion.assessment)
             ReadOnlyField("Plan", evolucion.plan)
-        }
-        Column(
-            modifier = Modifier.weight(1f).dashedStartBorder(HissFaint).padding(start = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
+        },
+        second = {
             FormSectionCaption("Resultado")
             val dxList = evolucion.diagnosticos.joinToString("\n") { dx ->
                 if (dx.codigoCie10.isNotBlank() && dx.codigoCie10 != "—") "${dx.descripcion} (${dx.codigoCie10})" else dx.descripcion
@@ -310,8 +309,8 @@ private fun EvolucionReadOnlyPanel(evolucion: Evolucion) {
             }
             FormSectionCaption("Signos Vitales")
             VitalsKvGrid(evolucion)
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -380,14 +379,4 @@ private fun ExamenesReadOnlyPanel(evolucion: Evolucion) {
         }
         ReadOnlyField("Observaciones / informe", evolucion.examenesObs.ifBlank { "—" })
     }
-}
-
-private fun Modifier.dashedStartBorder(color: Color): Modifier = drawBehind {
-    drawLine(
-        color = color,
-        start = Offset(0f, 0f),
-        end = Offset(0f, size.height),
-        strokeWidth = 1.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
-    )
 }

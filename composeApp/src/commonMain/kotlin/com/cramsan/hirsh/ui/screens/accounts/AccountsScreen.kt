@@ -1,6 +1,7 @@
 package com.cramsan.hirsh.ui.screens.accounts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,9 +38,9 @@ import com.cramsan.hirsh.ui.components.BadgeTone
 import com.cramsan.hirsh.ui.components.DataTable
 import com.cramsan.hirsh.ui.components.DataTableColumn
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
-import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
@@ -54,6 +55,7 @@ import com.cramsan.hirsh.util.formatDateTime
 import org.koin.compose.viewmodel.koinViewModel
 
 private val CellFontSize = 13.sp
+private val FIELD_PAIR_WIDTH = 400.dp
 
 /** [onBack] is null when opened from the menu, with no page to go back to. */
 @Composable
@@ -102,13 +104,12 @@ internal fun AccountsScreenContent(
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ScreenTitle("Cuentas de usuario", modifier = Modifier.weight(1f))
+        PageHeader("Cuentas de usuario", actionGap = 10.dp) {
             onBack?.let {
                 SecondaryButton(
                     text = "‹ Volver",
                     onClick = it,
-                    modifier = Modifier.padding(end = 10.dp).testTag("accounts_back_button"),
+                    modifier = Modifier.testTag("accounts_back_button"),
                 )
             }
             PrimaryButton(
@@ -196,6 +197,24 @@ private fun AccountActions(
     }
 }
 
+/** Two fields of a dialog in one line, or in two where halving its width leaves too little to read, as on a phone. */
+@Composable
+private fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints {
+        if (maxWidth < FIELD_PAIR_WIDTH) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                first(Modifier.fillMaxWidth())
+                second(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                first(Modifier.weight(1f))
+                second(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 @Composable
 private fun AddAccountDialog(
     dialog: AccountDialog.Add,
@@ -211,54 +230,62 @@ private fun AddAccountDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(rememberScrollState()).testTag("dialog_scroll_container"),
             ) {
                 DialogField(form.firstName, { onFormChange(form.copy(firstName = it)) }, "Nombres", "account_add_first_name_field", dialog.fieldErrors, AccountField.FIRST_NAME, required = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    DialogField(
-                        form.lastName,
-                        { onFormChange(form.copy(lastName = it)) },
-                        "Apellido paterno",
-                        "account_add_last_name_field",
-                        dialog.fieldErrors,
-                        AccountField.LAST_NAME,
-                        required = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    DialogField(
-                        form.secondLastName,
-                        { onFormChange(form.copy(secondLastName = it)) },
-                        "Apellido materno",
-                        "account_add_second_last_name_field",
-                        dialog.fieldErrors,
-                        AccountField.SECOND_LAST_NAME,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                FieldPair(
+                    first = {
+                        DialogField(
+                            form.lastName,
+                            { onFormChange(form.copy(lastName = it)) },
+                            "Apellido paterno",
+                            "account_add_last_name_field",
+                            dialog.fieldErrors,
+                            AccountField.LAST_NAME,
+                            required = true,
+                            modifier = it,
+                        )
+                    },
+                    second = {
+                        DialogField(
+                            form.secondLastName,
+                            { onFormChange(form.copy(secondLastName = it)) },
+                            "Apellido materno",
+                            "account_add_second_last_name_field",
+                            dialog.fieldErrors,
+                            AccountField.SECOND_LAST_NAME,
+                            modifier = it,
+                        )
+                    },
+                )
                 DialogField(form.username, { onFormChange(form.copy(username = it)) }, "Usuario", "account_add_username_field", dialog.fieldErrors, AccountField.USERNAME, required = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SelectField(
-                        label = { Text("Tipo de documento") },
-                        options = AccountDocumentType.entries.map { it.toDisplayLabel() },
-                        selected = form.documentType.toDisplayLabel(),
-                        onSelect = { label ->
-                            AccountDocumentType.entries.firstOrNull { it.toDisplayLabel() == label }
-                                ?.let { onFormChange(form.copy(documentType = it)) }
-                        },
-                        testTag = "account_add_document_type_field",
-                        modifier = Modifier.weight(1f),
-                    )
-                    DialogField(
-                        form.documentNumber,
-                        { onFormChange(form.copy(documentNumber = it)) },
-                        "Numero de documento",
-                        "account_add_document_number_field",
-                        dialog.fieldErrors,
-                        AccountField.DOCUMENT_NUMBER,
-                        required = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                FieldPair(
+                    first = {
+                        SelectField(
+                            label = { Text("Tipo de documento") },
+                            options = AccountDocumentType.entries.map { it.toDisplayLabel() },
+                            selected = form.documentType.toDisplayLabel(),
+                            onSelect = { label ->
+                                AccountDocumentType.entries.firstOrNull { it.toDisplayLabel() == label }
+                                    ?.let { onFormChange(form.copy(documentType = it)) }
+                            },
+                            testTag = "account_add_document_type_field",
+                            modifier = it,
+                        )
+                    },
+                    second = {
+                        DialogField(
+                            form.documentNumber,
+                            { onFormChange(form.copy(documentNumber = it)) },
+                            "Numero de documento",
+                            "account_add_document_number_field",
+                            dialog.fieldErrors,
+                            AccountField.DOCUMENT_NUMBER,
+                            required = true,
+                            modifier = it,
+                        )
+                    },
+                )
                 SelectField(
                     label = { RequiredFieldLabel("Rol") },
                     options = roles.map { it.name },
@@ -311,7 +338,7 @@ private fun EditAccountDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier.verticalScroll(rememberScrollState()).testTag("dialog_scroll_container"),
             ) {
                 Text(
                     "Usuario: ${dialog.account.username}. El nombre y el usuario no se pueden cambiar.",
@@ -344,46 +371,54 @@ private fun ProfileFields(
     errors: FormErrors<AccountField>,
     tagPrefix: String,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        DialogField(
-            profile.email,
-            { onChange(profile.copy(email = it)) },
-            "Correo",
-            "${tagPrefix}_email_field",
-            errors,
-            AccountField.EMAIL,
-            modifier = Modifier.weight(1f),
-        )
-        DialogField(
-            profile.phone,
-            { onChange(profile.copy(phone = it)) },
-            "Telefono",
-            "${tagPrefix}_phone_field",
-            errors,
-            AccountField.PHONE,
-            modifier = Modifier.weight(1f),
-        )
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        DialogField(
-            profile.medicalLicense,
-            { onChange(profile.copy(medicalLicense = it)) },
-            "CMP",
-            "${tagPrefix}_cmp_field",
-            errors,
-            AccountField.MEDICAL_LICENSE,
-            modifier = Modifier.weight(1f),
-        )
-        DialogField(
-            profile.specialistRegistry,
-            { onChange(profile.copy(specialistRegistry = it)) },
-            "RNE",
-            "${tagPrefix}_rne_field",
-            errors,
-            AccountField.SPECIALIST_REGISTRY,
-            modifier = Modifier.weight(1f),
-        )
-    }
+    FieldPair(
+        first = {
+            DialogField(
+                profile.email,
+                { onChange(profile.copy(email = it)) },
+                "Correo",
+                "${tagPrefix}_email_field",
+                errors,
+                AccountField.EMAIL,
+                modifier = it,
+            )
+        },
+        second = {
+            DialogField(
+                profile.phone,
+                { onChange(profile.copy(phone = it)) },
+                "Telefono",
+                "${tagPrefix}_phone_field",
+                errors,
+                AccountField.PHONE,
+                modifier = it,
+            )
+        },
+    )
+    FieldPair(
+        first = {
+            DialogField(
+                profile.medicalLicense,
+                { onChange(profile.copy(medicalLicense = it)) },
+                "CMP",
+                "${tagPrefix}_cmp_field",
+                errors,
+                AccountField.MEDICAL_LICENSE,
+                modifier = it,
+            )
+        },
+        second = {
+            DialogField(
+                profile.specialistRegistry,
+                { onChange(profile.copy(specialistRegistry = it)) },
+                "RNE",
+                "${tagPrefix}_rne_field",
+                errors,
+                AccountField.SPECIALIST_REGISTRY,
+                modifier = it,
+            )
+        },
+    )
 }
 
 @Composable

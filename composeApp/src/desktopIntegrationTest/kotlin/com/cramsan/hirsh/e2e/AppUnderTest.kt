@@ -5,7 +5,6 @@ import com.cramsan.cmpbridge.driver.DesktopAppProcess
 import com.cramsan.cmpbridge.driver.DesktopBridgeDriver
 import com.cramsan.cmpbridge.driver.ManagedBridgeDriver
 import com.cramsan.cmpbridge.driver.WebBridgeDriver
-import com.cramsan.cmpbridge.flatten
 import com.microsoft.playwright.Page
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -140,8 +139,15 @@ class WebApp(private val size: ScreenSize = ScreenSize.DESKTOP) : AppUnderTest {
     /** cmp-bridge can't resize yet (its issue 18), so this reaches for the page it keeps to itself. */
     private fun WebBridgeDriver.resize() {
         val page = WebBridgeDriver::class.java.getDeclaredField("page").apply { isAccessible = true }.get(this) as Page
+        // Until the page has been laid out again, a click would land where things used to be. The login
+        // form is centered, so it moves at every size: they all differ in height from the browser's own.
+        val before = waitForTag(FIRST_FIELD, timeoutMs = 30_000)
+        check(page.viewportSize().height != size.height) { "The browser already has this height, so nothing would move" }
         page.setViewportSize(size.width, size.height)
-        // Until the page has been laid out again, a click would land where things used to be.
-        waitUntil { page -> page.flatten().let { nodes -> nodes.any { it.width > 0 } && nodes.all { it.x + it.width <= size.width } } }
+        waitUntil { getBounds(FIRST_FIELD).let { it != null && it.y != before.y } }
+    }
+
+    private companion object {
+        const val FIRST_FIELD = "login_username_field"
     }
 }

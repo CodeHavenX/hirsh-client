@@ -42,6 +42,7 @@ import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
@@ -134,8 +135,8 @@ internal fun RegisterPatientScreenContent(
             DuplicateWarningBanner(duplicate = duplicate, onViewExisting = { onViewExistingPatient(duplicate.id) })
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TwoPanes(
+            first = {
                 FormSectionCaption("Datos personales")
                 FormTextField(
                     value = uiState.medicalRecordNumber,
@@ -215,8 +216,8 @@ internal fun RegisterPatientScreenContent(
                     enabled = editable,
                     error = uiState.fieldErrors[RegisterField.SEX],
                 )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            },
+            second = {
                 FormSectionCaption("Datos medicos (opcional)")
                 SelectField(
                     label = { Text("Grupo sanguineo", fontSize = 12.sp, color = optionalLabelColor) },
@@ -226,8 +227,8 @@ internal fun RegisterPatientScreenContent(
                     enabled = editable,
                 )
                 RegisterAllergySection(uiState = uiState, actions = allergyActions, editable = editable)
-            }
-        }
+            },
+        )
 
         FormErrorSummary(uiState.fieldErrors, uiState.error)
 

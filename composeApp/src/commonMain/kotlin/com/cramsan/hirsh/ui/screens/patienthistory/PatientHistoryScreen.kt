@@ -2,24 +2,23 @@ package com.cramsan.hirsh.ui.screens.patienthistory
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cramsan.hirsh.ui.components.AccessLogTable
-import com.cramsan.hirsh.ui.components.ScreenHeader
+import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.theme.HissInk2
@@ -50,17 +49,15 @@ internal fun PatientHistoryScreenContent(
     onBack: () -> Unit,
 ) {
     val patient = uiState.patient
-    Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).testTag("screen_scroll_container"),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
         when {
             uiState.isLoading -> ScreenMessage("Cargando...")
             patient == null -> ScreenMessage("Paciente no encontrado")
             else -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ScreenHeader(breadcrumb = "PACIENTES ›", title = "Registro de accesos · ${patient.fullName}")
+                PageHeader(title = "Registro de accesos · ${patient.fullName}", breadcrumb = "PACIENTES ›") {
                     SecondaryButton(
                         text = "‹ Volver al perfil",
                         onClick = onBack,

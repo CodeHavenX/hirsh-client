@@ -3,7 +3,9 @@ package com.cramsan.hirsh.ui.screens.historiaclinica
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,13 +53,14 @@ import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.HcStatusBadge
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
-import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.components.SigningNeedsLicenseNotice
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
 import com.cramsan.hirsh.ui.forms.LeaveGuard
 import com.cramsan.hirsh.ui.forms.leaveGuard
@@ -72,6 +75,9 @@ import hirsh_client.composeapp.generated.resources.check
 import hirsh_client.composeapp.generated.resources.radio_button_unchecked
 import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
+
+/** Two reasons for admission fit side by side from here, checkboxes and all: a tablet has room beside the sections. */
+private val TWO_MOTIVOS_WIDTH = 400.dp
 
 @Composable
 fun HistoriaClinicaScreen(
@@ -180,58 +186,81 @@ internal fun HistoriaClinicaScreenContent(
                         )
                     }
                 }
-                Row(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    HcSectionNav(
-                        historiaClinica = historiaClinica,
-                        activeSection = uiState.activeSection,
-                        onSelectSection = onSelectSection,
-                    )
-                    val sectionScrollState = rememberScrollState()
-                    LaunchedEffect(uiState.activeSection) { sectionScrollState.scrollTo(0) }
-                    Column(modifier = Modifier.weight(1f).verticalScroll(sectionScrollState).testTag("screen_scroll_container")) {
-                        FormSectionCaption(sectionLabel(uiState.activeSection))
-                        Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (uiState.activeSection == HcSectionKey.MOTIVO_INGRESO) {
-                                MotivoIngresoForm(
-                                    draft = uiState.motivoIngresoDraft,
-                                    enabled = !uiState.isReadOnly,
-                                    onOptionChange = onMotivoOptionChange,
-                                    onOtrosDetalleChange = onMotivoOtrosDetalleChange,
-                                )
-                            } else {
-                                SectionForm(
-                                    specs = HC_SECTION_FIELDS[uiState.activeSection].orEmpty(),
-                                    values = uiState.fieldValues,
-                                    enabled = !uiState.isReadOnly,
-                                    onFieldChange = onFieldChange,
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically,
+                val section = @Composable {
+                    OpenSection(uiState, onMotivoOptionChange, onMotivoOtrosDetalleChange, onFieldChange, onSave)
+                }
+                val scrollState = rememberScrollState()
+                LaunchedEffect(uiState.activeSection) { scrollState.scrollTo(0) }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    if (maxWidth < NARROW_LAYOUT_WIDTH) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(scrollState).padding(24.dp).testTag("screen_scroll_container"),
+                            verticalArrangement = Arrangement.spacedBy(24.dp),
                         ) {
-                            uiState.error?.let {
-                                Text(
-                                    it,
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f).testTag("hc_error"),
-                                )
-                            }
-                            if (!uiState.isReadOnly) {
-                                PrimaryButton(
-                                    text = "Guardar seccion",
-                                    onClick = onSave,
-                                    enabled = !uiState.isSaving,
-                                    modifier = Modifier.testTag("hc_save_section_button"),
-                                )
+                            HcSectionPicker(historiaClinica, uiState.activeSection, onSelectSection)
+                            Column { section() }
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                            HcSectionNav(historiaClinica, uiState.activeSection, onSelectSection)
+                            Column(modifier = Modifier.weight(1f).verticalScroll(scrollState).testTag("screen_scroll_container")) {
+                                section()
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+/** The fields of the section that is open, and the button that saves them. */
+@Composable
+private fun OpenSection(
+    uiState: HistoriaClinicaUiState,
+    onMotivoOptionChange: (MotivoIngreso, String, Boolean) -> Unit,
+    onMotivoOtrosDetalleChange: (MotivoIngreso, String) -> Unit,
+    onFieldChange: (String, String) -> Unit,
+    onSave: () -> Unit,
+) {
+    FormSectionCaption(sectionLabel(uiState.activeSection))
+    Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (uiState.activeSection == HcSectionKey.MOTIVO_INGRESO) {
+            MotivoIngresoForm(
+                draft = uiState.motivoIngresoDraft,
+                enabled = !uiState.isReadOnly,
+                onOptionChange = onMotivoOptionChange,
+                onOtrosDetalleChange = onMotivoOtrosDetalleChange,
+            )
+        } else {
+            SectionForm(
+                specs = HC_SECTION_FIELDS[uiState.activeSection].orEmpty(),
+                values = uiState.fieldValues,
+                enabled = !uiState.isReadOnly,
+                onFieldChange = onFieldChange,
+            )
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        uiState.error?.let {
+            Text(
+                it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f).testTag("hc_error"),
+            )
+        }
+        if (!uiState.isReadOnly) {
+            PrimaryButton(
+                text = "Guardar seccion",
+                onClick = onSave,
+                enabled = !uiState.isSaving,
+                modifier = Modifier.testTag("hc_save_section_button"),
+            )
         }
     }
 }
@@ -258,14 +287,42 @@ private fun HcSectionNav(
                     complete = historiaClinica.isSectionComplete(key),
                     onClick = { onSelectSection(key) },
                     testTag = "hc_nav_${key.name}",
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
     }
 }
 
+/** [HcSectionNav] for a phone, above the section instead of beside it. The sections still to come are left out. */
 @Composable
-private fun HcNavItem(label: String, active: Boolean, complete: Boolean, onClick: () -> Unit, testTag: String) {
+private fun HcSectionPicker(
+    historiaClinica: HistoriaClinica,
+    activeSection: HcSectionKey,
+    onSelectSection: (HcSectionKey) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        HcSectionKey.entries.filter { it.implemented }.forEach { key ->
+            HcNavItem(
+                label = key.label,
+                active = key == activeSection,
+                complete = historiaClinica.isSectionComplete(key),
+                onClick = { onSelectSection(key) },
+                testTag = "hc_nav_${key.name}",
+            )
+        }
+    }
+}
+
+@Composable
+private fun HcNavItem(
+    label: String,
+    active: Boolean,
+    complete: Boolean,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier,
+) {
     val containerColor = if (active) HissAccentWash else Color.Transparent
     val borderColor = if (active) HissAccent else Color.Transparent
     val textColor = if (active) HissAccent else HissInk2
@@ -274,7 +331,7 @@ private fun HcNavItem(label: String, active: Boolean, complete: Boolean, onClick
         shape = RoundedCornerShape(HissRadiusDefault),
         color = containerColor,
         border = BorderStroke(1.5.dp, borderColor),
-        modifier = Modifier.fillMaxWidth().testTag(testTag),
+        modifier = modifier.testTag(testTag),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -382,21 +439,21 @@ private fun FlowOfMotivoOptions(
     enabled: Boolean,
     onOptionChange: (MotivoIngreso, String, Boolean) -> Unit,
 ) {
-    val rows = MOTIVO_INGRESO_OPTIONS.chunked(2)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        rows.forEach { rowOptions ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowOptions.forEach { option ->
-                    MotivoOptionChip(
-                        option = option,
-                        checked = draft.isChecked(option.key),
-                        enabled = enabled,
-                        onCheckedChange = { checked -> onOptionChange(draft, option.key, checked) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (rowOptions.size < 2) {
-                    Spacer(modifier = Modifier.weight(1f))
+    BoxWithConstraints {
+        val perRow = if (maxWidth < TWO_MOTIVOS_WIDTH) 1 else 2
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MOTIVO_INGRESO_OPTIONS.chunked(perRow).forEach { rowOptions ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowOptions.forEach { option ->
+                        MotivoOptionChip(
+                            option = option,
+                            checked = draft.isChecked(option.key),
+                            enabled = enabled,
+                            onCheckedChange = { checked -> onOptionChange(draft, option.key, checked) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(perRow - rowOptions.size) { Spacer(modifier = Modifier.weight(1f)) }
                 }
             }
         }

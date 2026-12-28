@@ -41,9 +41,9 @@ import com.cramsan.hirsh.ui.components.EmptyListPrompt
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
-import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.StatusBadge
@@ -126,8 +126,7 @@ internal fun ServiceBedsScreenContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ServiceHeader(service: ClinicalService, onBack: () -> Unit, onAdd: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScreenHeader(breadcrumb = "SERVICIOS Y CAMAS ›", title = service.details.name, modifier = Modifier.weight(1f))
+    PageHeader(title = service.details.name, breadcrumb = "SERVICIOS Y CAMAS ›", actionGap = 10.dp) {
         SecondaryButton(text = "‹ Volver", onClick = onBack, modifier = Modifier.testTag("service_beds_back_button"))
         PrimaryButton(text = "+ Agregar camas", onClick = onAdd, modifier = Modifier.testTag("service_beds_add_button"))
     }

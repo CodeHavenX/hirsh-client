@@ -1,6 +1,7 @@
 package com.cramsan.hirsh.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ fun KeyValueRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = HissInk2)
-        value()
+        // Only seen where a long value takes all the width that is left.
+        Box(modifier = Modifier.padding(start = 12.dp)) { value() }
     }
 }

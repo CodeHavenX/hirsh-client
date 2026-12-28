@@ -30,6 +30,7 @@ import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.revealWhenInvalid
 import com.cramsan.hirsh.ui.theme.HissInk2
@@ -131,8 +132,8 @@ private fun EditPatientForm(
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScreenHeader(breadcrumb = "PACIENTES ›", title = "Editar paciente · $patientName")
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TwoPanes(
+            first = {
                 FormSectionCaption("Datos personales")
                 FormTextField(
                     value = uiState.firstName,
@@ -172,8 +173,8 @@ private fun EditPatientForm(
                     modifier = Modifier.fillMaxWidth().revealWhenInvalid(uiState.fieldErrors, EditField.PHONE)
                         .testTag("edit_phone_field"),
                 )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            },
+            second = {
                 FormSectionCaption("Datos medicos")
                 SelectField(
                     label = { Text("Grupo sanguineo", fontSize = 12.sp, color = HissInk2) },
@@ -182,8 +183,8 @@ private fun EditPatientForm(
                     onSelect = onBloodTypeChange,
                 )
                 AllergySection(uiState = uiState, actions = allergyActions)
-            }
-        }
+            },
+        )
 
         FormErrorSummary(uiState.fieldErrors, uiState.error)
 

@@ -3,6 +3,7 @@ package com.cramsan.hirsh.ui.screens.evolucionnew
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,10 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -51,12 +50,14 @@ import com.cramsan.hirsh.ui.components.FormSectionCaption
 import com.cramsan.hirsh.ui.components.FormTextArea
 import com.cramsan.hirsh.ui.components.FormTextField
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.RequiredFieldLabel
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.StatusBadge
+import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.FormErrors
@@ -357,8 +358,11 @@ private fun EvolucionPanel(
     onResultadoEvolucionChange: (String) -> Unit,
     prescriptionCallbacks: PrescriptionCallbacks,
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Column(modifier = Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    TwoPanes(
+        firstWeight = 1.3f,
+        gap = 24.dp,
+        divided = true,
+        first = {
             FormSectionCaption("Notas SOAP")
             SoapField(
                 "Subjetivo",
@@ -420,11 +424,8 @@ private fun EvolucionPanel(
                 fontSize = 10.sp,
                 color = HissInk2,
             )
-        }
-        Column(
-            modifier = Modifier.weight(1f).dashedStartBorder(HissFaint).padding(start = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
+        },
+        second = {
             FormSectionCaption("Resultado")
             FormSectionCaption("Signos Vitales")
             VitalsGrid(
@@ -465,8 +466,8 @@ private fun EvolucionPanel(
                 error = uiState.fieldErrors[EvoField(EvoFieldKind.RESULT)],
                 modifier = Modifier.revealWhenInvalid(uiState.fieldErrors, EvoField(EvoFieldKind.RESULT)),
             )
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -611,73 +612,111 @@ private fun ExamRows(
     onRemoveRow: (Int) -> Unit,
     onAddRow: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Tipo", "Examen", "Resultado", "Unidad", "Valor referencial", "Fecha").forEach { label ->
-                Text(
-                    label.uppercase(),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.4.sp,
-                    color = HissInk2,
-                    modifier = Modifier.weight(1f),
-                )
+    val tipo: @Composable (Int, Modifier, String?) -> Unit = { index, modifier, label ->
+        SelectField(
+            label = { label?.let { FieldLabel(it) } },
+            options = examTipoOptions,
+            selected = rows[index].tipo,
+            onSelect = { onTipoChange(index, it) },
+            modifier = modifier,
+            testTag = "evo_new_exam_tipo_$index",
+        )
+    }
+    val fields = listOf(
+        ExamField("Examen", "nombre", "Ej: Hemoglobina", { it.nombre }, onNombreChange),
+        ExamField("Resultado", "resultado", "Ej: 11.2", { it.resultado }, onResultadoChange),
+        ExamField("Unidad", "unidad", "g/dL", { it.unidad }, onUnidadChange),
+        ExamField("Valor referencial", "referencia", "12.0 - 15.5", { it.referencia }, onReferenciaChange),
+        ExamField("Fecha", "fecha", "DD/MM/AAAA", { it.fecha }, onFechaChange),
+    )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < NARROW_LAYOUT_WIDTH
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!narrow) ExamColumnLabels(listOf("Tipo") + fields.map { it.label })
+            rows.forEachIndexed { index, row ->
+                if (narrow) {
+                    ExamCard(index, row, tipo, fields, onRemove = { onRemoveRow(index) })
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        tipo(index, Modifier.weight(1f), null)
+                        fields.forEach { field -> ExamTextField(field, index, row, Modifier.weight(1f)) }
+                        RemoveRowButton(
+                            onClick = { onRemoveRow(index) },
+                            modifier = Modifier.width(36.dp),
+                            testTag = "evo_new_exam_remove_$index",
+                        )
+                    }
+                }
             }
-            Spacer(modifier = Modifier.width(36.dp))
+            GhostSmallButton("+ Agregar examen", onClick = onAddRow, testTag = "evo_new_exam_add_button")
         }
-        rows.forEachIndexed { index, row ->
+    }
+}
+
+/** One of the texts of an [ExamRow]; [key] names it in its test tag. */
+private class ExamField(
+    val label: String,
+    val key: String,
+    val placeholder: String,
+    val value: (ExamRow) -> String,
+    val onChange: (Int, String) -> Unit,
+)
+
+@Composable
+private fun ExamColumnLabels(labels: List<String>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        labels.forEach { label ->
+            Text(
+                label.uppercase(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                letterSpacing = 0.4.sp,
+                color = HissInk2,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(modifier = Modifier.width(36.dp))
+    }
+}
+
+/** An exam on a phone, where its fields don't fit in one line and each needs its own label. */
+@Composable
+private fun ExamCard(
+    index: Int,
+    row: ExamRow,
+    tipo: @Composable (Int, Modifier, String?) -> Unit,
+    fields: List<ExamField>,
+    onRemove: () -> Unit,
+) {
+    Surface(
+        shape = fieldShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, HissFaint),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SelectField(
-                    label = {},
-                    options = examTipoOptions,
-                    selected = row.tipo,
-                    onSelect = { onTipoChange(index, it) },
-                    modifier = Modifier.weight(1f),
-                    testTag = "evo_new_exam_tipo_$index",
-                )
-                ExamTextField(
-                    row.nombre,
-                    "Ej: Hemoglobina",
-                    Modifier.weight(1f).testTag("evo_new_exam_nombre_$index"),
-                ) { onNombreChange(index, it) }
-                ExamTextField(
-                    row.resultado,
-                    "Ej: 11.2",
-                    Modifier.weight(1f).testTag("evo_new_exam_resultado_$index"),
-                ) { onResultadoChange(index, it) }
-                ExamTextField(
-                    row.unidad,
-                    "g/dL",
-                    Modifier.weight(1f).testTag("evo_new_exam_unidad_$index"),
-                ) { onUnidadChange(index, it) }
-                ExamTextField(
-                    row.referencia,
-                    "12.0 - 15.5",
-                    Modifier.weight(1f).testTag("evo_new_exam_referencia_$index"),
-                ) { onReferenciaChange(index, it) }
-                ExamTextField(
-                    row.fecha,
-                    "DD/MM/AAAA",
-                    Modifier.weight(1f).testTag("evo_new_exam_fecha_$index"),
-                ) { onFechaChange(index, it) }
-                RemoveRowButton(
-                    onClick = { onRemoveRow(index) },
-                    modifier = Modifier.width(36.dp),
-                    testTag = "evo_new_exam_remove_$index",
-                )
+                tipo(index, Modifier.weight(1f), "Tipo")
+                RemoveRowButton(onClick = onRemove, testTag = "evo_new_exam_remove_$index")
+            }
+            ExamTextField(fields.first(), index, row, Modifier.fillMaxWidth(), labelled = true)
+            fields.drop(1).chunked(2).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { field -> ExamTextField(field, index, row, Modifier.weight(1f), labelled = true) }
+                }
             }
         }
-        GhostSmallButton("+ Agregar examen", onClick = onAddRow, testTag = "evo_new_exam_add_button")
     }
 }
 
 @Composable
-private fun ExamTextField(value: String, placeholder: String, modifier: Modifier, onValueChange: (String) -> Unit) {
+private fun ExamTextField(field: ExamField, index: Int, row: ExamRow, modifier: Modifier, labelled: Boolean = false) {
     FormTextField(
-        value = value,
-        onValueChange = onValueChange,
-        placeholder = placeholder,
-        modifier = modifier,
+        value = field.value(row),
+        onValueChange = { field.onChange(index, it) },
+        label = if (labelled) ({ FieldLabel(field.label) }) else null,
+        placeholder = field.placeholder,
+        modifier = modifier.testTag("evo_new_exam_${field.key}_$index"),
     )
 }
 
@@ -706,14 +745,4 @@ internal fun RemoveRowButton(onClick: () -> Unit, modifier: Modifier = Modifier,
     ) {
         Icon(painterResource(Res.drawable.close), contentDescription = "Quitar", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(14.dp))
     }
-}
-
-private fun Modifier.dashedStartBorder(color: Color): Modifier = drawBehind {
-    drawLine(
-        color = color,
-        start = Offset(0f, 0f),
-        end = Offset(0f, size.height),
-        strokeWidth = 1.dp.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
-    )
 }

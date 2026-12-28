@@ -44,6 +44,7 @@ import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
@@ -160,8 +161,8 @@ private fun DischargeForm(
             UnsignedNotesNotice(uiState.unsignedNotes)
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TwoPanes(
+            first = {
                 FormSectionCaption("Datos del alta")
                 SelectField(
                     label = { RequiredFieldLabel("Tipo de alta") },
@@ -194,8 +195,8 @@ private fun DischargeForm(
                     onSelected = onDiagnosisSelected,
                     onCleared = onDiagnosisCleared,
                 )
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            },
+            second = {
                 FormSectionCaption("Seguimiento")
                 FormTextField(
                     value = uiState.nextAppointmentDate,
@@ -214,8 +215,8 @@ private fun DischargeForm(
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth().testTag("discharge_follow_up_field"),
                 )
-            }
-        }
+            },
+        )
 
         FormErrorSummary(uiState.fieldErrors, uiState.error)
 

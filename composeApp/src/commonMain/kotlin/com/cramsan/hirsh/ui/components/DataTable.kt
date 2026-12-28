@@ -3,7 +3,9 @@ package com.cramsan.hirsh.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,7 +48,8 @@ data class DataTableColumn<T>(
  * plain [Column]; callers that need virtualization/scrolling wrap it in
  * their own scrollable container. [rowAlpha] covers dimmed/disabled rows
  * (e.g. `.tr-off`'s `opacity:.5` for an inactive account) without callers
- * having to reach into each cell individually.
+ * having to reach into each cell individually. Where the width is narrow there are no columns: each
+ * row lists its cells under one another, every one beside its label.
  */
 @Composable
 fun <T> DataTable(
@@ -57,50 +60,75 @@ fun <T> DataTable(
     rowAlpha: (T) -> Float = { 1f },
     rowTestTag: (T) -> String? = { null },
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, HissFaint, RoundedCornerShape(HissRadiusDefault)),
-    ) {
-        Row(
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < NARROW_LAYOUT_WIDTH
+        // Without columns there is nothing left to head, so an empty table would be an empty box.
+        if (narrow && rows.isEmpty()) return@BoxWithConstraints
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-                .padding(vertical = 10.dp, horizontal = 12.dp),
+                .border(1.dp, HissFaint, RoundedCornerShape(HissRadiusDefault)),
         ) {
-            columns.forEach { column ->
-                Text(
-                    text = column.label,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    color = HissInk2,
-                    modifier = Modifier.weight(column.weight),
-                )
-            }
-        }
-        rows.forEachIndexed { index, row ->
-            var rowModifier = Modifier
-                .fillMaxWidth()
-                .alpha(rowAlpha(row))
-                .background(if (isHighlighted(row)) HissAccentWash else MaterialTheme.colorScheme.surface)
-            if (onRowClick != null) {
-                rowModifier = rowModifier.clickable { onRowClick(row) }
-            }
-            rowTestTag(row)?.let { tag -> rowModifier = rowModifier.testTag(tag) }
-            rowModifier = rowModifier.padding(vertical = 12.dp, horizontal = 12.dp)
-            // The highlight wash is light in both themes, so its text stays ink.
-            val rowInk = if (isHighlighted(row)) HissInk else MaterialTheme.colorScheme.onSurface
-            CompositionLocalProvider(LocalContentColor provides rowInk) {
-                Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
-                    columns.forEach { column ->
-                        Box(modifier = Modifier.weight(column.weight)) {
-                            column.content(row)
-                        }
-                    }
+            if (!narrow) ColumnLabels(columns)
+            rows.forEachIndexed { index, row ->
+                var rowModifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(rowAlpha(row))
+                    .background(if (isHighlighted(row)) HissAccentWash else MaterialTheme.colorScheme.surface)
+                if (onRowClick != null) {
+                    rowModifier = rowModifier.clickable { onRowClick(row) }
+                }
+                rowTestTag(row)?.let { tag -> rowModifier = rowModifier.testTag(tag) }
+                rowModifier = rowModifier.padding(vertical = 12.dp, horizontal = 12.dp)
+                // The highlight wash is light in both themes, so its text stays ink.
+                val rowInk = if (isHighlighted(row)) HissInk else MaterialTheme.colorScheme.onSurface
+                CompositionLocalProvider(LocalContentColor provides rowInk) {
+                    if (narrow) StackedCells(columns, row, rowModifier) else CellsInColumns(columns, row, rowModifier)
+                }
+                if (index != rows.lastIndex) {
+                    HorizontalDivider(color = HissFaint)
                 }
             }
-            if (index != rows.lastIndex) {
-                HorizontalDivider(color = HissFaint)
+        }
+    }
+}
+
+@Composable
+private fun <T> ColumnLabels(columns: List<DataTableColumn<T>>) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .padding(vertical = 10.dp, horizontal = 12.dp),
+    ) {
+        columns.forEach { column -> ColumnLabel(column.label, Modifier.weight(column.weight)) }
+    }
+}
+
+@Composable
+private fun ColumnLabel(label: String, modifier: Modifier) {
+    Text(text = label, fontFamily = FontFamily.Monospace, fontSize = 10.sp, color = HissInk2, modifier = modifier)
+}
+
+@Composable
+private fun <T> CellsInColumns(columns: List<DataTableColumn<T>>, row: T, modifier: Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        columns.forEach { column ->
+            Box(modifier = Modifier.weight(column.weight)) {
+                column.content(row)
+            }
+        }
+    }
+}
+
+/** A column without a label only decorates the end of a row, so it is left out. */
+@Composable
+private fun <T> StackedCells(columns: List<DataTableColumn<T>>, row: T, modifier: Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        columns.filter { it.label.isNotEmpty() }.forEach { column ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ColumnLabel(column.label, Modifier.weight(1f).padding(end = 8.dp))
+                Box(modifier = Modifier.weight(2f)) { column.content(row) }
             }
         }
     }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,14 +51,15 @@ import com.cramsan.hirsh.ui.components.HissCard
 import com.cramsan.hirsh.ui.components.InitialsAvatar
 import com.cramsan.hirsh.ui.components.KeyValueRow
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
 import com.cramsan.hirsh.ui.components.NoteStatusBadge
+import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.PdfDownload
 import com.cramsan.hirsh.ui.components.PdfDownloadButton
 import com.cramsan.hirsh.ui.components.PdfDownloadStatus
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScaleSeverityBadge
 import com.cramsan.hirsh.ui.components.ScreenMessage
-import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.SuicideAlertBadge
@@ -70,8 +72,6 @@ import com.cramsan.hirsh.ui.theme.HissRadiusDefault
 import com.cramsan.hirsh.ui.theme.HissWarn
 import com.cramsan.hirsh.util.formatDateTime
 import org.koin.compose.viewmodel.koinViewModel
-
-private val NARROW_HEADER_WIDTH = 600.dp
 
 @Composable
 fun HospitalizationScreen(
@@ -187,42 +187,23 @@ private fun HospitalizationHeader(
     pdfDownload: PdfDownload,
     onDownloadPdf: (() -> Unit)?,
 ) {
-    val titleText: @Composable (Modifier) -> Unit = { modifier ->
-        ScreenTitle(title, singleLine = true, modifier = modifier)
-    }
-    val actions: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onDownloadPdf != null) {
-                PdfDownloadButton(pdfDownload, onClick = onDownloadPdf)
-            }
-            if (canDischarge) {
-                SecondaryButton(
-                    text = "Dar de alta",
-                    onClick = onDischarge,
-                    modifier = Modifier.testTag("hosp_discharge_button"),
-                )
-            }
-            if (onNewEvolucion != null) {
-                PrimaryButton(
-                    text = "+ Nueva evolucion",
-                    onClick = onNewEvolucion,
-                    modifier = Modifier.testTag("hosp_new_evolucion_button"),
-                )
-            }
+    PageHeader(title, singleLine = true) {
+        if (onDownloadPdf != null) {
+            PdfDownloadButton(pdfDownload, onClick = onDownloadPdf)
         }
-    }
-    // Three actions leave a phone no room for the title beside them, so it goes above.
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        if (maxWidth < NARROW_HEADER_WIDTH) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                titleText(Modifier)
-                actions()
-            }
-        } else {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                titleText(Modifier.weight(1f, fill = false).padding(end = 12.dp))
-                actions()
-            }
+        if (canDischarge) {
+            SecondaryButton(
+                text = "Dar de alta",
+                onClick = onDischarge,
+                modifier = Modifier.testTag("hosp_discharge_button"),
+            )
+        }
+        if (onNewEvolucion != null) {
+            PrimaryButton(
+                text = "+ Nueva evolucion",
+                onClick = onNewEvolucion,
+                modifier = Modifier.testTag("hosp_new_evolucion_button"),
+            )
         }
     }
 }
@@ -279,7 +260,7 @@ private fun HistoriaClinicaStrip(
                 fontWeight = FontWeight.Medium,
                 color = HissAccent,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 HcStatusBadge(historiaClinica)
                 historiaClinica.status?.let { NoteStatusBadge(it, historiaClinica.draftDeadline) }
             }
@@ -295,7 +276,7 @@ private fun HistoriaClinicaStrip(
     HissCard(modifier = modifier.fillMaxWidth()) {
         // On a phone the badges leave the button too little width to fit its label, so it goes below.
         BoxWithConstraints(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-            if (maxWidth < NARROW_HEADER_WIDTH) {
+            if (maxWidth < NARROW_LAYOUT_WIDTH) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     status()
                     action()

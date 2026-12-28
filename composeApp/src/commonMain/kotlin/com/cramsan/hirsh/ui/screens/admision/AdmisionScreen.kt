@@ -32,6 +32,7 @@ import com.cramsan.hirsh.ui.components.ScreenHeader
 import com.cramsan.hirsh.ui.components.ScreenMessage
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.SelectField
+import com.cramsan.hirsh.ui.components.TwoPanes
 import com.cramsan.hirsh.ui.forms.FormErrorSummary
 import com.cramsan.hirsh.ui.forms.GuardUnsavedChanges
 import com.cramsan.hirsh.ui.forms.LeaveGuard
@@ -130,8 +131,8 @@ private fun AdmisionForm(
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScreenHeader(breadcrumb = "PACIENTES › HOSPITALIZACIONES ›", title = "Nueva hospitalizacion · $patientName")
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TwoPanes(
+            first = {
                 FormSectionCaption("Datos de ingreso")
                 SelectField(
                     label = { RequiredFieldLabel("Servicio") },
@@ -174,8 +175,8 @@ private fun AdmisionForm(
                         testTag = "admision_no_physicians",
                     )
                 }
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            },
+            second = {
                 FormSectionCaption("Motivo de ingreso")
                 FormTextArea(
                     value = uiState.motivo,
@@ -192,8 +193,8 @@ private fun AdmisionForm(
                     fontSize = 10.sp,
                     color = HissInk2,
                 )
-            }
-        }
+            },
+        )
 
         if (uiState.error == null && uiState.hasActiveHospitalization) {
             Text(

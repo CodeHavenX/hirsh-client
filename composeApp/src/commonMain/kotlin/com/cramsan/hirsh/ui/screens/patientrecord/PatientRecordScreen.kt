@@ -44,9 +44,10 @@ import com.cramsan.hirsh.ui.components.HissCard
 import com.cramsan.hirsh.ui.components.InitialsAvatar
 import com.cramsan.hirsh.ui.components.KeyValueRow
 import com.cramsan.hirsh.ui.components.LoadErrorMessage
+import com.cramsan.hirsh.ui.components.NARROW_LAYOUT_WIDTH
+import com.cramsan.hirsh.ui.components.PageHeader
 import com.cramsan.hirsh.ui.components.PrimaryButton
 import com.cramsan.hirsh.ui.components.ScreenMessage
-import com.cramsan.hirsh.ui.components.ScreenTitle
 import com.cramsan.hirsh.ui.components.SecondaryButton
 import com.cramsan.hirsh.ui.components.StatusBadge
 import com.cramsan.hirsh.ui.components.SuspendTreatmentDialog
@@ -93,9 +94,6 @@ fun PatientRecordScreen(
 }
 
 /** All rendering lives here, taking [uiState] as plain data, so `*Previews.kt` never needs a real ViewModel. */
-/** Below this the header and the two columns stack, as HospitalizationScreen's header does. */
-private val NARROW_LAYOUT_WIDTH = 600.dp
-
 @OptIn(ExperimentalTime::class)
 @Composable
 internal fun PatientRecordScreenContent(
@@ -122,7 +120,6 @@ internal fun PatientRecordScreenContent(
                 else -> {
                     RecordHeader(
                         patient = patient,
-                        narrow = narrow,
                         onEditProfile = onEditProfile.takeIf { uiState.canEdit },
                         canAdmit = uiState.canAdmit,
                         onNewHospitalization = onNewHospitalization,
@@ -169,41 +166,24 @@ internal fun PatientRecordScreenContent(
 @Composable
 private fun RecordHeader(
     patient: Patient,
-    narrow: Boolean,
     onEditProfile: (() -> Unit)?,
     canAdmit: Boolean,
     onNewHospitalization: () -> Unit,
 ) {
-    val title = @Composable {
-        ScreenTitle(patient.fullName)
-    }
-    val actions = @Composable {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onEditProfile != null) {
-                SecondaryButton(
-                    text = "Editar perfil",
-                    onClick = onEditProfile,
-                    modifier = Modifier.testTag("record_edit_button"),
-                )
-            }
-            if (canAdmit) {
-                PrimaryButton(
-                    text = "+ Nueva hospitalizacion",
-                    onClick = onNewHospitalization,
-                    modifier = Modifier.testTag("record_new_hospitalization_button"),
-                )
-            }
+    PageHeader(patient.fullName) {
+        if (onEditProfile != null) {
+            SecondaryButton(
+                text = "Editar perfil",
+                onClick = onEditProfile,
+                modifier = Modifier.testTag("record_edit_button"),
+            )
         }
-    }
-    if (narrow) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            title()
-            actions()
-        }
-    } else {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            title()
-            actions()
+        if (canAdmit) {
+            PrimaryButton(
+                text = "+ Nueva hospitalizacion",
+                onClick = onNewHospitalization,
+                modifier = Modifier.testTag("record_new_hospitalization_button"),
+            )
         }
     }
 }
