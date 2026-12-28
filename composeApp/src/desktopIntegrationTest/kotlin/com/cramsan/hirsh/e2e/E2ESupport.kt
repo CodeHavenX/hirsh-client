@@ -65,7 +65,7 @@ private fun BridgeDriver.settleOn(tag: String, containerTag: String) {
     }
 }
 
-private fun BridgeDriver.waitUntilStill(tag: String): HierarchyNode? {
+fun BridgeDriver.waitUntilStill(tag: String): HierarchyNode? {
     var before = getBounds(tag)
     repeat(20) {
         Thread.sleep(100)
@@ -230,7 +230,7 @@ fun BridgeDriver.login(account: StaffAccount) {
     waitUntilSignedIn()
 }
 
-private fun BridgeDriver.waitUntilSignedIn() =
+fun BridgeDriver.waitUntilSignedIn() =
     waitUntil(timeoutMs = 15_000) { it.containsTag("nav_profile") || it.containsTag("nav_toggle_button") }
 
 /** Finds [patient] in the list and opens their record. */
@@ -261,15 +261,7 @@ fun BridgeDriver.openOnlyStay(patient: PatientOnServer) {
 fun BridgeDriver.createE2eTestAccount(): String {
     val suffix = System.nanoTime().toString().takeLast(9)
     val username = "e2e$suffix"
-    clickTag("nav_accounts")
-    waitForTag("accounts_add_button")
-    clickTag("accounts_add_button")
-    waitForTag("account_add_first_name_field")
-    type("account_add_first_name_field", "Cuenta")
-    type("account_add_last_name_field", "Zzz")
-    type("account_add_username_field", username)
-    type("account_add_document_number_field", suffix.takeLast(8))
-    selectOption("account_add_role_field", 0)
+    fillNewAccount(username, documentNumber = suffix.takeLast(8))
     clickTag("account_add_confirm_button")
     waitUntil { !it.containsTag("account_add_confirm_button") }
     scrollDown("screen_scroll_container")
@@ -278,6 +270,17 @@ fun BridgeDriver.createE2eTestAccount(): String {
     // more scroll is needed to reach the container's true bottom.
     scrollDown("screen_scroll_container")
     return username
+}
+
+/** Opens the form for a new account from the menu and fills in what it requires, without saving it. */
+fun BridgeDriver.fillNewAccount(username: String, documentNumber: String) {
+    clickTag("nav_accounts")
+    clickTag("accounts_add_button")
+    type("account_add_first_name_field", "Cuenta")
+    type("account_add_last_name_field", "Zzz")
+    type("account_add_username_field", username)
+    type("account_add_document_number_field", documentNumber)
+    selectOption("account_add_role_field", 0)
 }
 
 /** [registerE2eTestPatient]'s result: the two identifiers its callers actually need back. */
