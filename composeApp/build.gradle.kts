@@ -145,6 +145,8 @@ kotlin {
                 implementation(libs.roborazzi.compose.desktop.preview.scanner.support)
                 implementation(libs.composable.preview.scanner.android)
                 implementation(libs.junit)
+                // For tests to go back the way the Esc key and Android do.
+                implementation("org.jetbrains.androidx.navigationevent:navigationevent-compose:1.1.0")
             }
         }
         wasmJsMain.dependencies {
