@@ -303,7 +303,7 @@ private fun AddAccountDialog(
                     onValueChange = {},
                     label = { RequiredFieldLabel("Contraseña temporal") },
                     readOnly = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("account_add_temp_password_field"),
                 )
                 Text(
                     "Se le pedira cambiar la contraseña en el primer inicio de sesion.",
