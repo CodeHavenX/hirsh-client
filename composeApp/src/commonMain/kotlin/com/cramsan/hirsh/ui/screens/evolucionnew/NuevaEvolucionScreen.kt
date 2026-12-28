@@ -147,6 +147,7 @@ fun NuevaEvolucionScreen(
             onAdd = viewModel::addRxRow,
             onRemove = viewModel::removeRxRow,
             onQueryChange = viewModel::onRxQueryChange,
+            onRetrySearch = viewModel::retryDrugSearch,
             onDrugSelected = viewModel::onRxDrugSelected,
             onDrugCleared = viewModel::onRxDrugCleared,
             onDoseChange = viewModel::onRxDoseChange,

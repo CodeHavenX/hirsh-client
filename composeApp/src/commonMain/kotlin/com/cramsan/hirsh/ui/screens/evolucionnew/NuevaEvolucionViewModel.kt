@@ -76,8 +76,11 @@ data class RxRow(
         get() = drug == null && listOf(query, dose, frequency, duration, instructions).all { it.isBlank() }
 }
 
-/** The formulary matches for the prescription row being searched, answering [query]. */
-data class DrugSearch(val row: Int, val query: String, val results: List<Drug>)
+/** The formulary matches for the prescription row being searched, answering [query]; an [error] means nobody looked. */
+data class DrugSearch(val row: Int, val query: String, val results: List<Drug>, val error: LoadError? = null)
+
+/** [attempt] sets a repeated search apart from the one that failed, or it would count as no change. */
+private data class DrugQuery(val row: Int, val text: String, val attempt: Int = 0)
 
 data class NuevaEvolucionUiState(
     val isLoading: Boolean = true,
@@ -166,25 +169,25 @@ class NuevaEvolucionViewModel(
     private var loadedIds: Pair<String, String>? = null
 
     /** The row being searched and its text; null when no search is open. */
-    private val drugQuery = MutableStateFlow<Pair<Int, String>?>(null)
+    private val drugQuery = MutableStateFlow<DrugQuery?>(null)
 
     init {
         viewModelScope.launch {
             drugQuery.debounce(DRUG_SEARCH_DEBOUNCE_MS).collectLatest { request ->
                 val (row, query) = request ?: return@collectLatest
                 val trimmed = query.trim()
-                val results = if (trimmed.length < MIN_DRUG_QUERY_LENGTH) {
-                    emptyList()
+                val search = if (trimmed.length < MIN_DRUG_QUERY_LENGTH) {
+                    DrugSearch(row, trimmed, emptyList())
                 } else {
                     try {
-                        drugRepository.search(trimmed)
+                        DrugSearch(row, trimmed, drugRepository.search(trimmed))
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        emptyList()
+                        DrugSearch(row, trimmed, emptyList(), error = e.toLoadError())
                     }
                 }
-                _uiState.update { it.copy(drugSearch = DrugSearch(row, trimmed, results)) }
+                _uiState.update { it.copy(drugSearch = search) }
             }
         }
     }
@@ -286,7 +289,12 @@ class NuevaEvolucionViewModel(
 
     fun onRxQueryChange(index: Int, value: String) {
         updateRxRow(index, EvoFieldKind.RX_DRUG) { it.copy(query = value) }
-        drugQuery.value = index to value
+        drugQuery.value = DrugQuery(index, value)
+    }
+
+    fun retryDrugSearch() {
+        _uiState.update { it.copy(drugSearch = null) }
+        drugQuery.update { it?.copy(attempt = it.attempt + 1) }
     }
 
     /** The drug's usual route fills an empty route field; a route already chosen is kept. */

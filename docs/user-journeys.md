@@ -317,6 +317,7 @@ SERVER-1 to SERVER-4 don't apply, and SERVER-5 only offers to retry.
 | FAIL-3 | An expired session leads to the sign-in page, while using the app and when opening it | ✅ `aSessionThatExpires…`, `aSessionThatExpired…` |
 | FAIL-4 | Two people editing the same Historia Clinica: the second is told, and loses nothing typed | ✅ `theSecondToSave…` |
 | FAIL-5 | Two people choosing the same bed: the second is told and can choose another | ⬜ |
+| FAIL-6 | Searching for a drug or a discharge diagnosis without a connection says so, and "Reintentar" repeats the search | ✅ `aSearchThatCannotReach…` |
 
 ## Decisions
 

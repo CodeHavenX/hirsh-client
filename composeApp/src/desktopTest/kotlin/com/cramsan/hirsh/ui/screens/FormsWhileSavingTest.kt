@@ -115,8 +115,8 @@ class FormsWhileSavingTest {
                 isLoading = false, patient = patient, hospitalizacion = stay, isSaving = isSaving,
                 diagnosis = Icd10Code("F32", "Episodio depresivo"),
             ),
-            onCancel = {}, onTypeChange = {}, onConditionChange = {}, onDiagnosisQueryChange = {}, onDiagnosisSelected = {},
-            onDiagnosisCleared = {}, onNextAppointmentDateChange = {}, onFollowUpPlanChange = {}, onDischarge = {}, onRetry = {},
+            onCancel = {}, onTypeChange = {}, onConditionChange = {}, onDiagnosisQueryChange = {}, onRetryDiagnosisSearch = {},
+            onDiagnosisSelected = {}, onDiagnosisCleared = {}, onNextAppointmentDateChange = {}, onFollowUpPlanChange = {}, onDischarge = {}, onRetry = {},
         )
     }
 

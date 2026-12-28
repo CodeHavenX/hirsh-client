@@ -198,9 +198,11 @@ private val haloperidolIm = Drug("d2", "Haloperidol", "5 mg/mL", "Ampolla", Rout
 
 private class FakeDrugRepository(private val formulary: List<Drug> = listOf(sertralina, haloperidolIm)) : DrugRepository {
     val queries = mutableListOf<String>()
+    var throwOnSearch: Exception? = null
 
     override suspend fun search(query: String): List<Drug> {
         queries += query
+        throwOnSearch?.let { throw it }
         return formulary.filter { it.genericName.contains(query, ignoreCase = true) }
     }
 }
@@ -647,6 +649,27 @@ class NuevaEvolucionViewModelTest {
 
         assertEquals(listOf("sert"), drugs.queries)
         assertEquals(DrugSearch(0, "sert", listOf(sertralina)), vm.uiState.value.drugSearch)
+    }
+
+    @Test
+    fun `a failed drug search says so instead of finding nothing, and can be repeated`() = runTest(dispatcher) {
+        val drugs = FakeDrugRepository().apply { throwOnSearch = IllegalStateException("offline") }
+        val vm = loadedViewModel(drugs = drugs)
+        vm.addRxRow()
+
+        vm.onRxQueryChange(0, "sert")
+        advanceUntilIdle()
+        assertEquals(DrugSearch(0, "sert", emptyList(), LoadError.UNREACHABLE), vm.uiState.value.drugSearch)
+
+        drugs.throwOnSearch = null
+        vm.retryDrugSearch()
+        assertNull(vm.uiState.value.drugSearch, "it is being tried again")
+        advanceUntilIdle()
+        assertEquals(DrugSearch(0, "sert", listOf(sertralina)), vm.uiState.value.drugSearch)
+
+        vm.onRxQueryChange(0, "zzz")
+        advanceUntilIdle()
+        assertEquals(DrugSearch(0, "zzz", emptyList()), vm.uiState.value.drugSearch, "nothing matching isn't an error")
     }
 
     @Test

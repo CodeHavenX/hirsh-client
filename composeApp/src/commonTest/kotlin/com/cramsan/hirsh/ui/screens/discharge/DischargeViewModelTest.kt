@@ -313,15 +313,37 @@ class DischargeViewModelTest {
     }
 
     @Test
-    fun `a failed search shows no results instead of failing the form`() = runTest(dispatcher) {
+    fun `a failed search says so, without failing the form, and can be repeated`() = runTest(dispatcher) {
         val icd10 = FakeIcd10Repository().apply { throwOnSearch = IllegalStateException("offline") }
         val viewModel = viewModel(icd10Repository = icd10)
 
         viewModel.onDiagnosisQueryChange("F32")
         dispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(emptyList(), viewModel.uiState.value.diagnosisResults)
+        assertEquals(LoadError.UNREACHABLE, viewModel.uiState.value.diagnosisSearchError)
         assertNull(viewModel.uiState.value.error)
+
+        icd10.throwOnSearch = ApiException(ApiError.NotFound("x"))
+        viewModel.retryDiagnosisSearch()
+        assertNull(viewModel.uiState.value.diagnosisSearchError, "it is being tried again")
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(LoadError.FAILED, viewModel.uiState.value.diagnosisSearchError, "the server answered with an error")
+
+        icd10.throwOnSearch = null
+        viewModel.retryDiagnosisSearch()
+        dispatcher.scheduler.advanceUntilIdle()
+        assertNull(viewModel.uiState.value.diagnosisSearchError)
+        assertEquals(listOf(depressionCode), viewModel.uiState.value.diagnosisResults)
+        assertEquals(listOf("F32", "F32", "F32"), icd10.queries)
+    }
+
+    @Test
+    fun `a search nothing matches isn't an error`() = runTest(dispatcher) {
+        val viewModel = viewModel()
+        viewModel.onDiagnosisQueryChange("F99")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("F99", viewModel.uiState.value.diagnosisResultsQuery)
+        assertNull(viewModel.uiState.value.diagnosisSearchError)
     }
 
     @Test

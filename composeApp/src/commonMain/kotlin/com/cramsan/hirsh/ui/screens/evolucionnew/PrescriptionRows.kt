@@ -26,6 +26,7 @@ import com.cramsan.hirsh.model.RouteOfAdministration
 import com.cramsan.hirsh.model.toDisplayLabel
 import com.cramsan.hirsh.ui.components.FieldFontSize
 import com.cramsan.hirsh.ui.components.FormTextField
+import com.cramsan.hirsh.ui.components.LoadErrorMessage
 import com.cramsan.hirsh.ui.components.SelectField
 import com.cramsan.hirsh.ui.components.fieldShape
 import com.cramsan.hirsh.ui.components.fieldsLocked
@@ -41,6 +42,7 @@ internal class PrescriptionCallbacks(
     val onAdd: () -> Unit = {},
     val onRemove: (Int) -> Unit = {},
     val onQueryChange: (Int, String) -> Unit = { _, _ -> },
+    val onRetrySearch: () -> Unit = {},
     val onDrugSelected: (Int, Drug) -> Unit = { _, _ -> },
     val onDrugCleared: (Int) -> Unit = {},
     val onDoseChange: (Int, String) -> Unit = { _, _ -> },
@@ -163,8 +165,10 @@ private fun DrugSearchField(index: Int, query: String, search: DrugSearch?, call
         error = errors[field],
         modifier = Modifier.fillMaxWidth().revealWhenInvalid(errors, field).testTag("evo_new_rx_drug_field_$index"),
     )
-    val results = search?.takeIf { it.query == query.trim() }?.results
+    val answer = search?.takeIf { it.query == query.trim() }
+    val results = answer?.results
     when {
+        answer?.error != null -> LoadErrorMessage(answer.error, callbacks.onRetrySearch, Modifier.padding(top = 4.dp))
         !results.isNullOrEmpty() -> Surface(
             shape = fieldShape,
             border = BorderStroke(1.dp, HissFaint),

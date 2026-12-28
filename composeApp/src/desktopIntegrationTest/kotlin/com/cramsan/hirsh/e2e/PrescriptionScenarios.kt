@@ -91,6 +91,46 @@ abstract class PrescriptionScenarios(app: AppUnderTest) : LiveScenarios(app) {
         assertEquals(emptyList(), ServerFixtures.notes(stay), "it must warn before anything is saved")
     }
 
+    /** FAIL-6 */
+    @Test
+    fun aSearchThatCannotReachTheServerSaysSoAndCanBeRepeated() {
+        val stay = ServerFixtures.stay()
+        driver.login(ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = true))
+        driver.openOnlyStay(stay.patient)
+
+        driver.clickTag("hosp_discharge_button")
+        assertFailedSearchCanBeRepeated("discharge_diagnosis_field", "F32", option = "discharge_diagnosis_option_0")
+        driver.clickTag("discharge_cancel_button")
+        driver.clickTag("leave_confirm_button")
+
+        driver.clickTag("hosp_new_evolucion_button")
+        driver.clickTag("evo_new_rx_add_button")
+        assertFailedSearchCanBeRepeated("evo_new_rx_drug_field_0", "Sertralina", option = "evo_new_rx_drug_option_0_0")
+        driver.clickTag("evo_new_rx_drug_option_0_0")
+        driver.waitForTag("evo_new_rx_drug_selected_0")
+    }
+
+    private fun assertFailedSearchCanBeRepeated(field: String, text: String, option: String) {
+        driver.waitForTag(field)
+        ServerConnection.cut()
+        driver.type(field, text)
+        assertSearchFailed()
+        driver.clickTag("load_error_retry_button")
+        assertSearchFailed()
+
+        ServerConnection.connect()
+        driver.clickTag("load_error_retry_button")
+        driver.waitForTag(option)
+        assertFalse(driver.getHierarchy().containsTag("load_error"), "the search worked in the end")
+        assertEquals(text, driver.valueOf(field))
+    }
+
+    private fun assertSearchFailed() {
+        driver.waitUntil { it.containsTag("load_error_retry_button") || it.containsText("Sin resultados") }
+        assertFalse(driver.getHierarchy().containsText("Sin resultados"), "nobody has looked for it")
+        assertTrue(driver.getHierarchy().containsText("No se pudo conectar con el servidor"))
+    }
+
     private fun openNewNote(patient: PatientOnServer) {
         driver.login(ServerFixtures.account(ATTENDING_PHYSICIAN, canSign = true))
         driver.openOnlyStay(patient)

@@ -19,6 +19,7 @@ import com.cramsan.hirsh.model.RouteOfAdministration
 import com.cramsan.hirsh.model.Severity
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.repository.PlaceholderCatalog
+import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
 import com.cramsan.hirsh.ui.forms.REQUIRED_TEXT
@@ -306,6 +307,24 @@ private fun NuevaEvolucionPrescriptionsPreview() {
                     rows = uiState.prescripciones,
                     allergies = uiState.rxAllergies,
                     search = uiState.drugSearch,
+                    callbacks = PrescriptionCallbacks(),
+                )
+            }
+        }
+    }
+}
+
+/** The formulary couldn't be searched. */
+@PreviewResponsive
+@Composable
+private fun NuevaEvolucionDrugSearchFailedPreview() {
+    HirshTheme {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(24.dp)) {
+                PrescriptionRows(
+                    rows = listOf(RxRow(query = "quet")),
+                    allergies = emptyList(),
+                    search = DrugSearch(row = 0, query = "quet", results = emptyList(), error = LoadError.UNREACHABLE),
                     callbacks = PrescriptionCallbacks(),
                 )
             }

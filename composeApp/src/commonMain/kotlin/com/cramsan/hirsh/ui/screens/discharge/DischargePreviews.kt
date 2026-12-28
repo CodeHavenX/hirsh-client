@@ -10,6 +10,7 @@ import com.cramsan.hirsh.model.Icd10Code
 import com.cramsan.hirsh.model.Patient
 import com.cramsan.hirsh.model.Sex
 import com.cramsan.hirsh.repository.PlaceholderCatalog
+import com.cramsan.hirsh.ui.components.LoadError
 import com.cramsan.hirsh.ui.forms.FormErrors
 import com.cramsan.hirsh.ui.forms.INVALID_DATE_FORMAT
 import com.cramsan.hirsh.ui.forms.REQUIRED_CHOICE
@@ -57,6 +58,7 @@ private fun Preview(uiState: DischargeUiState) {
             onTypeChange = {},
             onConditionChange = {},
             onDiagnosisQueryChange = {},
+            onRetryDiagnosisSearch = {},
             onDiagnosisSelected = {},
             onDiagnosisCleared = {},
             onNextAppointmentDateChange = {},
@@ -86,6 +88,19 @@ private fun DischargeScreenSearchingPreview() {
             condition = DischargeCondition.IMPROVED,
             diagnosisQuery = "depresivo grave",
             diagnosisResults = depressionCodes,
+        ),
+    )
+}
+
+/** The catalog couldn't be searched. */
+@PreviewResponsive
+@Composable
+private fun DischargeScreenSearchFailedPreview() {
+    Preview(
+        loadedState.copy(
+            diagnosisQuery = "depresivo grave",
+            diagnosisResultsQuery = "depresivo grave",
+            diagnosisSearchError = LoadError.UNREACHABLE,
         ),
     )
 }
